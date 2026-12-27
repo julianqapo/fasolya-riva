@@ -26,7 +26,7 @@ import { createPushRelay } from "./cloud/push.ts";
 import { createDebtRelay } from "./cloud/debts.ts";
 import { createHistoryRelay } from "./cloud/history.ts";
 import { keepBillRequests } from "./cloud/bill-requests.ts";
-import { createLatePaymentRelay, keepOnlinePayments } from "./cloud/online-payments.ts";
+import { keepOnlinePayments } from "./cloud/online-payments.ts";
 import { createPairing, ownDatabase } from "./start/pairing.ts";
 import { startLifecycle, type Lifecycle } from "./start/lifecycle.ts";
 import { createPrinters } from "./printing/printers.ts";
@@ -164,8 +164,6 @@ const orders = cloud ? createOrders({ db, cloud, now: () => new Date(clock?.logi
 const push = cloud ? createPushRelay({ db, cloud }) : undefined;
 // a hybrid tablet's debt requests, passed on to the cloud, and the cloud's answers for closing a bill (debts.ts)
 const debts = cloud ? createDebtRelay({ db, cloud }) : undefined;
-// a hybrid tablet's online payments on no bill, and their Given back (online-payments.ts)
-const latePayments = cloud ? createLatePaymentRelay({ db, cloud }) : undefined;
 // a hybrid tablet's Reservation history: who joined its bills with the app, asked of the cloud (history.ts)
 const history = cloud ? createHistoryRelay({ db, cloud }) : undefined;
 let stopOrders: (() => void) | null = null;
@@ -245,7 +243,6 @@ const updates = config.installDir && config.version && config.releasesUrl && pla
 // never told of a new version, and Update now said there was none
 const handlerDeps: Readonly<Parameters<typeof createHandler>[0]> = { updates: updates ?? undefined, clockWrong: () => clock?.wrong() ?? false, now: loginNow, db, catalog, key, identity, appDir: config.appDir, orders, setup: lifecycle ?? undefined, printers, photos, push, staffNow,
   debts,
-  latePayments,
   history,
   cloud: cloudVerifier ? { url: config.cloudUrl, key: config.cloudKey, verify: (t: string, n: number) => (identity().mode === "cloud" ? cloudVerifier.verify(t, n) : null), ready: cloudVerifier.ready } : undefined,
   emergency: () => emergency?.status() ?? null,

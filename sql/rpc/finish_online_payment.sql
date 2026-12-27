@@ -12,10 +12,10 @@
 --            a try already finished, it changes nothing and answers what it is (two returns, or a return and a later check).
 --            A debt's payment (id_business_customer set, point 12, 0319) goes on that debt as a debt payment
 --            (fn_take_online_debt_payment), never on the bill; when less is still owed than it paid (the cashier took cash for
---            it meanwhile), on no row, and Corrections lists it like a bill's that came too late.
---            When the bill was closed meanwhile (BILL_CLOSED), the payment stays paid without a bill row, and Corrections
---            lists it under "Paid online, not on a bill" for staff to give back (list_late_online_payments,
---            give_back_online_payment, 0303). A bill paid by someone else meanwhile still takes it (a card payment is saved
+--            it meanwhile), it is recorded on the debt's reservation as type = 'overpayment' (0425, 0428) so staff return it
+--            via refund_overpayment (list_overpaid_bills).
+--            When the bill was closed meanwhile (BILL_CLOSED), it is likewise recorded on reservation_transaction as
+--            type = 'overpayment' (0425), keeping all reservation money on reservation_transaction. A bill paid by someone else meanwhile still takes it (a card payment is saved
 --            whole: the bill shows it overpaid, and close_bill gives the extra back). Any other failure (a database error, a
 --            lock that waited too long) undoes the whole call (0303), so the try stays waiting: the sweep and the customer's
 --            return ask again, and the cloud function that called logs it for the developer (system_error_log).

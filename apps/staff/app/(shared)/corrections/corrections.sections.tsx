@@ -3,11 +3,11 @@
 // top bar; the closed bills as the shared Table (Bill, Closed, Where, Total; newest first, 50 at a time), on the tablet and
 // phone a list; the bill picked in the detail column (its items and total, its money rows: a payment taps open its fix;
 // Items back and Money back); and the windows (money back, items back, fix a payment), each listing the people on the bill's
-// tab, ticked, with what they still owe (SEVERAL ON THE TAB RULE). Above the bills, only while there are some, the online payments
-// that reached no bill (0303), each with Give back, which asks how it went back. Props in, callbacks out.
+// tab, ticked, with what they still owe (SEVERAL ON THE TAB RULE). Above the bills, only while there are some, overpaid
+// bills (late online payments on reservation_transaction, type = 'overpayment', 0424) with Return overpayment. Props in, callbacks out.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { Banknote, ChevronLeft, ChevronRight, CreditCard, Landmark, Minus, Plus, Receipt, RotateCcw, Smartphone, TriangleAlert, Undo2, Wallet } from "lucide-react";
+import { Banknote, ChevronLeft, ChevronRight, CreditCard, Landmark, Minus, Plus, Receipt, RotateCcw, TriangleAlert, Undo2, Wallet } from "lucide-react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
@@ -23,8 +23,7 @@ import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/c
 import { formatDateTime, formatMoney, formatNumber, formatQuantity, isolate, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import type { BillDetail, Currency } from "@fasolya/services/bills";
-import type { ClosedBill, ClosedPeriod, LatePayment, OverpaidBill } from "@fasolya/services/corrections";
-import { PAY_NAMES } from "@fasolya/services/settings";
+import type { ClosedBill, ClosedPeriod, OverpaidBill } from "@fasolya/services/corrections";
 import { errorKey, fixable, type CorrectionsState } from "./corrections.logic.ts";
 import { canRevalue } from "./corrections.pin.ts";
 import { backStep } from "./corrections.items.ts";
@@ -120,17 +119,6 @@ export function BillList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"
   );
 }
 
-const lateMoney = (s: CorrectionsState, p: LatePayment, language: Language) => {
-  const c = s.currencyOf(p.idCurrency);
-  return c ? formatMoney(p.amount, c.code, language) : formatNumber(p.amount, language);
-};
-/** What a payment on no bill was: its provider, the bill's place, who paid (their nickname, when the app knew one) and when.
- *  A debt's payment names whose debt it was instead (0321): the bill's place would send staff to a bill closed long ago. */
-const lateLine = (t: T, language: Language, p: LatePayment) =>
-  [PAY_NAMES[p.provider],
-   p.idDebtCustomer ? (p.debtCustomerName ? t("late.debt", { name: isolate(p.debtCustomerName) }) : t("late.debt_unnamed")) : where(t, language, p),
-   !p.idDebtCustomer && p.nickname && isolate(p.nickname), when(p.paidAt, language)].filter(Boolean).join(" · ");
-
 const overpaidMoney = (s: CorrectionsState, o: OverpaidBill, language: Language) => {
   const c = s.currencyOf(o.idCurrency) ?? s.base;
   return c ? formatMoney(o.overpaid, c.code, language) : formatNumber(o.overpaid, language);
@@ -138,42 +126,25 @@ const overpaidMoney = (s: CorrectionsState, o: OverpaidBill, language: Language)
 const overpaidLine = (t: T, language: Language, o: OverpaidBill) =>
   [t("bill_n", { n: formatNumber(o.idBill, language) }), where(t, language, o), o.note, when(o.paidAt, language)].filter(Boolean).join(" · ");
 
-/** Overpaid reservations on reservation_transaction (0424) and any legacy pre-0424 online payments on no bill (0303). */
-export function LatePayments({ t, language, s, touch }: P) {
+/** Overpaid reservations on reservation_transaction (type = 'overpayment', 0424). */
+export function OverpaidBills({ t, language, s, touch }: P) {
   return (
-    <>
-      <Reveal show={s.overpaid.length > 0}>
-        <section className={styles.late} aria-label={t("overpayment.title")}>
-          <div className={styles.sec}>{t("overpayment.title")}</div>
-          <div className={styles.lateList}>
-            {s.overpaid.map((o) => (
-              <div key={o.idBill} className={styles.lateRow}>
-                <span className={styles.rowText}><b className={`numeric ${styles.cellName}`}>{overpaidMoney(s, o, language)}</b>
-                  <span className={styles.subCell}>{overpaidLine(t, language, o)}</span></span>
-                <Button touch={touch} data-help="overpayment-back"
-                  onClick={(e) => s.open({ kind: "overpayment_back", bill: o.idBill, overpaid: o.overpaid }, e.currentTarget.getBoundingClientRect())}>
-                  {t("overpayment.button")}</Button>
-              </div>
-            ))}
-          </div>
-        </section>
-      </Reveal>
-      <Reveal show={s.late.length > 0}>
-        <section className={styles.late} aria-label={t("late.title")}>
-          <div className={styles.sec}>{t("late.title")}</div>
-          <div className={styles.lateList}>
-            {s.late.map((p) => (
-              <div key={p.id} className={styles.lateRow}>
-                <span className={styles.rowText}><b className={`numeric ${styles.cellName}`}>{lateMoney(s, p, language)}</b>
-                  <span className={styles.subCell}>{lateLine(t, language, p)}</span></span>
-                <Button touch={touch} data-help="late-give-back" onClick={(e) => s.open({ kind: "give_back", pay: p }, e.currentTarget.getBoundingClientRect())}>
-                  {t("late.give_back")}</Button>
-              </div>
-            ))}
-          </div>
-        </section>
-      </Reveal>
-    </>
+    <Reveal show={s.overpaid.length > 0}>
+      <section className={styles.late} aria-label={t("overpayment.title")}>
+        <div className={styles.sec}>{t("overpayment.title")}</div>
+        <div className={styles.lateList}>
+          {s.overpaid.map((o) => (
+            <div key={o.idBill} className={styles.lateRow}>
+              <span className={styles.rowText}><b className={`numeric ${styles.cellName}`}>{overpaidMoney(s, o, language)}</b>
+                <span className={styles.subCell}>{overpaidLine(t, language, o)}</span></span>
+              <Button touch={touch} data-help="overpayment-back"
+                onClick={(e) => s.open({ kind: "overpayment_back", bill: o.idBill, overpaid: o.overpaid }, e.currentTarget.getBoundingClientRect())}>
+                {t("overpayment.button")}</Button>
+            </div>
+          ))}
+        </div>
+      </section>
+    </Reveal>
   );
 }
 
@@ -203,7 +174,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
           <div className={styles.sec}>{t("items")}</div>
           {d.lines.map((l) => (
             <div key={l.id} className={styles.line}><span>{formatQuantity(l.quantity, language)} × {isolate(pickText(l.name, language))}</span>
-              <span className="numeric">{money(l.quantity * l.price)}</span></div>
+              <span className="numeric">{money(l.total)}</span></div>
           ))}
           {d.discount && <div className={styles.line}><span className={styles.subCell}>{t("discount")}</span><span className="numeric">−{money(d.total - d.finalTotal)}</span></div>}
           <div className={styles.line}><b>{t("col.total")}</b><b className="numeric">{money(d.finalTotal)}</b></div>
@@ -371,28 +342,6 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
           ) : (
             <div className={styles.form}>{[0, 1, 2].map((i) => <Skeleton key={i} height={24} radius={8} />)}</div>
           )
-        )}
-      </Modal>
-
-      {/* an online payment on no bill (0303, legacy pre-0424): only how it went back is asked; the amount, provider and bill are the cloud's */}
-      <Modal frozen={s.frozen} help={null} open={w?.kind === "give_back"} onClose={s.close}
-        title={t("late.window_title", { amount: w?.kind === "give_back" ? lateMoney(s, w.pay, language) : "" })} icon={Wallet}
-        context={t("late.title")} closeLabel={t("close")} origin={s.origin}
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="give-back-save" onClick={() => void s.saveGiveBack()}>{t("late.save")}</Button>}>
-        {w?.kind === "give_back" && (
-          <div className={styles.form}>
-            <p className={styles.hint}>{lateLine(t, language, w.pay)}</p>
-            <Choice label={t("late.how")} value={s.form.fromDrawer ? "drawer" : "app"} data-help="back-how" touch={touch} fill
-              onPick={(v) => s.setForm("fromDrawer", v === "drawer")}
-              options={[{ id: "drawer", label: t("late.drawer"), icon: Banknote }, { id: "app", label: t("late.app", { name: PAY_NAMES[w.pay.provider] }), icon: Smartphone }]} />
-            {/* the line under the choice says what the choice does; it switches with a slide, never at once */}
-            <Reveal show={s.form.fromDrawer}><p className={styles.hint}>{t("late.drawer_hint", { amount: lateMoney(s, w.pay, language) })}</p></Reveal>
-            <Reveal show={!s.form.fromDrawer}><p className={styles.hint}>{t("late.app_hint", { name: PAY_NAMES[w.pay.provider] })}</p></Reveal>
-            {/* as designed in the studio: marked given back, the payment never comes back to this list */}
-            <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("late.warning")}</p>
-            {/* the page's words say "by card or transfer", which this window does not offer */}
-            <Problem t={t} code={s.problem} text={s.problem === "INSUFFICIENT_FUNDS" ? "late.no_cash" : undefined} />
-          </div>
         )}
       </Modal>
 

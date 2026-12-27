@@ -118,15 +118,11 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('mark_bill_requests_sent', 'p_items:server', NULL),
   ('list_online_payments', '', NULL),   -- the online payments a hybrid shop PC takes (0300)
   ('mark_online_payments_taken', 'p_items:server', NULL),
-  ('list_late_online_payments', '', NULL),   -- Corrections' online payments on no bill (0303)
-  ('list_late_online_payments_server', '', NULL),
   ('list_overpaid_bills', '', NULL),   -- Reservations with unreturned overpayments on reservation_transaction (0424)
   ('refund_overpayment', 'p_request_key:key p_id_reservation:row p_amount:money p_refund_way:choice p_note:text p_refund_id_currency:currency', NULL),
   ('list_bill_history', 'p_from:choice p_to:choice p_status:choice p_amount_from:choice p_amount_to:choice p_id_product:row p_name:text p_bills:row p_sort:choice p_descending:choice p_offset:count p_id_reservation:row', NULL),   -- Reservation history (0308): filters only
   ('list_bill_guests', 'p_name:text p_ids:row', NULL),   -- 0309: who joined, by nickname
   ('list_bill_guests_server', 'p_name:text p_ids:row', NULL),
-  ('give_back_online_payment', 'p_request_key:key p_id_online_payment:row p_from_drawer:choice', NULL),
-  ('give_back_online_payment_server', 'p_request_key:key p_id_online_payment:row', NULL),
   ('list_print_problems', '', NULL),   -- "Printer problem" on staff screens (0177)
   ('gift_wish', 'p_id_business:row p_id_wish:row', NULL),
   ('go_back_to_cloud', '', NULL),

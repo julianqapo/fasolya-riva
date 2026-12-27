@@ -189,31 +189,19 @@ granted to staff logins.
 **Ask for the bill** (bill-requests.ts, 0184, 0185; hybrid): a customer's ask in the app is kept on their seat on the
    cloud; the PC takes the asks (list_bill_requests: on a seat change, after each reconnection and every minute), lights
    each bill here (apply_bill_request) and marks them taken (mark_bill_requests_sent).
-**Online payments** (online-payments.ts, 0300, 0301; hybrid; sql/RULES.md: ONLINE PAYMENT GATEWAY RULE point 8): a customer's
+**Online payments** (online-payments.ts, 0300, 0301, 0426; hybrid; sql/RULES.md: ONLINE PAYMENT GATEWAY RULE points 8, 10, 12): a customer's
    payment confirmed on the cloud (ZainCash, FastPay, Qi Card) is taken by the PC (list_online_payments: when it starts and
    every 20 seconds; the payments table cannot be watched live), put on the bill here as a card payment with no staff member
    (apply_online_payment, once per cloud payment, so a payment listed again after a lost "taken" adds nothing, also weeks later:
-   online_payment_taken, 0344), and marked
-   taken with the row it made, or none when the bill is closed or not here (mark_online_payments_taken). Example: Sara pays
+   online_payment_taken, 0344; if the bill is already closed, recorded directly on reservation_transaction as
+   type = 'overpayment', 0426), and marked
+   taken with the row it made (mark_online_payments_taken). Example: Sara pays
    18,000 IQD with ZainCash at table 4; within 20 seconds the cashier's tablet shows it paid.
    A payment of a debt (it names id_business_customer, 0319) goes on that debt instead, as a card debt payment
-   (apply_online_debt_payment, 0320, once per cloud payment, for good: online_payment_taken, 0344), or on none when it is more than is still owed: the cloud's
-   Corrections lists it (ONLINE PAYMENT GATEWAY RULE point 12). Example: Ahmed pays 10,000 of his 25,000 debt from home; the
-   PC's Customers page shows 15,000 owed.
-**Online payments on no bill** (online-payments.ts, 0303, 0304; hybrid; ONLINE PAYMENT GATEWAY RULE point 10): a tablet's
-   list_late_online_payments and give_back_online_payment are checked here first (an active staff member of this business
-   with `corrections`; the key a request key, the payment a whole number, the cash choice true or false, nothing else) and
-   passed on as the `_server` functions with this PC's login. Given back lowers the PC's own drawer (in cash) and writes
-   the Log row (record_online_payment_given_back, once per payment, with the amount the cloud listed) and holds both, not
-   saved, while the cloud is asked to mark the payment (0340): saved only once the cloud said yes, undone when it refused or
-   could not be reached. A drawer without the cash (INSUFFICIENT_FUNDS) is refused before the cloud changes. A cloud that
-   cannot be reached changes nothing, so the next tap may choose the other way; a lost answer is recorded here on the next
-   tap (same key). Why nothing is kept unless the cloud said yes (owner, 2026-12-15): the payment is the cloud's; saved here
-   first, a failed tap kept its choice and the cashier's correction was ignored. Why held while the cloud is asked (owner,
-   2026-12-19; before: tried, undone, and recorded after the cloud's yes): another tablet could take the drawer's cash in
-   that moment, so the cloud said "given back" while the PC's recording was refused, and the payment was in no list with
-   nothing recorded. Held, that tablet's save waits (every save of the business does, usually under a second, 8 at most). Example: the cashier hands Sara 18,000 from Riva's drawer for a ZainCash payment that came after table 4
-   closed; the night's count expects 18,000 less.
+   (apply_online_debt_payment, 0320, once per cloud payment, for good: online_payment_taken, 0344), or directly on the debt's
+   reservation as type = 'overpayment' (0426, 0429) when less is still owed. Unreturned overpayments show locally in
+   Corrections (list_overpaid_bills) and are returned locally via refund_overpayment with no cloud relay (0424, 0438–0439).
+   Example: Ahmed pays 10,000 of his 25,000 debt from home; the PC's Customers page shows 15,000 owed.
 
 **Reservation history's app guests** (cloud/history.ts, 0309; hybrid): who joined a bill with the app is the cloud's
    (join_table), so a tablet's list_bill_guests is checked here first (an active staff member of this business with

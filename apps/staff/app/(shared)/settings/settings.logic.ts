@@ -14,7 +14,7 @@ import type { PcVersion, ShopPcStatus } from "@fasolya/services/shop-pc";
 import { PAY_NAMES } from "@fasolya/services/settings";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { latinDigits } from "@fasolya/ui/i18n";
+import { latinDigits, parseRate } from "@fasolya/ui/i18n";
 import { useSession } from "../../session.tsx";
 import { joinPage } from "@fasolya/ui/table-pages";
 import { settingsHelp } from "./settings.help.ts";
@@ -310,8 +310,8 @@ export function useSettings(t: T) {
   }, [win, form, run, db, t]);
   const saveRate = useCallback(async () => {
     if (win?.kind !== "rate") return;
-    const n = Number(form.rate.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace("٫", ".").replace(/,/g, ""));
-    if (!form.rate.trim() || !Number.isFinite(n) || n <= 0) return setProblem("RATE_REQUIRED");
+    const n = parseRate(form.rate);
+    if (n === null) return setProblem("RATE_REQUIRED");
     const c = win.currency;
     await run(() => db.settings.setRate(c.id, n, form.direction), t("toast.rate", { code: c.code }));
   }, [win, form, run, db, t]);

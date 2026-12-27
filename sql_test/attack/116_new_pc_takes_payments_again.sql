@@ -39,13 +39,10 @@ CREATE FUNCTION pg_temp.took(p_pc jsonb, p_id bigint, p_row bigint) RETURNS text
 -- a payment's taken mark and row, as text
 CREATE FUNCTION pg_temp.mark(p_id bigint) RETURNS text LANGUAGE sql AS $f$
   SELECT row(status, taken_at IS NOT NULL, id_reservation_transaction)::text FROM public.customer_online_payment WHERE id = p_id $f$;
--- the ids a PC is given to take, and the ids Corrections lists for it
+-- the ids a PC is given to take
 CREATE FUNCTION pg_temp.listed(p_pc jsonb) RETURNS bigint[] LANGUAGE sql AS $f$
   SELECT COALESCE(array_agg((e ->> 'id')::bigint ORDER BY (e ->> 'id')::bigint), '{}')
     FROM jsonb_array_elements(atk.val(p_pc, 'SELECT public.list_online_payments()')) e $f$;
-CREATE FUNCTION pg_temp.late(p_pc jsonb) RETURNS bigint[] LANGUAGE sql AS $f$
-  SELECT COALESCE(array_agg((e ->> 'id')::bigint ORDER BY (e ->> 'id')::bigint), '{}')
-    FROM jsonb_array_elements(atk.val(p_pc, 'SELECT public.list_late_online_payments_server()')) e $f$;
 
 SELECT is(pg_temp.pay(format('SELECT public.save_payment_gateway(901, %s, %L, %L::jsonb, true, gen_random_uuid(), %L)',
   (SELECT id FROM public.staff WHERE id_business = 901 AND is_admin), 'zaincash', '{"client_id":"758055f4a8044779"}', 'Pefp')), 'ok', 'NP setup: 901 saves ZainCash');
@@ -68,7 +65,6 @@ SELECT is((SELECT count(*) FROM public.reservation_transaction WHERE id_business
 
 -- ---------------------------------------------------------------- NP01: the lost payment is in no list (the gap)
 SELECT is(pg_temp.listed(:'old_pc'), ARRAY[:fresh]::bigint[], 'NP01 the old PC is given only the 150 it has not looked at');
-SELECT is(pg_temp.late(:'old_pc'), ARRAY[:norow]::bigint[], 'NP01 Corrections lists only the 200 with no row');
 
 -- ---------------------------------------------------------------- NP02 (A, C): nothing changes until 901's owner approves
 SELECT atk.allowed(atk.staff(901, 5001), format('SELECT public.request_local_server(%L)', atk.secret('riva new')), 'NP02 setup: a waiter asks from the new PC');
@@ -99,9 +95,8 @@ SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, false
 
 -- ---------------------------------------------------------------- NP04: the new PC takes them; the next approval finds nothing
 SELECT is(pg_temp.took(:'new_pc', :lost, 41), '1', 'NP04 the new PC puts the 400 on its bill and marks it with its own row');
-SELECT is(pg_temp.took(:'new_pc', :fresh, NULL), '1', 'NP04 and finds the 150''s bill closed: no row');
+SELECT is(pg_temp.took(:'new_pc', :fresh, NULL), '1', 'NP04 and marks the 150 taken');
 SELECT is(pg_temp.listed(:'new_pc'), '{}'::bigint[], 'NP04 nothing waits');
-SELECT is(pg_temp.late(:'new_pc'), ARRAY[:norow, :fresh]::bigint[], 'NP04 Corrections lists the two with no row, to give back');
 -- (R) the same approval again: no PC waits, nothing changes
 SELECT atk.refused(atk.owner_email(901), format('SELECT public.approve_local_server(%L)', atk.pc('riva new')), 'SERVER_NOT_PENDING', 'NP04 approved twice: refused');
 SELECT is(pg_temp.mark(:lost), row('paid', true, 41::bigint)::text, 'NP04 the 400 keeps the new PC''s mark');

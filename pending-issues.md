@@ -124,8 +124,9 @@ Other open issues kept in `sql/` or the design notes themselves: none.
     the app's link again, and after 15 minutes the bill asks for the money again.
   - Not yet paid through end to end: ZainCash with its test wallet, Qi Card with its sandbox test card (developers-gate.qi.iq:
     user paymentgatewaytest, terminal 237984, card 5213720304238582, OTP 123123), FastPay only with a test store FastPay
-    gives the business (no public one). Example: a field FastPay's page answers differently than its documentation shows
-    would show only then.
+    gives the business (no public one). Verify each provider's real status response returns both `currency` (`"IQD"`) and the
+    exact billed amount (`bill_amount`/`amount`) that `paidMatches` requires. Example: a field FastPay's page answers
+    differently than its documentation shows, or an omitted `currency`, would show only then.
   - The live addresses of ZainCash and Qi Card, given at each contract (ZAINCASH_LIVE_URL, QICARD_LIVE_URL on the cloud function).
 - **What it changes:** nothing on the screens: the sweep's setup and the end-to-end payments with each provider.
 ---

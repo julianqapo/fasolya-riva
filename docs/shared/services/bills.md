@@ -5,7 +5,9 @@ What it is for: what the Floor, Bill and Kitchen pages need from the database, a
 - Reads: the places and open bills (`floor`), one bill with its items, discount and money rows (`bill`), the items
   still to cook (`kitchen`), and live changes (`watch`, Realtime on reservation and reservation_order).
   A sale taken from two batches is one item with its full quantity in `bill` and `kitchen`: the split rows are read and
-  added to their first row (`fullLines`, SPLIT-PRINTING RULE). Why (0249): the first row holds only its batch's part.
+  added to their first row (`fullLines`, SPLIT-PRINTING RULE), summing each batch row's rounded subtotal (`lineAmount`,
+  exact 3-decimal half-away-from-zero) onto `BillLine.total` so fractional split lines match `reservation.total` and
+  printed receipts. Why (0249): the first row holds only its batch's part.
   Example: 9 colas taken as 3 + 6 showed "Cola × 3" on the Bill, the Kitchen and Corrections while the bill charged 9;
   `split-line-guard.test.ts` refuses a service that reads only the first rows again.
   After a lost connection comes back it calls `onChange` once, so the screen reads what it missed (Resync, CLAUDE.md section 2).

@@ -10,11 +10,11 @@
 --            online payment the PC before took (customer_online_payment.taken_at) names the payment row that PC made on
 --            its bill (id_reservation_transaction). When that row never reached the cloud, it died with that PC: the mark
 --            is taken off here, so the PC approved now is given the payment again (list_online_payments) and puts it on
---            its own bill, or, its bill closed, leaves it for Corrections. A payment whose row arrived, and one taken
---            with no row (Corrections already lists it), stay as they are.
+--            its own bill (or records it as an overpayment on that bill if already closed, 0426). A payment whose row arrived
+--            stays as it is.
 --            Only on a business that works on its shop PC: on the cloud no PC takes payments, so nothing is touched.
---            Why: the cloud hands out only payments not taken, and Corrections lists only payments with no row, so the
---            payment was in no list. Example: Sara pays 18,000 with ZainCash at table 4; the old PC puts it on the bill
+--            Why: the cloud hands out only payments not taken, so a payment whose row died with the old PC was never
+--            recorded on the new PC. Example: Sara pays 18,000 with ZainCash at table 4; the old PC puts it on the bill
 --            and tells the cloud, then its disk dies before its sync sent the row. The new PC copied the bill unpaid, the
 --            cashier asked Sara for 18,000 again, and no screen showed her payment.
 -- INPUTS:    p_id_local_server: the waiting PC's id, as the owner was shown it: the fingerprint of its secret (SHOP PC SECRET

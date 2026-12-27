@@ -195,7 +195,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
           {d.lines.length === 0 && <div className={styles.line}><span className={styles.subCell}>{t("no_items")}</span></div>}
           {d.lines.map((l) => (
             <div key={l.id} className={`${styles.line} ${styles.items}`}><span>{formatNumber(l.quantity, language)} × {isolate(pickText(l.name, language))}</span>
-              <span className="numeric">{amount(l.quantity * l.price)}</span></div>
+              <span className="numeric">{amount(l.total)}</span></div>
           ))}
           {d.discount && <div className={styles.line}><span className={styles.subCell}>{t("discount")}</span><span className="numeric" dir="ltr">−{amount(d.total - d.finalTotal)}</span></div>}
           <div className={styles.line}><b>{t("col.total")}</b><b className="numeric">{amount(d.finalTotal)}</b></div>

@@ -99,7 +99,8 @@
 --   trg_reservation_transaction_refund_cap   CONSTRAINT TRIGGER AFTER INSERT DEFERRABLE INITIALLY DEFERRED →
 --                                             triggers/fn_reservation_transaction_refund_cap.sql (net money on the bill
 --                                             stays >= 0, including after debt_payment/payment cancellations or corrections,
---                                             MONEY BACK, 0253, 0414)
+--                                             allowing same-amount revalued foreign refund copies when net money was >= 0
+--                                             before the rate jump, MONEY BACK, 0253, 0414, 0437)
 --   trg_reservation_transaction_debt_confirmation  AFTER INSERT of a new debt, cloud only, also for sync pushes →
 --                                             triggers/fn_reservation_transaction_debt_confirmation.sql (DEBT CONFIRMATION RULE, 0066)
 -- FUNCTIONS:     rpc/record_payment.sql, rpc/record_debt_payment.sql, rpc/close_bill.sql,
@@ -173,12 +174,15 @@
 --         NEW.amount_in_base_currency :=
 --           fn_to_base(NEW.amount, NEW.exchange_rate);   -- MONEY MATH RULE
 --
---         Rounding cap for the payment that settles a bill: the same idea as the debt cap below.
+--         Rounding cap for the payment that settles a bill: the same idea as the debt cap below
+--         (0417, 0436: never in the base currency, never when raw remaining balance v_raw_left <= 0 or amount < 0.01).
 --         IF NEW.type = 'payment' THEN
 --           LOCK BEFORE READ: lock the bill before reading what is left on it.
---           SELECT final_total - paid INTO v_left FROM Reservation
+--           SELECT final_total - paid INTO v_raw_left FROM Reservation
 --            WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
---           IF NEW.amount_in_base_currency > v_left
+--           v_left := v_raw_left + COALESCE(app.payment_change_base, 0);
+--           IF NEW.exchange_rate <> 1 AND v_raw_left > 0 AND v_left > 0 AND NEW.amount >= 0.01
+--              AND NEW.amount_in_base_currency > v_left
 --              AND fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_left THEN
 --             NEW.amount_in_base_currency := v_left;
 --           END IF;
@@ -191,7 +195,8 @@
 --         is left; the drawer still gets the native $50.02. In the base currency the cap never
 --         applies (one unit less never covers less), so only foreign payments are affected.
 --
---         Rounding cap for the payment that settles a debt.
+--         Rounding cap for the payment that settles a debt
+--         (0417, 0436: never in the base currency, never when raw open debt v_raw_owed <= 0 or amount < 0.01).
 --         IF NEW.type = 'debt_payment' THEN
 --           LOCK BEFORE READ: lock before reading what is owed. This trigger runs before the
 --           debt overpay trigger (which also locks), so without this two debt payments at the
@@ -202,8 +207,10 @@
 --            WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
 --           PERFORM 1 FROM business_customer
 --            WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
---           v_owed := fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer);
---           IF NEW.amount_in_base_currency > v_owed
+--           v_raw_owed := fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer);
+--           v_owed := v_raw_owed + COALESCE(app.payment_change_base, 0);
+--           IF NEW.exchange_rate <> 1 AND v_raw_owed > 0 AND v_owed > 0 AND NEW.amount >= 0.01
+--              AND NEW.amount_in_base_currency > v_owed
 --              AND fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_owed THEN
 --             NEW.amount_in_base_currency := v_owed;
 --           END IF;

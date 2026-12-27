@@ -381,16 +381,23 @@ test("provider status checks extract amount and currency and fail closed when mi
   assert.equal(paidMatches(fp!, 15000), true);
   assert.equal(paidMatches(fp!, 10000), false);
 
-  // blank received_amount falls through to bill_amount instead of yielding undefined and bypassing verification
+  // bill_amount takes precedence over fee-deducted received_amount so merchant fees never stall a valid payment
+  const fpFee = await fastpayStatus(FASTPAY_TEST_URL, "s", "p", "fasolya1x7", (async () =>
+    new Response(JSON.stringify({ code: 200, data: { status: "Success", bill_amount: "20000", received_amount: "19700", currency: "IQD" } }))) as unknown as typeof fetch);
+  assert.deepEqual(fpFee, { state: "paid", status: "Success", amount: 20000, currency: "IQD" });
+  assert.equal(paidMatches(fpFee!, 20000), true);
+  assert.equal(paidMatches(fpFee!, 19700), false);
+
+  // blank bill_amount falls through to received_amount instead of yielding undefined and bypassing verification
   const fpBlank = await fastpayStatus(FASTPAY_TEST_URL, "s", "p", "fasolya1x7", (async () =>
-    new Response(JSON.stringify({ code: 200, data: { status: "Success", received_amount: "", bill_amount: "5000", currency: "IQD" } }))) as unknown as typeof fetch);
+    new Response(JSON.stringify({ code: 200, data: { status: "Success", bill_amount: "", received_amount: "5000", currency: "IQD" } }))) as unknown as typeof fetch);
   assert.deepEqual(fpBlank, { state: "paid", status: "Success", amount: 5000, currency: "IQD" });
   assert.equal(paidMatches(fpBlank!, 5000), true);
-  assert.equal(paidMatches(fpBlank!, 50000), false, "partial bill_amount caught even when received_amount is empty string");
+  assert.equal(paidMatches(fpBlank!, 50000), false, "partial received_amount caught even when bill_amount is empty string");
 
-  // malformed non-blank received_amount does not silently fall through to bill_amount
+  // malformed non-blank bill_amount does not silently fall through to received_amount
   const fpBad = await fastpayStatus(FASTPAY_TEST_URL, "s", "p", "fasolya1x7", (async () =>
-    new Response(JSON.stringify({ code: 200, data: { status: "Success", received_amount: "bad", bill_amount: "5000", currency: "IQD" } }))) as unknown as typeof fetch);
+    new Response(JSON.stringify({ code: 200, data: { status: "Success", bill_amount: "bad", received_amount: "5000", currency: "IQD" } }))) as unknown as typeof fetch);
   assert.equal(Number.isNaN(fpBad!.amount), true);
   assert.equal(paidMatches(fpBad!, 5000), false);
 

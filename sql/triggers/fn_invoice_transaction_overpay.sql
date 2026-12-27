@@ -3,8 +3,9 @@
 -- RUNS ON:  both
 -- PURPOSE:  Two guards on supplier money, in the invoice's currency: a row that raises what is paid may
 --           not pay more than is left (except a payment before any goods arrived, PAYING A SUPPLIER IN
---           ADVANCE); a row that lowers it may not take paid below 0. Reads a cancellation row's values
---           from its original (EFFECTIVE VALUES), so it never depends on trigger order.
+--           ADVANCE); a row that lowers it may not take total paid below 0, and a refund or cancelled
+--           payment may not take net money paid (excluding write_off, 0436) below 0. Reads a cancellation
+--           row's values from its original (EFFECTIVE VALUES), so it never depends on trigger order.
 -- KIND:     GUARD
 -- ATTACHED: trg_invoice_transaction_overpay BEFORE INSERT ON invoice_transaction FOR EACH ROW (its name
 --           sorts after _fill_base, which it reads)
@@ -20,7 +21,7 @@ SET search_path = ''
 AS $$
 DECLARE
   o public.invoice_transaction%ROWTYPE; v_type public.invoice_transaction_type; v_inv bigint; v_amt numeric;
-  v_final numeric; v_paid numeric;
+  v_final numeric; v_paid numeric; v_money_paid numeric;
 BEGIN
   IF NEW.id_reversed_transaction IS NOT NULL THEN
     SELECT * INTO o FROM public.invoice_transaction WHERE id_business = NEW.id_business AND id = NEW.id_reversed_transaction;
@@ -30,8 +31,11 @@ BEGIN
   END IF;
   IF v_amt = 0 THEN RETURN NEW; END IF;
   SELECT final_total INTO v_final FROM public.invoice WHERE id_business = NEW.id_business AND id = v_inv FOR UPDATE;
-  v_paid := COALESCE((SELECT SUM(amount_in_invoice_currency) FROM public.invoice_transaction
-                       WHERE id_business = NEW.id_business AND id_invoice = v_inv), 0);
+  SELECT COALESCE(SUM(amount_in_invoice_currency), 0),
+         COALESCE(SUM(amount_in_invoice_currency) FILTER (WHERE type IN ('payment', 'refund')), 0)
+    INTO v_paid, v_money_paid
+    FROM public.invoice_transaction
+   WHERE id_business = NEW.id_business AND id_invoice = v_inv;
   IF v_amt > 0 THEN
     IF v_type = 'payment' AND NEW.id_reversed_transaction IS NULL
        AND NOT EXISTS (SELECT 1 FROM public.product_finish WHERE id_business = NEW.id_business AND id_invoice = v_inv) THEN
@@ -41,8 +45,15 @@ BEGIN
       PERFORM public.fn_raise('OVERPAY',
         pg_catalog.format('overpay: invoice final_total=%s, paid=%s, attempted=%s', v_final, v_paid, v_amt), 'invoice', v_inv);
     END IF;
-  ELSIF v_paid + v_amt < 0 THEN
-    PERFORM public.fn_raise('REFUND_TOO_BIG', pg_catalog.format('invoice %s: paid would be %s, below zero', v_inv, v_paid + v_amt), 'invoice', v_inv);
+  ELSE
+    IF v_paid + v_amt < 0 THEN
+      PERFORM public.fn_raise('REFUND_TOO_BIG', pg_catalog.format('invoice %s: paid would be %s, below zero', v_inv, v_paid + v_amt), 'invoice', v_inv);
+    END IF;
+    -- 0436: a supplier refund or cancelled payment may never exceed actual money paid on this invoice (write_off moved no money)
+    IF v_type IN ('payment', 'refund') AND v_money_paid + v_amt < 0 THEN
+      PERFORM public.fn_raise('REFUND_TOO_BIG',
+        pg_catalog.format('invoice %s: money paid would be %s, below zero', v_inv, v_money_paid + v_amt), 'invoice', v_inv);
+    END IF;
   END IF;
   RETURN NEW;
 END

@@ -52,7 +52,8 @@ BEGIN
   -- a new debt payment with change given back in another currency (0258): only what stays pays the debt, so the money
   -- handed over may be worth the debt plus the change that follows it (app.payment_change_base, set by record_debt_payment
   -- for this one row). Example: $20 (26,200) for a 15,000 debt with 11,200 IQD back.
-  IF NEW.id_reversed_transaction IS NULL AND v_type = 'debt_payment' THEN
+  -- 0436: only when open debt is > 0, so a bill with 0 debt always refuses DEBT_OVERPAY even if change was supplied.
+  IF NEW.id_reversed_transaction IS NULL AND v_type = 'debt_payment' AND v_owed > 0 THEN
     v_owed := v_owed + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0);
   END IF;
   IF v_amt > v_owed THEN

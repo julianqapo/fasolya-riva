@@ -152,6 +152,16 @@ export function parseAmount(text: string): number | null {
   return Number.isFinite(value) && value <= 1e15 ? value : null;   // NUMBER LIMIT RULE
 }
 
+/** What the owner typed as an exchange rate (any language's digits including Arabic and Kurdish/Persian, "." or "٫" as
+ *  decimal point, "," / "٬" / spaces as thousands marks), or null when blank or not a positive finite number. Unlike
+ *  amounts, rates may keep more than 3 decimals (RATE PRECISION RULE). */
+export function parseRate(text: string): number | null {
+  const normal = latinDigits(text.trim()).replace(/٫/g, ".").replace(/[٬,\s]/g, "");
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(normal)) return null;
+  const value = Number(normal);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
 /** What a person typed as a quantity (every quantity column is numeric(14,3)), or null when it is not one: the digits of
  *  every language, "." or "٫" as the point, up to 3 decimals, more than 0 and below 100,000,000,000 (NUMBER LIMIT RULE).
  *  Unlike an amount, "," is refused, never a thousands mark: "1,5 kg" could mean 1.5 or 15. The text's shape is checked,

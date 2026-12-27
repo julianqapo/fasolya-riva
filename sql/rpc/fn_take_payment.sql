@@ -159,8 +159,11 @@ BEGIN
     -- what this money pays for at that part only (0264: the cap moves down by what stays for the debt, write-off or other
     -- payer). Why: aimed at all that was left, a dollar share was saved above its part and the bill could not close. Example:
     -- 15,000 left, $10 keep the change for a 10,000 share: saved 10,008.4, and the 5,000 debt then found only 4,991.6 left.
+    -- 0436: never set app.payment_change_base when nothing is left to pay (v_left <= 0), so a foreign payment with change on
+    -- an already-paid or overpaid open bill never snaps down and erases overpayment credit.
+    v_left := COALESCE(p_pay_for, r.final_total - r.paid);
     PERFORM pg_catalog.set_config('app.payment_change_base',
-      (COALESCE(p_pay_for - (r.final_total - r.paid), 0) + v_cbase)::text, true);
+      CASE WHEN v_left > 0 THEN (COALESCE(p_pay_for - (r.final_total - r.paid), 0) + v_cbase)::text ELSE '' END, true);
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
       amount, amount_in_base_currency, id_staff, note)
     VALUES (p_id_business, p_id_reservation, p_id_currency, 1, 'payment', p_payment_method, v_pay, 0, p_id_staff, p_note)
@@ -173,10 +176,15 @@ BEGIN
     -- counted at its rounded value, 20,000 IQD on 15,000 with $3.82 back left the bill paid 14,995.8, and it could not close.
     -- Against what this money pays for when it settles one share (0281). Why: measured against the whole bill, Sara's share
     -- paid with $3.82 back counted 5,004.2, and Ahmed's 15,000 on the tab no longer fitted what was left (BILL_UNPAID).
+    -- 0436: only when something was left to pay (v_left > 0), so an already-paid or overpaid open bill never snaps change
+    -- above the payment and wipes out overpayment credit.
     IF NOT COALESCE(p_keep_change, false) AND v_pay_id IS NOT NULL THEN
-      SELECT amount_in_base_currency - COALESCE(p_pay_for, r.final_total - r.paid) INTO v_got
-        FROM public.reservation_transaction WHERE id_business = p_id_business AND id = v_pay_id;
-      PERFORM pg_catalog.set_config('app.change_base', CASE WHEN v_got > 0 THEN v_got::text ELSE '' END, true);
+      v_left := COALESCE(p_pay_for, r.final_total - r.paid);
+      IF v_left > 0 THEN
+        SELECT amount_in_base_currency - v_left INTO v_got
+          FROM public.reservation_transaction WHERE id_business = p_id_business AND id = v_pay_id;
+        PERFORM pg_catalog.set_config('app.change_base', CASE WHEN v_got > 0 THEN v_got::text ELSE '' END, true);
+      END IF;
     END IF;
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
       is_change, id_payment_transaction, amount, amount_in_base_currency, id_staff, note)

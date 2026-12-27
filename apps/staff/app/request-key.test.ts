@@ -190,7 +190,6 @@ test("every keyed function the staff app calls looks its key up before it refuse
   // refuse only on what the same request always has, so the Try again of a save that landed cannot be refused by it
   const inputsOnly: Record<string, string> = {
     remove_discount: "only 'give exactly one bill or invoice', from the inputs",
-    give_back_online_payment: "the inputs, and a business on its shop PC, which refuses every key alike",
   };
   const services = readdirSync("shared/services/supabase").filter((f) => f.endsWith(".ts") && !f.includes(".int") && !f.includes("test") && f !== "customer.ts");
   const fns = new Set(services.flatMap((f) => [...readFileSync(`shared/services/supabase/${f}`, "utf8").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]))

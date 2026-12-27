@@ -1,7 +1,8 @@
 // shared/services/bills.test.ts — a bill with no table is takeaway on every page (isTakeaway; owner, 2026-12-01).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coverIn, isTakeaway, sameCurrencyChange, toBase } from "./bills.ts";
+import { coverIn, isTakeaway, lineAmount, sameCurrencyChange, toBase } from "./bills.ts";
+import { fullLines } from "./supabase/bills.ts";
 
 test("no table = takeaway, a table = not takeaway", () => {
   assert.equal(isTakeaway({ placeNumber: null }), true);    // a table bill with no table (a seat joined by link) included
@@ -41,4 +42,16 @@ test("sameCurrencyChange: never negative on 3-decimal foreign cash payments", ()
   assert.equal(sameCurrencyChange(20, 15000, "1310"), 8.54, "$20 on 15,000 IQD gives $8.54 back");
   assert.equal(sameCurrencyChange(20000, 15000, "1"), 5000, "base currency change exact");
   assert.equal(sameCurrencyChange(10, 15000, "bad"), 0, "invalid rate yields 0");
+});
+
+test("lineAmount and fullLines match Postgres per-row ROUND(quantity * price_sell, 3) across split batches", () => {
+  assert.equal(lineAmount(0.5, 1.005), 0.503);
+  assert.equal(lineAmount(0.3, 1.005), 0.302, "half away from zero even when float 0.3 * 1.005 * 1000 is 301.49999...");
+  const merged = fullLines([
+    { id: 10, parent_order_id: null, quantity: "0.500", price_sell: "1.005" },
+    { id: 11, parent_order_id: 10, quantity: "0.500", price_sell: "1.005" },
+  ]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].quantity, 1);
+  assert.equal(merged[0].line_total, 1.006, "sum of two rounded halves (0.503 + 0.503), matching reservation.total");
 });

@@ -189,6 +189,22 @@ and any business that sells products and manages inventory. The type is stored p
    "On sale") and that a recipe would point to `product_finish`, which is a stock batch (one row per delivery), not a dish;
    both came from names, not from reading the files.
 
+15. **REMOVE UNUSED LEGACY CODE — strict, no exceptions (owner, 2026-12-27).** Whenever a change replaces an old flow,
+   function, relay, service method, screen branch, style, help mark, translation, test, or doc, remove the unused legacy
+   code in the **same change** so it never misleads future developers or AI agents:
+   - never leave dead fallback paths, unused wrappers, obsolete UI modals/sections, stale error codes, or replaced comments
+     sitting beside the new implementation;
+   - search the whole repo for every symbol, key, and mention of the replaced path (section 11) and delete or update every
+     hit in the same commit;
+   - for database schema and SQL functions: keep tables, columns, and constraints that hold historical data additive
+     (section 2, Database rules #1), but remove unused app/server callers immediately; when an obsolete SQL RPC or input is
+     replaced, migrate any stranded rows first, drop the unused function in a new numbered migration, and list it in
+     `scripts/release/inputs-removed.json` (with the owner's approval when Database rules #1 requires it).
+   Why: dead legacy code makes future readers think the old path is still live, causes misdiagnoses during audits, and
+   invites new callers to hit obsolete logic by mistake. Example: after 0424 moved closed-bill online overpayments onto
+   `reservation_transaction`, leaving the old pre-0424 `give_back_online_payment` / `record_online_payment_given_back`
+   `add_take_money` relay and UI path in the repo misled a money audit into treating that legacy path as active.
+
 Reference notes that already exist (read when the task touches their area):
 - `ui-instructions.txt` — full UI spec: exact color tokens, modal animation, help system, a11y.
 - `pending-issues.md` — problems found and left for later by the owner, each with an example and
@@ -718,6 +734,11 @@ owner row, and her sign-up fails.
    product from its Menu until it updates again.
    And product_finish.source with receive_stock's p_source (owner, 2026-12-19; 0372): since 0371 every new batch comes on
    a supplier's invoice, so whether it was bought is whether it has its invoice (id_invoice); p_source is listed in
+   `scripts/release/inputs-removed.json` the same way.
+   And the legacy pre-0424 late online payment RPCs (`list_late_online_payments`, `list_late_online_payments_server`,
+   `give_back_online_payment`, `give_back_online_payment_server`, and local `record_online_payment_given_back`; owner,
+   2026-12-27; 0438, 0439): since 0424/0425/0426 all reservation overpayments live on `reservation_transaction`
+   (`type = 'overpayment'`) and are returned via `refund_overpayment` (`list_overpaid_bills`); listed in
    `scripts/release/inputs-removed.json` the same way.
 2. Every schema change is applied to the **cloud first**, then each local server pulls and applies
    it (sql/RULES.md: SCHEMA DEPLOYMENT RULE). Why: a local server can then never push a column the
@@ -2101,6 +2122,8 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Comments match what the code does now.
 - [ ] Every claim I made about the app was read from its file, not guessed from a name or from memory (NEVER GUESS — READ
       FIRST, section 0, point 14); anything I could not find is reported as not found.
+- [ ] Removed all unused legacy code, dead fallback paths, obsolete wrappers/UI/i18n/help/tests/docs left behind by this
+      change so nothing misleads future developers (REMOVE UNUSED LEGACY CODE, section 0, point 15).
 - [ ] Found every caller and reader of what I changed, and each one still works, or was updated in the same change (A FIX
       BREAKS NOTHING ELSE, section 0, point 13).
 - [ ] Walked through every state, every connected flow and the real-world situations (two

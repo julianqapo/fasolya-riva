@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { billShown, canRevalue } from "./corrections.pin.ts";
+import { billShown, canRevalue, tabMoreThanBack } from "./corrections.pin.ts";
 
 test("an open window's bill is the one read and saved on, whatever the page shows by then", () => {
   assert.equal(billShown({ bill: 412 }, 413), 412, "bill 413 became the first row under the window opened for 412");
@@ -14,13 +14,13 @@ test("an open window's bill is the one read and saved on, whatever the page show
 
 test("with no bill window open, the page's own bill is read", () => {
   assert.equal(billShown(null, 413), 413);
-  assert.equal(billShown({}, 413), 413, "the give-back window belongs to a payment, not to a bill");
+  assert.equal(billShown({}, 413), 413, "a window without a bill falls back to the page's bill");
   assert.equal(billShown(null, null), null);
 });
 
 test("the page stamps every bill window with its bill, and reads and re-reads through it", () => {
   const code = readFileSync(join(import.meta.dirname, "corrections.logic.ts"), "utf8");
-  assert.match(code, /setWin\(w\.kind === "give_back" \|\| w\.kind === "overpayment_back" \? w : \{ \.\.\.w, bill: shownId! \}\)/, "open() keeps the bill in the window");
+  assert.match(code, /setWin\(w\.kind === "overpayment_back" \? w : \{ \.\.\.w, bill: shownId! \}\)/, "open() keeps the bill in the window");
   assert.match(code, /useRecord\(shownId,/, "the bill's dishes and money are read for the window's bill");
   assert.doesNotMatch(code, /number: current\.id/, "the row read again after a save is the window's bill, not the first row");
 });
@@ -38,4 +38,11 @@ test("canRevalue allows today's rate for foreign payments AND base payments with
     "cancelled foreign change does not enable revaluation");
   assert.equal(canRevalue(basePay, [{ isChange: true, isReversal: false, cancelled: false, idPayment: 99, currency: usd }]), false,
     "another payment's foreign change does not enable revaluation");
+});
+
+test("tabMoreThanBack rounds decimal tab sums so 0.1 + 0.2 does not exceed 0.3", () => {
+  assert.equal(tabMoreThanBack([{ amount: 0.1 }, { amount: 0.2 }], 0.3), false);
+  assert.equal(tabMoreThanBack([{ amount: 0.1 }, { amount: 0.201 }], 0.3), true);
+  assert.equal(tabMoreThanBack([{ amount: 1.005 }, { amount: 2.005 }], 3.01), false);
+  assert.equal(tabMoreThanBack(null, 0.3), false);
 });

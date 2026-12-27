@@ -23,8 +23,9 @@ export type PlaceBooking = { idPlace: number; at: Date; people: number | null };
 
 export type FloorData = { base: Currency; places: Place[]; bills: OpenBill[]; bookings: PlaceBooking[] };
 
-/** One item on a bill (its parent line), at the price it was sold at (LINE PRICE RULE). */
-export type BillLine = { id: number; idProduct: number; name: LocalText; quantity: number; price: number; note: string | null;
+/** One item on a bill (its parent line), at the price it was sold at (LINE PRICE RULE). `total` sums the per-batch
+ *  rounded subtotals (matching reservation.total and printed receipts when split across batches). */
+export type BillLine = { id: number; idProduct: number; name: LocalText; quantity: number; price: number; total: number; note: string | null;
   isDone: boolean; createdAt: Date };
 
 /** One money row of a bill: a payment, a debt, a write-off, a refund, a tip… `cancelled`: a reversal row undid it.
@@ -210,6 +211,24 @@ export function coverIn(target: number, rate: string): number | null {
 export function sameCurrencyChange(handed: number, target: number, rate: string): number {
   const need = coverIn(target, rate);
   return need === null ? 0 : Math.max(0, Math.round((handed - need) * 1000) / 1000);
+}
+/** One order line's subtotal rounded to 3 decimals half away from zero, matching Postgres fn_reservation_apply_line's
+ *  ROUND(quantity * price_sell, 3). Uses exact integer thousandths (BigInt) so JS floats never round 0.3 × 1.005 down. */
+export function lineAmount(quantity: number | string, price: number | string): number {
+  const toMilli = (v: number | string): bigint | null => {
+    const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec((typeof v === "number" ? String(v) : v).trim());
+    if (!m) {
+      const n = Number(v);
+      return Number.isFinite(n) ? BigInt(Math.round(n * 1000)) : null;
+    }
+    const mag = BigInt(m[2] + (m[3] ?? "").slice(0, 3).padEnd(3, "0"));
+    return m[1] ? -mag : mag;
+  };
+  const q = toMilli(quantity), p = toMilli(price);
+  if (q === null || p === null) return Math.round(Number(quantity) * Number(price) * 1000) / 1000;
+  const prod = q * p, neg = prod < 0n, abs = neg ? -prod : prod;
+  const r = (abs + 500n) / 1000n;   // thousandths, half away from zero
+  return Number(neg ? -r : r) / 1000;
 }
 /** What is still to pay on a bill (base currency): its final total less what was paid; never below 0. */
 export const leftToPay = (b: { finalTotal: number; paid: number }) => Math.max(0, Math.round((b.finalTotal - b.paid) * 1000) / 1000);

@@ -4,7 +4,7 @@
 // what was handed over (MINIMUM INPUT RULE).
 import { businessZone, startOfDay } from "../zone.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { BillMoney, BillsDb, Currency, DebtRequest, Handed, KitchenLine, Place } from "../bills.ts";
+import { lineAmount, type BillMoney, type BillsDb, type Currency, type DebtRequest, type Handed, type KitchenLine, type Place } from "../bills.ts";
 import type { OrderType } from "../online-orders.ts";
 import type { LocalText } from "../text.ts";
 import { watchTables } from "./live.ts";
@@ -29,11 +29,19 @@ export const handedOf = (raw: unknown): Handed | null => {
   return h && h.amount !== undefined && h.id_currency !== undefined ? { amount: Number(h.amount), idCurrency: Number(h.id_currency) } : null;
 };
 
-export function fullLines<T extends { id: number; parent_order_id: number | null; quantity: number | string }>(rows: T[]): T[] {
-  const parents = new Map(rows.filter((r) => r.parent_order_id === null).map((r) => [r.id, { ...r, quantity: Number(r.quantity) }]));
+export function fullLines<T extends { id: number; parent_order_id: number | null; quantity: number | string; price_sell?: number | string }>(rows: T[]): (T & { line_total?: number })[] {
+  const parents = new Map(rows.filter((r) => r.parent_order_id === null).map((r) => [r.id, {
+    ...r, quantity: Number(r.quantity),
+    ...(r.price_sell !== undefined ? { line_total: lineAmount(r.quantity, r.price_sell) } : {}),
+  }]));
   for (const c of rows) {
     const p = c.parent_order_id === null ? undefined : parents.get(c.parent_order_id);
-    if (p) p.quantity = Math.round((p.quantity + Number(c.quantity)) * 1000) / 1000;   // quantities have at most 3 decimals
+    if (!p) continue;
+    p.quantity = Math.round((p.quantity + Number(c.quantity)) * 1000) / 1000;   // quantities have at most 3 decimals
+    // sum each batch row's rounded subtotal so a split fractional line matches reservation.total and printed receipts
+    if (p.line_total !== undefined && c.price_sell !== undefined) {
+      p.line_total = Math.round((p.line_total + lineAmount(c.quantity, c.price_sell)) * 1000) / 1000;
+    }
   }
   return [...parents.values()];
 }
@@ -109,7 +117,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
         total: Number(bill.total), finalTotal: Number(bill.final_total), paid: Number(bill.paid),
         discount: discount ? { type: discount.type, value: Number(discount.value) } : null,
         lines: lines.map((l) => ({ id: l.id, idProduct: l.id_product, name: one(l.product)?.name ?? {}, quantity: Number(l.quantity),
-          price: Number(l.price_sell), note: l.note, isDone: l.is_done, createdAt: new Date(l.created_at) })),
+          price: Number(l.price_sell), total: l.line_total ?? lineAmount(l.quantity, l.price_sell), note: l.note, isDone: l.is_done, createdAt: new Date(l.created_at) })),
         money: money.map((m): BillMoney => ({ id: m.id, type: m.type, method: m.payment_method as BillMoney["method"], amount: Number(m.amount),
           currency: cur.find((c) => c.id === m.id_currency) ?? base, isChange: m.is_change, isReversal: m.id_reversed_transaction !== null,
           cancelled: reversed.has(m.id), createdAt: new Date(m.created_at), base: Number(m.amount_in_base_currency),

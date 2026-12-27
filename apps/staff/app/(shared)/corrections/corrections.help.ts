@@ -11,7 +11,6 @@ const marks: HelpMark[] = [
   { id: "money-back", needs: ["corrections"] },
   { id: "items-back", needs: ["corrections"] },
   { id: "back" },
-  { id: "late-give-back", needs: ["corrections"] },
   { id: "overpayment-back", needs: ["corrections"] },
   { id: "overpayment-back-save", needs: ["corrections"] },
   { id: "table-sort" },
@@ -27,8 +26,6 @@ const marks: HelpMark[] = [
   { id: "to-stock" },
   { id: "todays-rate", needs: ["corrections"] },
   { id: "fix-save", needs: ["corrections"] },
-  { id: "back-how" },
-  { id: "give-back-save", needs: ["corrections"] },
 ];
 
 const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,

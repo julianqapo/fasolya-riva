@@ -243,7 +243,7 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
                 <span className={`numeric ${styles.qty}`}>{count(l.quantity, language)}</span>
                 <span className={styles.grow}>{pickText(l.name, language)}{l.note && <span className={styles.sub}>{l.note}</span>}</span>
                 <span className={`${styles.badge} ${l.isDone ? styles.badgeDone : styles.badgeCooking}`}>{t(l.isDone ? "line.ready" : "line.cooking")}</span>
-                <span className="numeric">{money(l.price * l.quantity, b.base, language)}</span>
+                <span className="numeric">{money(l.total, b.base, language)}</span>
               </button>
             </ListRow>
           ))}

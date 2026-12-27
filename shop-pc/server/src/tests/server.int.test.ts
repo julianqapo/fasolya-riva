@@ -18,7 +18,6 @@ import { readFileSync } from "node:fs";
 import { CLOUD_ONLY_FUNCTIONS, RELAYED_FUNCTIONS } from "../tablets/cloud-calls.ts";
 import { createDebtRelay } from "../cloud/debts.ts";
 import { createHistoryRelay } from "../cloud/history.ts";
-import { createLatePaymentRelay } from "../cloud/online-payments.ts";
 import { CloudError } from "../cloud/cloud.ts";
 import { claimsFor } from "../../../../cloud/functions/staff-login/login.ts";
 import { signJwt, verifyJwt } from "../tablets/jwt.ts";
@@ -666,123 +665,6 @@ test("a hybrid tablet's debt requests: passed on for the staff member this PC ch
   assert.equal(await answer(await call("ask_debt", { p_id_join_table: 3, p_amount: 1500 }, cook)), "403 NO_PERMISSION");
   assert.deepEqual(sent, [], "the cloud was never asked");
   assert.deepEqual(await answer(await call("list_bill_debts", { p_id_reservation: 5 })), { asked: "list_bill_debts_server" }, "a real tablet is still answered");
-});
-
-test("a hybrid tablet's online payments on no bill (0303, 0340): listed for corrections staff; Given back lowers this PC's drawer once, saved only when the cloud marked it", { skip }, async (t) => {
-  // the cloud stands in for itself (its own side is tested in sql_test/attack/97_late_online_payments.sql: it answers the payment's
-  // details, the same answer for the same key, PAYMENT_ALREADY_GIVEN_BACK for another key); the login check, the drawer and the
-  // Log are this PC's. Payment ids are new each run: the dev database keeps earlier runs' rows
-  const cur = Number((await admin.query("SELECT id FROM public.currency WHERE id_business = 1 AND is_base")).rows[0].id);
-  const idCash = 900_000_000 + Math.floor(Math.random() * 90_000_000), idApp = idCash + 1, idBig = idCash + 2, idLost = idCash + 3, idRace = idCash + 4;
-  let late = [{ id: idCash, amount: 500, id_currency: cur, provider: "zaincash" }, { id: idApp, amount: 700, id_currency: cur, provider: "qicard" },
-    { id: idBig, amount: 1e12, id_currency: cur, provider: "fastpay" }, { id: idLost, amount: 300, id_currency: cur, provider: "zaincash" },
-    { id: idRace, amount: 300, id_currency: cur, provider: "zaincash" }];
-  let whileAsked: (() => Promise<void>) | undefined;   // what another tablet does while the cloud is being asked
-  const sent: [string, unknown][] = [];
-  const answered = new Map<string, unknown>();
-  let reachable = true, loseAnswer = false;
-  const cloud = { businessId: () => 1, rpc: async (fn: string, body: { p_request_key?: string; p_id_online_payment?: number }) => {
-    sent.push([fn, body]);
-    if (fn === "list_late_online_payments_server") return late;
-    if (!reachable) throw new CloudError("CLOUD_UNREACHABLE", 502);
-    await whileAsked?.();
-    let a = answered.get(body.p_request_key!);
-    if (!a) {
-      const p = late.find((x) => x.id === body.p_id_online_payment);
-      if (!p) throw new CloudError("PAYMENT_ALREADY_GIVEN_BACK", 400);
-      late = late.filter((x) => x !== p);
-      a = p; answered.set(body.p_request_key!, a);
-    }
-    if (loseAnswer) { loseAnswer = false; throw new CloudError("CLOUD_UNREACHABLE", 502); }   // marked on the cloud, its answer lost
-    return a;
-  } } as never;
-  const pc = await anotherPc({ latePayments: createLatePaymentRelay({ db, cloud }) });
-  t.after(pc.close);
-  const idOwner = Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id);
-  const owner = await signJwt(claimsFor(1, idOwner, Math.floor(Date.now() / 1000), randomUUID()), KEY);
-  const call = (fn: string, body: unknown, tok = owner) => fetch(`${pc.url}/rest/v1/rpc/${fn}`, { method: "POST",
-    body: typeof body === "string" ? body : JSON.stringify(body), headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" } });
-  const answer = async (r: Response) => {
-    const j = await r.json();
-    if (r.status === 200) return j;
-    let c = j.code;
-    try { c = JSON.parse(j.details).code ?? c; } catch { /* its own code */ }
-    return `${r.status} ${c}`;
-  };
-  const drawer = async () => Number((await admin.query("SELECT balance FROM public.business_summary WHERE id_business = 1 AND id_currency = $1", [cur])).rows[0].balance);
-  const logs = async (id: number) => (await admin.query("SELECT id_staff, details ->> 'from_drawer' AS d FROM public.log WHERE id_business = 1 AND table_name = 'customer_online_payment' AND record_id = $1", [id])).rows;
-  assert.equal((await call("record_add_take_money", { p_request_key: randomUUID(), p_amount: 1000, p_id_currency: cur })).status, 200, "1,000 into the drawer");
-  const d0 = await drawer();
-
-  assert.deepEqual(await answer(await call("list_late_online_payments", {})), late, "the cloud's list, asked with this PC's login");
-  // audit #8: "through the app" tapped by mistake while the cloud cannot be reached: nothing is kept here, so the cashier's next
-  // tap "in cash" (same key: the tablet keeps it after a failure) is the one recorded, and the drawer goes down once
-  const k1 = randomUUID();
-  reachable = false;
-  assert.equal(await answer(await call("give_back_online_payment", { p_request_key: k1, p_id_online_payment: idCash, p_from_drawer: false })), "502 CLOUD_UNREACHABLE");
-  assert.equal(await drawer(), d0, "the cloud failed: the drawer did not move");
-  assert.deepEqual(await logs(idCash), [], "and nothing was written here");
-  reachable = true;
-  assert.deepEqual(await answer(await call("give_back_online_payment", { p_request_key: k1, p_id_online_payment: idCash, p_from_drawer: true })), { id: idCash });
-  assert.equal(await drawer(), d0 - 500, "in cash, the cashier's second choice: the drawer shows 500 less");
-  assert.deepEqual(await logs(idCash), [{ id_staff: String(idOwner), d: "true" }], "one Log row, naming who gave it back, in cash");
-  assert.deepEqual(sent.at(-1), ["give_back_online_payment_server", { p_request_key: k1, p_id_online_payment: idCash }], "the cloud gets the tablet's key");
-  // through Qi Card's own app: nothing leaves the drawer
-  assert.deepEqual(await answer(await call("give_back_online_payment", { p_request_key: randomUUID(), p_id_online_payment: idApp, p_from_drawer: false })), { id: idApp });
-  assert.equal(await drawer(), d0 - 500, "the drawer did not move");
-  assert.deepEqual(await logs(idApp), [{ id_staff: String(idOwner), d: "false" }]);
-  // marked on the cloud, its answer lost: nothing here yet; the next tap gets the cloud's first answer and records it once
-  const k2 = randomUUID();
-  loseAnswer = true;
-  assert.equal(await answer(await call("give_back_online_payment", { p_request_key: k2, p_id_online_payment: idLost, p_from_drawer: true })), "502 CLOUD_UNREACHABLE");
-  assert.equal(await drawer(), d0 - 500, "the answer was lost: nothing recorded here yet");
-  assert.deepEqual(await answer(await call("give_back_online_payment", { p_request_key: k2, p_id_online_payment: idLost, p_from_drawer: true })), { id: idLost });
-  assert.equal(await drawer(), d0 - 800, "recorded on the next tap, though no longer listed");
-  assert.deepEqual(await answer(await call("give_back_online_payment", { p_request_key: k2, p_id_online_payment: idLost, p_from_drawer: true })), { id: idLost });
-  assert.equal(await drawer(), d0 - 800, "tried again: the drawer lowered once");
-  assert.deepEqual(await logs(idLost), [{ id_staff: String(idOwner), d: "true" }]);
-  // more cash than the drawer holds: refused here, the cloud never marks it
-  sent.length = 0;
-  assert.equal(await answer(await call("give_back_online_payment", { p_request_key: randomUUID(), p_id_online_payment: idBig, p_from_drawer: true })), "400 INSUFFICIENT_FUNDS");
-  assert.deepEqual(sent.map(([fn]) => fn), ["list_late_online_payments_server"], "only the list was read");
-  assert.deepEqual(await logs(idBig), [], "nothing written");
-  // another tablet's tap on one already given back: the cloud refuses it, nothing here
-  assert.equal(await answer(await call("give_back_online_payment", { p_request_key: randomUUID(), p_id_online_payment: idCash, p_from_drawer: true })), "400 PAYMENT_ALREADY_GIVEN_BACK");
-  assert.equal(await drawer(), d0 - 800, "nothing taken from the drawer for it");
-  // owner, 2026-12-19: the recording is held, not saved, while the cloud is asked, so another tablet's cash take-out in that moment
-  // waits and is answered by what the drawer really holds. Before: the take-out went through between the try and the recording,
-  // the cloud said "given back", this PC's recording was refused, and the payment was in no list with nothing recorded
-  assert.equal((await call("record_add_take_money", { p_request_key: randomUUID(), p_amount: 1000, p_id_currency: cur })).status, 200, "1,000 more into the drawer");
-  const d1 = await drawer();
-  let other: Promise<Response> | undefined;
-  whileAsked = async () => {
-    other = call("record_add_take_money", { p_request_key: randomUUID(), p_amount: -(d1 - 100), p_id_currency: cur });
-    await new Promise((r) => setTimeout(r, 500));   // time to reach the database, where it waits for the give-back
-  };
-  assert.deepEqual(await answer(await call("give_back_online_payment", { p_request_key: randomUUID(), p_id_online_payment: idRace, p_from_drawer: true })), { id: idRace });
-  whileAsked = undefined;
-  assert.equal(await answer(await other!), "400 INSUFFICIENT_FUNDS", "the other tablet's take-out waited, then found 300 less in the drawer");
-  assert.equal(await drawer(), d1 - 300, "the drawer shows the 300 given back, and nothing else");
-  assert.deepEqual(await logs(idRace), [{ id_staff: String(idOwner), d: "true" }], "recorded once, by who gave it back");
-  // NOTHING STOPS THE PROGRAM: what no app sends is refused here, the cloud is never asked, and a real call is still answered
-  sent.length = 0;
-  const ok = { p_request_key: randomUUID(), p_id_online_payment: idBig, p_from_drawer: false };
-  for (const [fn, body, want] of [["give_back_online_payment", "{", "400 PGRST102"], ["give_back_online_payment", "[]", "400 PGRST102"],
-    ["give_back_online_payment", "null", "400 PGRST102"], ["give_back_online_payment", { ...ok, p_request_key: "x" }, "400 INVALID_VALUE"],
-    ["give_back_online_payment", { ...ok, p_id_online_payment: "5" }, "400 INVALID_VALUE"], ["give_back_online_payment", { ...ok, p_id_online_payment: 5.5 }, "400 INVALID_VALUE"],
-    ["give_back_online_payment", { ...ok, p_from_drawer: "yes" }, "400 INVALID_VALUE"], ["give_back_online_payment", { p_request_key: ok.p_request_key }, "400 INVALID_VALUE"],
-    ["give_back_online_payment", { ...ok, p_id_staff: 1 }, "404 PGRST202"], ["list_late_online_payments", { p_id_business: 2 }, "404 PGRST202"],
-    ["give_back_online_payment", "x".repeat(5000), "400 PGRST102"]] as [string, unknown, string][])
-    assert.equal(await answer(await call(fn, body)), want, `${fn} ${JSON.stringify(body).slice(0, 40)}`);
-  // Adam's login on Riva's PC, and a new staff member of Riva who may not make corrections
-  const adam = await signJwt(claimsFor(2, 1000, Math.floor(Date.now() / 1000), randomUUID()), KEY);
-  assert.equal(await answer(await call("list_late_online_payments", {}, adam)), "403 NO_PERMISSION");
-  const name = `cash${randomUUID().slice(0, 6)}`;
-  assert.equal((await call("add_staff", { p_username: name, p_password: "Cash#2026x" })).status, 200);
-  const cashier = (await (await loginAs(name, "Cash#2026x")).json()).token as string;
-  assert.equal(await answer(await call("give_back_online_payment", ok, cashier)), "403 NO_PERMISSION");
-  assert.deepEqual(sent, [], "the cloud was never asked");
-  assert.deepEqual(await answer(await call("list_late_online_payments", {})), late, "a real tablet is still answered");
 });
 
 test("a hybrid tablet's Reservation history (0309): who joined is asked of the cloud for staff who view reports; refused here otherwise", { skip }, async (t) => {

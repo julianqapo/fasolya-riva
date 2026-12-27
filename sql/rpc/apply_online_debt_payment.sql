@@ -10,8 +10,9 @@
 --            internet dropped before the cloud was told) adds nothing. And for good (0344, audit #7): the key is deleted after
             2 days, so each payment taken is also kept in online_payment_taken, never deleted. Example: Ahmed's 10,000 comes
             off his 30,000 debt and the internet drops for 3 days; the cloud lists it again, and his debt stays 20,000.
---            Not applied when the bill or the customer is not here, or less is still owed than it paid (the cashier took cash
---            for it meanwhile): the cloud keeps it paid with no row, and staff give it back from Corrections (point 10).
+--            When less is still owed than it paid (the cashier took cash meanwhile), it is recorded directly on the debt's
+--            reservation as reservation_transaction.type = 'overpayment' (0426, 0429) so staff return it locally via
+--            refund_overpayment (list_overpaid_bills). Returns applied = false only if the bill or customer is not here.
 -- INPUTS:    the business (the shop PC's own); the cloud's payment, its bill, the business customer whose debt it pays, the
 --            amount, currency and provider (all read from the cloud by the program, never sent by a tablet)
 -- OUTPUT:    {"applied": true, "id_reservation_transaction"} or {"applied": false, "reason": "not_owed"}

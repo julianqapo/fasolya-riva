@@ -14,11 +14,12 @@
             And for good (0344): the key is deleted after 2 days, so each payment taken is also kept in online_payment_taken,
             never deleted, with its answer. Example: the internet stays down 3 days after Sara's 18,000 went on the bill; the
             cloud lists it again, and the bill still shows one 18,000.
---            Not applied to a bill that is closed or not here: the cloud keeps the payment paid with no bill row, and staff give
---            it back from Corrections (ONLINE PAYMENT GATEWAY RULE point 10, 0303).
+--            When the bill is already closed (0426), it is recorded directly on reservation_transaction as type = 'overpayment'
+--            (payment_method = 'card') so staff see it on Corrections (list_overpaid_bills) and return it locally via
+--            refund_overpayment. If the bill is not found locally, returns applied = false.
 -- INPUTS:    the business (the shop PC's own); the cloud's payment, its bill, amount, currency and provider (all read from the
 --            cloud by the program, never sent by a tablet)
--- OUTPUT:    {"applied": true, "id_reservation_transaction"} or {"applied": false, "reason": "closed" | "not_found"}
+-- OUTPUT:    {"applied": true, "id_reservation_transaction"} or {"applied": false, "reason": "not_found"}
 -- TABLES:    reservation (lock), currency (read), reservation_transaction (insert, through fn_take_payment), request_key,
 --            online_payment_taken (read, insert)
 -- LOCKS:     the business lock (fn_block_on_lockdown) → the request key's row (two takes of one payment wait here, so the

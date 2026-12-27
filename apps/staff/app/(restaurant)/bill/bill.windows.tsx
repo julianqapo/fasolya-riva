@@ -182,7 +182,7 @@ export function LineWindow({ t, language, s, touch }: P) {
           <div className={styles.facts}>
             <Fact label={t("line.quantity")} value={formatNumber(l.quantity, language, Number.isInteger(l.quantity) ? 0 : 2)} />
             <Fact label={t("line.price")} value={money(l.price, s.base, language)} />
-            <Fact label={t("line.amount")} value={money(l.price * l.quantity, s.base, language)} />
+            <Fact label={t("line.amount")} value={money(l.total, s.base, language)} />
           </div>
           {l.note && <p className={styles.hint}>{t("line.note", { note: l.note })}</p>}
           <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("line.warning")}</p>

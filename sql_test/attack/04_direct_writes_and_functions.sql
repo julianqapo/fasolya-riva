@@ -126,9 +126,6 @@ SELECT is(array_agg(conrelid::regclass::text || ' -> ' || confrelid::regclass::t
 --     my_online_payment
 --   a hybrid shop PC taking the online payments customers paid on the cloud (0300): list_online_payments (a read), and
 --     mark_online_payments_taken (the shop PC's note of what it took; the payment row it made on its bill is the record)
---   online payments on no bill (0303): list_late_online_payments, list_late_online_payments_server (reads), and
---     give_back_online_payment_server (a hybrid shop PC's mark; the cloud Log of a hybrid business is read only, so the shop
---     PC writes the Log row, and the drawer's take-out, on its own database: record_online_payment_given_back)
 --   Reservation history (0308, 0309), reads only: list_bill_history, list_bill_guests, list_bill_guests_server
 --   a supplier's page (0322), a read only: list_supplier_invoices
 --   Insights (0355, 0356), reads only: insight_forecast, insight_waste, insight_profit, insight_busy_hours, insight_suppliers,
@@ -151,10 +148,9 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
                 'set_pending_order_status', 'mark_lines_printed_cloud', 'mark_bill_printed_cloud', 'push_system_errors', 'report_local_server', 'report_server_version', 'admin_sign_in', 'admin_list_admins', 'admin_add_admin', 'admin_disable_admin', 'admin_delete_admin', 'admin_list_alert_emails', 'admin_add_alert_email', 'admin_remove_alert_email', 'admin_save_push_subscription', 'admin_remove_push_subscription', 'admin_add_month', 'admin_reverse_month', 'admin_list_businesses', 'admin_business_counts', 'admin_list_shop_pcs', 'admin_list_backups', 'admin_business_detail', 'admin_list_errors', 'admin_error_rows', 'admin_list_actions', 'admin_list_alerts', 'admin_mark_alerts_seen', 'confirm_owner_pos_password', 'request_owner_pos_password', 'save_push_subscription',
                 'remove_push_subscription', 'save_push_subscription_server', 'remove_push_subscription_server', 'mark_bill_requests_sent', 'mark_product_image_uploaded', 'register_business', 'set_business_location', 'set_search_listing', 'cancel_move_to_cloud',
                 'set_payment_gateway_enabled', 'get_payment_gateways', 'payment_gateway_owner', 'start_online_payment', 'start_debt_payment', 'my_online_payment',
-                'list_online_payments', 'mark_online_payments_taken', 'list_late_online_payments', 'list_late_online_payments_server',
+                'list_online_payments', 'mark_online_payments_taken',
                 'list_bill_history', 'list_bill_guests', 'list_bill_guests_server', 'list_supplier_invoices', 'receive_stock_lines',
-                'insight_forecast', 'insight_waste', 'insight_profit', 'insight_busy_hours', 'insight_suppliers', 'insight_shopping_list',
-                'give_back_online_payment_server'])),
+                'insight_forecast', 'insight_waste', 'insight_profit', 'insight_busy_hours', 'insight_suppliers', 'insight_shopping_list'])),
           NULL, 'P10 every login function that writes calls fn_log or is listed with its reason (add a Log row, or list it here)');
 SELECT is((SELECT string_agg(proname, ', ' ORDER BY proname) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
             AND proname IN ('approve_online_order', 'update_staff', 'fn_record_movement', 'fn_receive_lines') AND prosrc !~ 'fn_log\('),

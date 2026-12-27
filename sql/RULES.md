@@ -145,7 +145,9 @@ the payment, in the same call (record_payment, or the payment part of close_bill
     back at 1,310 is worth 5,004.2; counted at that, the bill showed 14,995.8 paid and could not close; now it counts 5,000.
     The same holds for a debt payment's change on the Customers page (0278): record_debt_payment sets app.change_base to
     what the debt got above what was owed, and the debt payment row takes off the same (app.payment_change_base, 0280), so
-    the overpay check and the customer's debt agree with the change row. Example: 20,000 IQD on a 15,000 debt, $3.82 back:
+    the overpay check and the customer's debt agree with the change row. Both bill and debt change snapping run only when
+    something is actually still owed (> 0, 0436): on an already-paid/overpaid bill overpayment credit stays intact, and a
+    0-debt bill always refuses DEBT_OVERPAY before any change snap can cancel payment and change to 0. Example: 20,000 IQD on a 15,000 debt, $3.82 back:
     the debt is paid, not 4.2 owed; $3.81 back (4,991.1, within one cent of 5,000) is taken, not refused as an overpay.
     (Before 0280 only the change row counted the extra: the Customers page kept 4.2 owed until the nightly recount.)
     The currencies offered are only those the owner set a rate for: the database converts at today's rate, staff never
@@ -600,8 +602,8 @@ WRITE-FLOW RULE:
       Only when no answer came, on every staff page (owner, 2026-12-18; RequestKeys.failed): the codes that say no answer
       came (NO_ANSWER, shared/services/errors.ts: OFFLINE, TIMEOUT, UNKNOWN, DATABASE_AWAY, DATABASE_BUSY, CLOUD_UNREACHABLE,
       EMERGENCY_CLOSED) freeze; any other code is the database's refusal, and since every keyed function the staff app calls
-      looks its key up before it refuses anything (guarded by apps/staff/app/request-key.test.ts; remove_discount and
-      give_back_online_payment check only their inputs first), it saved nothing: the key goes, the fields stay open.
+      looks its key up before it refuses anything (guarded by apps/staff/app/request-key.test.ts; remove_discount checks
+      only its inputs first), it saved nothing: the key goes, the fields stay open.
       Why: "Lower the number" over a locked number. Example: product_finish.item_left 2, 3 typed; Save sent 3 again until
       the window was closed. A new keyed function checks after its key, or the guard refuses it.
       If the app is closed before the reply, the key is
@@ -1860,6 +1862,25 @@ WRITE-FLOW RULE:
                                 revalue in correct_transaction. Example: $2
                                 cash at 13,100 on a 15,000 bill gave 11,200 IQD back; at 1,310 the $2
                                 is 2,620, so 23,580 (15,000 + 8,580 of cash given out) is written off.
+                                Debt payments and refunds at a mistyped rate (0437): on a
+                                debt_payment revalued at today's rate (same customer, currency and
+                                amount), if today's rate makes it worth more than what is owed on
+                                the bill plus its change (beyond the 1-cent cap), the debt_payment
+                                copy covers what is owed (plus change) and the extra is saved as an
+                                'overpayment' and refunded immediately (by p_settle_way, defaulting
+                                to the payment method, in p_refund_id_currency) so DEBT_OVERPAY does
+                                not block fixing the mistyped rate; if today's rate makes cash
+                                change exceed the payment, the cash-change loss is written off as
+                                'debt_write_off' so business_customer.debt never rises above what
+                                was owed before the payment (or the whole shortfall is written off
+                                when p_settle_way = 'write_off'). On a foreign-currency refund
+                                revalued at today's rate, trg_reservation_transaction_refund_cap
+                                allows the copy when its currency and exact native amount match its
+                                reversed original, only the rate changed, and net money on the bill
+                                was >= 0 before active same-amount refund rate jumps (correct_transaction
+                                writes off the gap on a closed bill). Example: $38.17 refunded at
+                                131 (counted 5,000) on a 15,000 bill; at 1,310 it is 50,002.7, and
+                                45,002.7 is written off.
                                 CORRECTION CHECKED AT THE END RULE (owner, 2026-12-09, 0270): a
                                 correction checks the drawer and the tips once, on its final
                                 result, never between taking the old row out and putting the new
@@ -2427,42 +2448,15 @@ which never holds the money.
        the provider's app) leaves the cash drawer untouched. `trg_reservation_transaction_refund_cap` refuses returning
        more than was overpaid (`REFUND_MORE_THAN_PAID`). On hybrid, returning runs 100% locally with no cloud round-trip
        and syncs up like any other bill transaction.
-     - Legacy pre-0424 online payments with `id_reservation_transaction IS NULL` remain listed by
-       `list_late_online_payments` and settled via `give_back_online_payment` so no old row is stranded.
-     (Pre-0424 history, 0303–0304:) Paid online, not on a bill (owner, 2026-12-13: fix "money that can't go on the bill is hidden"; 0303, 0304): a try paid
-     after its bill was closed is in the business's account but on no bill. finish_online_payment keeps it so only for that
-     cause (BILL_CLOSED); any other failure is undone, so the try stays waiting, the sweep (point 9) and the customer's
-     return ask again, and the developer's system_error_log gets it (owner: "wait and try again"). On a hybrid business,
-     the same for a payment the shop PC found closed or not there (point 8), once it has looked (taken_at).
-     - The Corrections page lists them under "Paid online, not on a bill" (list_late_online_payments, the corrections
-       permission), newest first, counted beside Corrections in the menu.
-     - Staff give the money back and say how (owner: "ask how"): in cash from the drawer (an add_take_money take-out in the
-       payment's currency, so the night's count is right; INSUFFICIENT_FUNDS when the drawer holds less), or through the
-       provider's own app (nothing leaves the drawer). give_back_online_payment marks it given back ('refunded'), once: another
-       tablet's tap gets PAYMENT_ALREADY_GIVEN_BACK, and "Try again" with the same request key changes nothing. A Log row
-       names who gave it back and how. The table holds it: a payment on a bill is never 'refunded' (CHECK, 0303); one on a
-       bill is given back from the bill (Money back).
-     - A hybrid business: the tablet asks its shop PC, which checks the login and its corrections permission, records the
-       drawer's take-out and the Log row on its own database (record_online_payment_given_back, local, once per payment,
-       with the amount the cloud listed: list_late_online_payments_server) and holds them, not saved, while it asks the
-       cloud to mark the payment (give_back_online_payment_server, 0340): they are saved only once the cloud said yes, and
-       undone when the cloud refused or could not be reached. A drawer without the cash is refused before the cloud is
-       asked. A cloud that cannot be reached changes nothing anywhere, so the next tap may choose the other way; an answer
-       that was lost is recorded on the next tap with the same key (shop-pc/server/src/cloud/online-payments.ts). Why
-       nothing is kept unless the cloud said yes (owner, 2026-12-15: "online payments are online records, local is not the
-       source of truth"): saved on the shop PC first, a tap the cloud failed kept its choice. Example: the cashier tapped
-       "through the app" by mistake for Sara's 18,000, the internet dropped, she picked "in cash" and tapped again; the
-       drawer kept showing the 18,000 she had handed over.
-       Why held while the cloud is asked (owner, 2026-12-19; before: tried, undone, and recorded after the cloud's yes):
-       in the moment the cloud was asked another tablet could take the drawer's cash; the cloud then said "given back",
-       the shop PC's recording was refused, the next tap got PAYMENT_ALREADY_GIVEN_BACK, and the payment was in no list
-       with nothing recorded. Example: the drawer holds 20,000; the cashier gives Sara's 18,000 back in cash in the same
-       second another tablet saves a 5,000 expense in cash. Held, the expense waits and is answered by what the drawer
-       really holds. The cost, accepted by the owner: every save of the business waits on the shop PC while the cloud
-       answers, usually under a second, 8 seconds at most.
+     - Replaced in 0438–0439 (owner, 2026-12-27): the pre-0424 `add_take_money` / cloud-relay path
+       (`list_late_online_payments`, `give_back_online_payment`, their `_server` helpers, `fn_late_online_payments`,
+       `fn_give_back_online_payment`, and local `record_online_payment_given_back`) was removed after migrating any
+       stranded pre-0424 rows onto `reservation_transaction` (`type = 'overpayment'`), so every reservation payment and
+       refund goes through `reservation_transaction`.
      Why: the money was in the business's account and nobody saw it, so the customer was never given it back. Example: Sara
-     pays 18,000 IQD with ZainCash as the cashier closes table 4 with cash; Corrections shows "18,000 IQD · ZainCash · Table
-     4 · Sara"; the cashier hands her 18,000 from the drawer and taps Given back.
+     pays 18,000 IQD with ZainCash as the cashier closes table 4 with cash; Corrections shows "Overpaid bills — Bill #4:
+     18,000 IQD" (`reservation_transaction.type = 'overpayment'`); the cashier returns 18,000 from the drawer via
+     `refund_overpayment`.
   11. No online payment during a move (owner, 2026-12-13: "just block the payment if the restaurant is doing migration from
      cloud to local or vice versa"; 0307): from the owner's "Move back to the cloud" or "Switch to the shop PC" until the move
      ends or is cancelled (business_sync.switch_requested_to set), start_online_payment refuses a new try (PAYMENTS_PAUSED:
@@ -2494,11 +2488,10 @@ which never holds the money.
        finish_online_payment. Hybrid: the shop PC takes it (list_online_payments gives id_business_customer) and calls
        apply_online_debt_payment, once per payment (its request key, and for good online_payment_taken, 0344: Ahmed's 10,000
        comes off his 30,000 once, even when the internet was down 3 days before the cloud heard it was taken).
-     - All or nothing: a payment bigger than what is still owed (the cashier took cash meanwhile) goes on no row; it stays
-       paid on no bill and Corrections lists it (point 10), for staff to give back. Why not part of it: the rest would be
-       money nobody sees. Corrections names it as the debt's payment, "Debt of Ahmed, already paid", never the table of the
-       bill the debt came from (fn_late_online_payments: id_business_customer and customer_name, 0321; owner, 2026-12-14).
-       Why: shown as "Table 5", the cashier found Saturday's bill closed and balanced and could not tell what to give back.
+     - All or nothing: a payment bigger than what is still owed (the cashier took cash meanwhile) is recorded directly on
+       the debt's reservation as `reservation_transaction.type = 'overpayment'` (0425, 0426, 0428, 0429), naming the
+       provider, payment id, and customer in `note` so staff see it in Corrections (`list_overpaid_bills`) and return it via
+       `refund_overpayment`. Why not part of it: the rest would be money nobody sees.
      - Hybrid: until the shop PC's debt payment reaches the cloud, a paid try still counts as on its way, so the same debt is
        never paid twice from the app; meanwhile the app shows the old amount still owed, for about half a minute.
      - A shop PC still on a version before 0320 sends a debt's payment to apply_online_payment, which finds the bill closed:
@@ -2968,12 +2961,12 @@ Three rules to write at the top of the schema
     with INVALID_VALUE (0421), and the tables' base_sign_check constraints are symmetric
     so any legacy zero-base row can still be reversed cleanly.
 
-    CENT STEP RULE (owner, 2026-12-06; 0244, 0417, 0430): where the database must find the smallest payment
+    CENT STEP RULE (owner, 2026-12-06; 0244, 0417, 0430, 0433, 0436): where the database must find the smallest payment
     that covers a share (keep the change as a tip: fn_take_payment; a cap on what a payment in
     another currency may settle), it steps by 0.01 of the paying currency, never by 0.001. In the
     base currency or any 1:1 non-base currency (rate = 1) the cap never applies and keep-the-change,
-    fn_refund_money and refund_overpayment keep the exact 3-decimal target (0417, 0430); in another currency the cap applies only when something is left (> 0) and the payment is
-    at least 0.01 (0417), so sub-0.01 payments never subtract below 0 into zero or negative credit.
+    fn_refund_money and refund_overpayment keep the exact 3-decimal target (0417, 0430); in another currency the cap applies only when something is left on the bill/debt/invoice itself (> 0, 0417, 0436) and the payment/refund is
+    at least 0.01 (0417), so sub-0.01 payments or already-settled/overpaid bills never subtract below 0 into zero or negative credit.
       Why: no one hands over a tenth of a cent. Example: 1,572.5 IQD is left on a 15,000 bill, 1 USD
       = 1,310 IQD, and $5 is handed over with "keep the change": $1.20 is 1,572 (0.5 short), so the
       payment is $1.21 and $3.79 is the tip; the bill is paid exactly 15,000.
@@ -3957,7 +3950,7 @@ INVOICE SETTLEMENT RULE (closed decision): a supplier invoice is a debt in its o
     day it is paid, at that day's rates (fn_current_rate of both currencies).
   - trg_invoice_transaction_fill_base saves that value once, in
     invoice_transaction.amount_in_invoice_currency (applying the cent-step rounding cap for
-    both payments and write-offs in another currency with a different rate, 0433). Nothing is
+    payments, write-offs (0433) and refunds (0436) in another currency with a different rate). Nothing is
     recalculated later; a cancellation copies it × -1.
   - The invoice is counted in its own currency: amount_paid, is_paid, the overpay check and
     the supplier's total_due all use amount_in_invoice_currency.
@@ -5962,7 +5955,10 @@ cancellations of refunds (a refund is negative, so cancelling it adds the money 
   a staff member then cancels the refund by mistake and paid becomes 100,000 on an 80,000 invoice.
   The drawer expects 20,000 that is not there.
   Rows that lower paid (a refund, a cancelled payment) cannot overpay; they are checked the
-  other way: paid may never go below 0 (REFUND_TOO_BIG), by the invoice's second trigger below.
+  other way: total paid may never go below 0, and a supplier refund or cancelled payment may
+  never push net money paid (payments + refunds, excluding write_off: 0436) below 0
+  (REFUND_TOO_BIG), by trg_invoice_transaction_overpay. Cancelling a write_off itself is still
+  checked only against total paid >= 0.
   PAYING A SUPPLIER IN ADVANCE (closed decision): a normal 'payment' row (not a cancellation)
   on an invoice that has NO batch yet (no product_finish row with this id_invoice) is not
   checked: the goods have not arrived, so final_total is still 0. From the first batch on,

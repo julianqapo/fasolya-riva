@@ -1,5 +1,5 @@
 // apps/staff/app/(shared)/corrections/corrections.view.phone.tsx — Corrections on a phone, as designed in
-// parked/apple-design/studio.html: the period under the large title, the online payments on no bill while there are some (0303),
+// parked/apple-design/studio.html: the period under the large title, overpaid bills while there are some (0424),
 // the bill-number search and the bills as one list with
 // its sort; a tap slides the bill in as its own screen with Back; every correction opens as a sheet.
 import { m } from "motion/react";
@@ -8,7 +8,7 @@ import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { staffNav } from "../../../business-types/nav.ts";
 import { correctionsHelp } from "./corrections.help.ts";
-import { BillDetailPart, BillList, CorrectionWindows, LatePayments, NumberSearch, PeriodStrip } from "./corrections.sections.tsx";
+import { BillDetailPart, BillList, CorrectionWindows, NumberSearch, OverpaidBills, PeriodStrip } from "./corrections.sections.tsx";
 import type { ViewProps } from "./corrections.view.shared.ts";
 import styles from "./corrections.module.css";
 
@@ -24,7 +24,7 @@ export function CorrectionsPhone({ t, language, rtl, s }: ViewProps) {
         transition={{ duration: 0.22 }}>
         {level === 0
           // no Legend line on the phone: the count above the list already says it (owner, 2026-12-07)
-          ? <div className={`${styles.listArea} ${styles.phoneArea}`}><LatePayments {...p} /><NumberSearch t={t} s={s} wide /><BillList t={t} language={language} s={s} rtl={rtl} chosen={false} /></div>
+          ? <div className={`${styles.listArea} ${styles.phoneArea}`}><OverpaidBills {...p} /><NumberSearch t={t} s={s} wide /><BillList t={t} language={language} s={s} rtl={rtl} chosen={false} /></div>
           : <BillDetailPart {...p} back={{ rtl }} />}
       </m.div>
       <CorrectionWindows {...p} />

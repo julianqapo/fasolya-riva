@@ -1,27 +1,25 @@
 # Corrections (`apps/staff/app/(shared)/corrections/`)
 
 What it is for: fixing a bill that is already closed: money back for a complaint, items that come back, a payment saved
-wrong; and giving back an online payment that reached no bill. Every business type uses it. (A customer's debt is written off on the Customers page.)
+wrong; and returning overpayments recorded on `reservation_transaction` (late online bill or debt payments). Every business type uses it. (A customer's debt is written off on the Customers page.)
 
 - Who sees it: staff with `corrections` (list_closed_bills, refund_bill, return_items, correct_transaction,
-  list_overpaid_bills, refund_overpayment, list_late_online_payments and give_back_online_payment refuse others); a payment fixed to a smaller amount writes the gap off, which this page's permission, `corrections`, covers too (ONE WRITE-OFF PERMISSION RULE, 0261).
+  list_overpaid_bills and refund_overpayment refuse others); a payment fixed to a smaller amount writes the gap off, which this page's permission, `corrections`, covers too (ONE WRITE-OFF PERMISSION RULE, 0261).
 - Data: `shared/services/corrections.ts` (`page`: list_closed_bills, sorted, counted and paged by the database, TABLE READ
   RULE; `refund`, `returnItems`, `fixPayment`; `overpaidBills`: list_overpaid_bills, `refundOverpayment`:
-  refund_overpayment (0424: late online payments recorded on reservation_transaction as type = 'overpayment'); legacy
-  `latePayments`: list_late_online_payments, `giveBack`: give_back_online_payment), `bills.bill` for the bill's items and money rows, and `customers.currencies`
+  refund_overpayment (0424: late online payments recorded on reservation_transaction as type = 'overpayment')), `bills.bill` for the bill's items and money rows, and `customers.currencies`
   for the base currency the totals are in.
 
 ## What staff see and do
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
 - **Top bar:** Today / 7 days / 30 days and a **Bill number** search (a number finds its bill in any period).
-- **Paid online, not on a bill** (owner, 2026-12-13; ONLINE PAYMENT GATEWAY RULE point 10, 0303): shown only when there is one,
-  above the closed bills, sliding in (`Reveal`). Each row: the amount, then the provider, where (table or takeaway), the
-  customer's nickname and when it was paid, and **Give back**. A debt's payment (0321) says "Debt of Ahmed, already paid"
-  instead of the table and nickname: it came while the cashier took the same debt in cash. Why: the table was the one of the
-  bill the debt came from, closed long ago, so staff could not tell what it was. The same count stands beside Corrections in the menu
-  (`nav-counts.logic.ts`; a login without `corrections` is asked once, then never again). Why: a customer paid with ZainCash,
-  FastPay or Qi Card after the cashier closed the bill, so the money is in the business's account but on no bill. Example:
-  Sara pays 18,000 IQD with ZainCash as table 4 is closed with cash; the row reads "18,000 IQD · ZainCash · Table 4 · Sara".
+- **Overpaid bills** (ONLINE PAYMENT GATEWAY RULE point 10, 0424–0426): shown only when there is one, above the closed
+  bills, sliding in (`Reveal`). Each row shows the unreturned overpayment balance on `reservation_transaction`
+  (`type = 'overpayment'`), the bill number, where (table or takeaway), note (provider, online payment id, and customer
+  name for debt overpayments), when it arrived, and **Return overpayment**. The same count stands beside Corrections in
+  the menu (`nav-counts.logic.ts`; a login without `corrections` is asked once, then never again). Why: a customer paid
+  with ZainCash, FastPay or Qi Card after the bill closed or after the debt was paid in cash; recording it on
+  `reservation_transaction` keeps the full audit trail on the reservation and works 100% locally on hybrid shop PCs.
 - **Closed bills:** the shared Table (Bill, Closed, Where: a table or takeaway, Total after discounts), newest first, 50 at
   a time; "3 of 3 closed bills" under it (on the phone only the count above the list: owner, 2026-12-07, the same count
   twice on one small screen was noise).
@@ -37,14 +35,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   THE TAB RULE). Why: with two people on one bill, "Debt 8,000" twice, one of them really −8,000, read as 16,000 more owed.
   **Items back** and **Money back** at the foot.
 - **Windows** (ADD AND CHANGE IN A WINDOW), each bill's window needing a why (NOTE_REQUIRED):
-  - Give back (an online payment on no bill): how it went back, **In cash** (the drawer goes down by it, so the night's count
-    is right) or **In <provider>'s app** (nothing leaves the drawer: staff sent it back in the provider's own app), then
-    **Given back** (give_back_online_payment). No note: the payment says what it was. A drawer holding less gets its own
-    line ("Not enough cash in the drawer. Send it back in the provider's app instead", INSUFFICIENT_FUNDS); another tablet
-    that gave it back first gets PAYMENT_ALREADY_GIVEN_BACK. Its request key belongs to the payment: "Try again" on the same
-    one sends the same key, another payment its own. On a hybrid business the tablet asks its shop PC, which lowers its own
-    drawer, once, and saves it only when the cloud marked the payment; meanwhile no other tablet can take the drawer's cash
-    (owner, 2026-12-19; shop-pc/server/src/cloud/online-payments.ts).
+  - Return overpayment: returns up to the bill's unreturned overpayment balance (`refund_overpayment`, 0424) directly on
+    `reservation_transaction` (negative `type = 'overpayment'`). Choose **Cash** (lowers the currency's drawer, subject
+    to `INSUFFICIENT_FUNDS`), **Card** or **Transfer** (leaves the drawer unchanged when refunded in the provider's app),
+    the currency, and write why. Runs 100% locally on hybrid shop PCs.
   - Money back: how it is given back and the amount on the pad (base currency); the bill stays and its discount grows by
     it (refund_bill; MONEY BACK). Never more than the bill (INVALID_VALUE).
   - **Off their debt first** (SEVERAL ON THE TAB RULE, 0253): on a bill some of which went on people's debt, Money back,
@@ -118,8 +112,7 @@ the period under the large title, the search and the list, then the bill with Ba
 390×844, 820×1180 and 1180×820.
 
 ## Answers
-PAYMENT_ALREADY_GIVEN_BACK, PAYMENT_NOT_LATE (the payment reached a bill meanwhile), HYBRID_READ_ONLY (on a hybrid business's
-cloud address: Give back is made at the shop), INVALID_VALUE, NOT_FOUND, NOTE_REQUIRED, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, CHANGE_NEEDS_CASH (a cash payment that gave change
+HYBRID_READ_ONLY (on a hybrid business's cloud address: changes are made at the shop), INVALID_VALUE, NOT_FOUND, NOTE_REQUIRED, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, CHANGE_NEEDS_CASH (a cash payment that gave change
 cannot become card or transfer: cancel it and take it again; before, "Something went wrong"), CUSTOMER_INACTIVE (a debt moved onto an inactive customer: "turn on Active in
 Customers → Edit, or choose another customer"; before, it said "removed"),
 DEBT_ALREADY_PAID, ALREADY_CANCELLED, RATE_MISSING, CURRENCY_INACTIVE (fixing a

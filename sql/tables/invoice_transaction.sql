@@ -125,10 +125,15 @@
 --           v_inv_rate := fn_current_rate(NEW.id_business, v_inv_cur);   -- that day's rate, EXCHANGE RATE RULE
 --           NEW.amount_in_invoice_currency :=
 --             fn_from_base(NEW.amount_in_base_currency, v_inv_rate);   -- MONEY MATH RULE
---           Rounding cap for the payment that settles the invoice (same idea as the bill's cap).
---           IF NEW.type = 'payment' AND NEW.amount_in_invoice_currency > v_left
+--           Rounding cap for the payment, write-off (0433) or refund (0436) in another currency with a different rate:
+--           IF NEW.type IN ('payment', 'write_off') AND NEW.exchange_rate <> v_inv_rate AND v_left > 0 AND NEW.amount >= 0.01
+--              AND v_inv_amt > v_left
 --              AND fn_from_base(fn_to_base(NEW.amount - 0.01, NEW.exchange_rate), v_inv_rate) < v_left THEN
---             NEW.amount_in_invoice_currency := v_left;
+--             v_inv_amt := v_left;
+--           ELSIF NEW.type = 'refund' AND NEW.exchange_rate <> v_inv_rate AND -NEW.amount >= 0.01
+--                 AND v_refundable > 0 AND -v_inv_amt > v_refundable
+--                 AND fn_from_base(fn_to_base(-NEW.amount - 0.01, NEW.exchange_rate), v_inv_rate) < v_refundable THEN
+--             v_inv_amt := -v_refundable;
 --           END IF;
 --         END IF;
 --         Why the cap: one cent of the payment's currency can be worth several units (CENT STEP RULE)

@@ -17,7 +17,12 @@
 -- INPUTS (0274): p_revalue, true = the row was saved while the owner's rate was mistyped: the copy (and its change) is
 --            counted at today's rate, also with the same currency and amount (WRONG RATE CORRECTION RULE). On a closed bill
 --            the gap it makes is settled as p_settle_way says; with none, short → 'write_off', extra → money back the way
---            the row was paid. Example: the dollar typed 13,100 for 1,310; a $5 payment counted 65,500 and closed a
+--            the row was paid. On a debt payment (0437), if today's rate makes the payment worth more than what is owed on
+--            the bill, the debt payment copy covers what is owed (plus its change) and the extra is recorded as an
+--            'overpayment' and refunded immediately (by p_settle_way, or the way it was paid, in p_refund_id_currency); if
+--            today's rate makes cash change exceed the payment, the cash-change loss is written off as 'debt_write_off' so
+--            the customer's debt never rises above what was owed (or the whole shortfall is written off with 'write_off').
+--            Example: the dollar typed 13,100 for 1,310; a $5 payment counted 65,500 and closed a
 --            65,500 bill; fixed at today's 1,310 it is 6,550, and 58,950 is written off so the loss shows in the reports.
 -- INPUTS (0276): p_refund_id_currency, the currency money going back is handed over in, any active one (REFUND CURRENCY
 --            RULE); NULL = the base currency, sent only by an app one version back (Going back)
@@ -57,6 +62,10 @@ DECLARE
   v_settled jsonb := '{}'::jsonb; v_moves boolean; p_id_reservation bigint;
   v_changes public.reservation_transaction[]; c public.reservation_transaction; v_cbase numeric;
   v_con text; v_before jsonb; sm record; v_settle text := p_settle_way; v_rate_moves boolean := false;
+  v_dp_revalue boolean := false; v_owed0 numeric := 0; v_owed_cap numeric := 0; v_owed_after numeric := 0;
+  v_old_net numeric := 0; v_new_net numeric := 0; v_rate_now numeric; v_new_base numeric; v_target numeric;
+  v_pay_amt numeric; v_over_native numeric := 0; v_over_base numeric := 0; v_rcur bigint; v_rbase boolean;
+  v_rrate numeric; v_ramt numeric; v_dwo numeric := 0;
 BEGIN
 BEGIN
     SELECT * INTO l FROM public.fn_staff_login('corrections');
@@ -142,10 +151,44 @@ BEGIN
                              THEN public.fn_to_base(-x.amount, public.fn_current_rate(l.o_id_business, x.id_currency))
                              ELSE -x.amount_in_base_currency END), 0)
       INTO v_cbase FROM pg_catalog.unnest(v_changes) x WHERE x.id_currency <> v_cur;
+    v_pay_amt := v_amt;
+    v_dp_revalue := COALESCE(p_revalue, false) AND o.type = 'debt_payment'
+      AND v_cust = o.id_business_customer AND v_cur = o.id_currency AND v_amt = o.amount;
+    IF v_dp_revalue THEN
+      PERFORM 1 FROM public.business_customer WHERE id_business = l.o_id_business AND id = v_cust FOR UPDATE;
+      v_owed0 := public.fn_bill_open_debt(l.o_id_business, o.id_reservation, v_cust);
+      v_old_net := o.amount_in_base_currency + COALESCE((SELECT SUM(x.amount_in_base_currency) FROM pg_catalog.unnest(v_changes) x), 0);
+      v_owed_cap := GREATEST(v_owed0, v_owed0 - v_old_net);
+      v_rate_now := public.fn_current_rate(l.o_id_business, v_cur);
+      v_new_base := public.fn_to_base(v_amt, v_rate_now);
+      v_target := GREATEST(v_owed0, 0) + v_cbase;
+      -- WRONG RATE CORRECTION RULE (0437): recounting a debt payment at today's rate may make it worth more than
+      -- what is owed (plus its change) beyond the 1-cent rounding cap; split off the excess into 'overpayment' and
+      -- refund it immediately below so DEBT_OVERPAY does not block fixing the mistyped rate.
+      IF v_owed0 > 0 AND v_new_base > v_target
+         AND NOT (v_rate_now <> 1 AND v_target > 0 AND v_amt >= 0.01
+                  AND public.fn_to_base(v_amt - 0.01, v_rate_now) < v_target) THEN
+        IF v_rate_now = 1 THEN
+          v_pay_amt := v_target;
+        ELSE
+          v_pay_amt := GREATEST(pg_catalog.ceil(pg_catalog.round(v_target / v_rate_now, 8) * 100) / 100, 0.01);
+          WHILE public.fn_to_base(v_pay_amt, v_rate_now) < v_target LOOP v_pay_amt := v_pay_amt + 0.01; END LOOP;
+          WHILE v_pay_amt > 0.01 AND public.fn_to_base(v_pay_amt, v_rate_now) > v_target
+                AND public.fn_to_base(v_pay_amt - 0.01, v_rate_now) >= v_target LOOP
+            v_pay_amt := v_pay_amt - 0.01;
+          END LOOP;
+        END IF;
+        v_over_native := v_amt - v_pay_amt;
+        IF v_over_native <= 0 THEN
+          v_pay_amt := v_amt;
+          v_over_native := 0;
+        END IF;
+      END IF;
+    END IF;
     PERFORM pg_catalog.set_config('app.payment_change_base', CASE WHEN o.type IN ('payment', 'debt_payment') THEN v_cbase::text ELSE '' END, true);
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, amount,
       amount_in_base_currency, id_business_customer, id_staff, id_corrected_transaction, note)
-    VALUES (l.o_id_business, o.id_reservation, v_cur, 1, o.type, v_method, v_amt, 0, v_cust, o.id_staff, o.id, p_note)
+    VALUES (l.o_id_business, o.id_reservation, v_cur, 1, o.type, v_method, v_pay_amt, 0, v_cust, o.id_staff, o.id, p_note)
     RETURNING id INTO v_new;
     PERFORM pg_catalog.set_config('app.payment_change_base', '', true);
     -- the change again with the copy: a bill payment's as a 'refund', a debt payment's as a 'debt_payment' of the copy's customer.
@@ -159,6 +202,71 @@ BEGIN
     END LOOP;
 
     PERFORM pg_catalog.set_config('app.correction_todays_rate', '', true);
+
+    IF v_dp_revalue THEN
+      IF v_over_native > 0 THEN
+        IF v_settle IS NULL THEN v_settle := v_method::text; END IF;
+        IF v_settle NOT IN ('cash', 'card', 'transfer') THEN
+          PERFORM public.fn_raise('INVALID_VALUE', 'choose how the extra goes back: cash, card or transfer', 'reservation', o.id_reservation);
+        END IF;
+        INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
+          amount, amount_in_base_currency, id_staff, note)
+        VALUES (l.o_id_business, o.id_reservation, v_cur, 1, 'overpayment', v_method, v_over_native, 0, o.id_staff, p_note)
+        RETURNING amount_in_base_currency INTO v_over_base;
+
+        SELECT id, is_base INTO v_rcur, v_rbase FROM public.currency
+         WHERE id_business = l.o_id_business AND is_active
+           AND (id = p_refund_id_currency OR (p_refund_id_currency IS NULL AND is_base));
+        IF NOT FOUND THEN
+          PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('currency %s not found', p_refund_id_currency), 'currency', p_refund_id_currency);
+        END IF;
+        IF v_rcur = v_cur THEN
+          v_ramt := v_over_native;
+        ELSIF v_rbase THEN
+          v_ramt := v_over_base;
+        ELSE
+          v_rrate := public.fn_current_rate(l.o_id_business, v_rcur);
+          IF v_rrate = 1 THEN
+            v_ramt := v_over_base;
+          ELSE
+            v_ramt := GREATEST(pg_catalog.ceil(pg_catalog.round(v_over_base / v_rrate, 8) * 100) / 100, 0.01);
+            WHILE public.fn_to_base(v_ramt, v_rrate) < v_over_base LOOP v_ramt := v_ramt + 0.01; END LOOP;
+            WHILE v_ramt > 0.01 AND public.fn_to_base(v_ramt, v_rrate) > v_over_base
+                  AND public.fn_to_base(v_ramt - 0.01, v_rrate) >= v_over_base LOOP
+              v_ramt := v_ramt - 0.01;
+            END LOOP;
+          END IF;
+        END IF;
+        PERFORM pg_catalog.set_config('app.refund_base', v_over_base::text, true);
+        INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
+          amount, amount_in_base_currency, id_staff, note)
+        VALUES (l.o_id_business, o.id_reservation, v_rcur, 1, 'overpayment', v_settle::public.payment_method, -v_ramt, 0, l.o_id_staff, p_note);
+        PERFORM pg_catalog.set_config('app.refund_base', '', true);
+        v_settled := pg_catalog.jsonb_build_object('refund', v_over_base,
+          'refund_money', pg_catalog.jsonb_build_object('amount', v_ramt, 'id_currency', v_rcur));
+      ELSE
+        -- cash change at a lower real rate must not push business_customer.debt above what was owed before this payment;
+        -- write off the cash-change loss (or the entire shortfall when p_settle_way = 'write_off') as 'debt_write_off'
+        SELECT amount_in_base_currency - v_cbase INTO v_new_net
+          FROM public.reservation_transaction WHERE id_business = l.o_id_business AND id = v_new;
+        v_owed_after := public.fn_bill_open_debt(l.o_id_business, o.id_reservation, v_cust);
+        IF v_settle IS NOT NULL AND v_settle NOT IN ('write_off', 'debt') AND (v_old_net > v_new_net OR v_owed_after > v_owed_cap) THEN
+          PERFORM public.fn_raise('INVALID_VALUE', 'the debt payment is now short: settle it as write_off or debt', 'reservation', o.id_reservation);
+        END IF;
+        IF v_settle = 'write_off' THEN
+          v_dwo := LEAST(GREATEST(v_owed_after, 0), GREATEST(v_old_net - v_new_net, 0));
+        ELSIF v_owed_after > v_owed_cap THEN
+          v_dwo := v_owed_after - v_owed_cap;
+        END IF;
+        IF v_dwo > 0 THEN
+          SELECT id INTO v_base FROM public.currency WHERE id_business = l.o_id_business AND is_base;
+          INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount,
+            amount_in_base_currency, id_business_customer, id_staff, note)
+          VALUES (l.o_id_business, o.id_reservation, v_base, 1, 'debt_write_off', v_dwo, 0, v_cust, l.o_id_staff, p_note);
+          v_settled := pg_catalog.jsonb_build_object('debt_write_off', v_dwo);
+        END IF;
+      END IF;
+    END IF;
 
     SELECT * INTO r FROM public.reservation WHERE id_business = l.o_id_business AND id = o.id_reservation;
     IF r.is_discharged THEN

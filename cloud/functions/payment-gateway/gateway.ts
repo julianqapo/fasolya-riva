@@ -308,7 +308,8 @@ export async function fastpayStatus(base: string, storeId: string, password: str
   if (r.code === 404) return { state: "pending", status: "NOT_FOUND" };
   if (r.code !== 200) return null;
   const status = String(r.data.status ?? "");
-  const amount = firstNum(r.data.received_amount, r.data.bill_amount, r.data.amount);
+  // bill_amount is the gross amount the customer paid (matching initiation); received_amount may be net of FastPay's fee
+  const amount = firstNum(r.data.bill_amount, r.data.received_amount, r.data.amount);
   const currency = firstStr(r.data.currency);
   return withMoney({ state: /^success$/i.test(status) ? "paid" : /^(failed|cancel|cancelled|canceled)$/i.test(status) ? "failed" : "pending", status },
     amount, currency);

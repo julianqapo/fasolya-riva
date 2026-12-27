@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { formatUnitCost, createTranslator, applyLanguage, parseAmount, parseQuantity, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatQuantity, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
+import { formatUnitCost, createTranslator, applyLanguage, parseAmount, parseQuantity, parseRate, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatQuantity, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
 
 test("Arabic is the default; ar, syr and ku are right to left, en left to right", () => {
   assert.equal(DEFAULT_LANGUAGE, "ar");
@@ -140,4 +140,17 @@ test("the cost of one unit shows what it is, never 0 for a gram that costs somet
   assert.equal(formatUnitCost(750, "IQD", "en"), formatMoney(750, "IQD", "en"));
   assert.equal(formatUnitCost(0.4716, "IQD", "en"), formatMoney(0.4716, "IQD", "en"));
   assert.equal(formatUnitCost(0, "USD", "en"), formatMoney(0, "USD", "en"));
+});
+
+test("parseRate accepts Western, Arabic and Kurdish/Persian digits, separators and long decimal rates", () => {
+  assert.equal(parseRate("1310"), 1310);
+  assert.equal(parseRate("1,310.5"), 1310.5);
+  assert.equal(parseRate("١٬٣١٠٫٥"), 1310.5, "Arabic digits and separators");
+  assert.equal(parseRate("۱۳۱۰"), 1310, "Kurdish/Persian digits");
+  assert.equal(parseRate("۱۳۱۰٫۲۵"), 1310.25, "Kurdish/Persian digits with decimal");
+  assert.equal(parseRate("0.000763358778626"), 0.000763358778626, "15-decimal rate preserved");
+  assert.equal(parseRate("0"), null);
+  assert.equal(parseRate("-1310"), null);
+  assert.equal(parseRate("1e3"), null);
+  assert.equal(parseRate(""), null);
 });

@@ -93,6 +93,13 @@ BEGIN
   -- for this one row the overpay check, the rounding cap and the customer's debt count only what stays: the money handed
   -- over minus the change that follows it (app.payment_change_base, read by fill_base, overpay_debt and the debt trigger)
   v_owed0 := public.fn_bill_open_debt(l.o_id_business, p_id_reservation, p_id_business_customer);   -- what was owed before it
+  -- BILL DEBT RULE (0436): a bill with no open debt for this customer must be refused immediately before any change snap
+  -- runs, so cross-currency change within one cent of the payment cannot net to 0 and bypass DEBT_OVERPAY.
+  IF v_owed0 <= 0 THEN
+    PERFORM public.fn_raise('DEBT_OVERPAY',
+      pg_catalog.format('debt overpay: bill %s owes %s, attempted %s', p_id_reservation, v_owed0, v_pay),
+      'business_customer', p_id_business_customer);
+  END IF;
   IF v_cbase > 0 THEN
     -- CHANGE CURRENCY RULE (0280, 0417): the change counts what the debt got above what was owed when within one cent of it,
     -- here as well as on the change row, so the payment, the overpay check and the debt all take off exactly what was owed.

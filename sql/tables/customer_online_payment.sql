@@ -36,17 +36,18 @@
 --                A try is started by the customer (start_online_payment), given the provider's id and finished by the
 --                payment-gateway cloud function, which asks the provider itself (0296); a hybrid business's shop PC lists the
 --                paid ones it has not taken (list_online_payments), puts each on its own bill (apply_online_payment) and marks
---                it taken (mark_online_payments_taken, 0300). One paid after its bill was closed is on no bill: Corrections
---                lists it under "Paid online, not on a bill" until staff give it back (status 'refunded', 0303).
+--                it taken (mark_online_payments_taken, 0300). One paid after its bill was closed is recorded directly
+--                on reservation_transaction as type = 'overpayment' (0425 cloud, 0426 local) and returned via
+--                refund_overpayment (list_overpaid_bills, 0424).
 --                A debt is paid online from the customer app's Debts (start_debt_payment, owner 2026-12-13, point 12): the paid
 --                try goes on that debt as a debt payment (fn_take_online_debt_payment: finish_online_payment on a cloud
 --                business, apply_online_debt_payment on the shop PC), or, when less is still owed than it paid (the cashier
---                took cash for it meanwhile), on no row, and Corrections lists it the same way.
+--                took cash for it meanwhile), on the debt's reservation as type = 'overpayment' (0425, 0426).
 -- USED BY:       start_online_payment, start_debt_payment (insert), set_online_payment_ref, finish_online_payment, mark_online_payments_taken,
 --                approve_local_server (update: a taken mark whose row never arrived is emptied, 0375),
---                fn_give_back_online_payment (update), my_online_payment, get_my_bill, list_online_payments,
+--                my_online_payment, get_my_bill, list_online_payments,
 --                list_waiting_online_payments (read; update: asked_at, 0360), release_waiting_online_payments (update: asked_at,
---                0369), fn_late_online_payments (read).
+--                0369).
 -- RELATIONSHIPS: business.id → customer_online_payment.id_business   (one-to-many)
 --                reservation (id_business, id) → customer_online_payment (id_business, id_reservation)   (one-to-many: a bill
 --                  may be paid in parts, and a failed try is followed by another)
@@ -68,8 +69,7 @@
 --                                 phone (MINIMUM INPUT RULE)
 --   id_currency                   (bigint) its currency (ZainCash: the business's IQD)
 --   status                        (varchar 20) 'pending' (sent to the provider), 'paid', 'failed', 'cancelled' (the
---                                 customer left the provider's page), 'refunded' (it was paid after its bill was closed,
---                                 so it is on no bill, and staff gave the money back: give_back_online_payment, 0303)
+--                                 customer left the provider's page), 'refunded' (historical pre-0424 status kept for old rows)
 --   provider_ref                  (varchar 100) the provider's own id of the payment, once it gave one
 --   failure_reason                (varchar 500) the provider's reason, for a failed payment
 --   id_reservation_transaction    (bigint) the payment row it put on the bill, once paid and put there
@@ -78,10 +78,9 @@
 --   updated_at                    (timestamptz) last changed
 --   request_key                   (uuid) the customer's tap (REQUEST KEY RULE): a "Try again" gives back the same try (0296)
 --   taken_at                      (timestamptz) when a hybrid business's shop PC took the paid payment (0300): put on its bill
---                                 (id_reservation_transaction then names the row it made there), or its bill was already
---                                 closed or not there (id_reservation_transaction stays empty; Corrections lists it, 0303). Empty
+--                                 (id_reservation_transaction then names the payment, debt_payment, or overpayment row it made there). Empty
 --                                 on a cloud business: the cloud puts the payment on the bill itself. Why: without it, a
---                                 payment whose bill had closed would be listed to the shop PC every 20 seconds forever.
+--                                 payment would be listed to the shop PC every 20 seconds forever.
 --                                 Emptied again, with id_reservation_transaction, by approve_local_server when the owner
 --                                 approves another PC and the row the PC before named never reached the cloud (0375), so the
 --                                 new PC takes the payment again. Why: the row died with the old PC, and the payment was
@@ -118,9 +117,6 @@
 --                rpc/my_online_payment.sql, rpc/get_my_bill.sql, rpc/list_online_payments.sql, rpc/mark_online_payments_taken.sql,
 --                rpc/list_waiting_online_payments.sql, rpc/release_waiting_online_payments.sql, rpc/wake_payment_sweep.sql and rpc/fn_online_payment_due.sql (the payment
 --                sweep, 0302, 0360),
---                rpc/fn_late_online_payments.sql, rpc/list_late_online_payments.sql, rpc/list_late_online_payments_server.sql,
---                rpc/fn_give_back_online_payment.sql, rpc/give_back_online_payment.sql and
---                rpc/give_back_online_payment_server.sql (Given back, 0303),
 --                rpc/approve_local_server.sql (a new shop PC takes again what the old one never sent, 0375),
 --                rpc/fn_online_payments_waiting.sql (what a move waits for, 0307), rpc/fn_online_payment_holds.sql (how long a
 --                waiting try holds its bill: 15 minutes with the provider's page, 1 minute without, 0317)

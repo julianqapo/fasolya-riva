@@ -1,9 +1,10 @@
-// shared/services/supabase/late-payments.int.test.ts — the Corrections service's online payments on no bill (0303, ONLINE PAYMENT
-// GATEWAY RULE point 10) on real rows (NO DUMMY DATA RULE), on the development copy of the cloud database (dev-cloud.int.ts), as a
-// real evening goes: Sara sits at Riva's table, sends two burgers and pays 1,000 and then 500 IQD with FastPay; while she is on
-// FastPay's page the cashier closes the table with cash; FastPay then says paid, so both payments reach no bill. Riva's waiter
-// (who may make corrections) sees them on Corrections and gives the 1,000 back in cash (the drawer goes down) and the 500 through
-// FastPay's own app (the drawer does not move); a second tap is refused, and Adam sees nothing. FastPay, not ZainCash: the test
+// shared/services/supabase/late-payments.int.test.ts — the Corrections service's overpaid bills from late online payments
+// (0424, 0425, 0438, ONLINE PAYMENT GATEWAY RULE point 10) on real rows (NO DUMMY DATA RULE), on the development copy of
+// the cloud database (dev-cloud.int.ts), as a real evening goes: Sara sits at Riva's table, sends two burgers and pays
+// 1,000 and then 500 IQD with FastPay; while she is on FastPay's page the cashier closes the table with cash; FastPay
+// then says paid, so both payments are recorded on the reservation as type = 'overpayment'. Riva's waiter (who may make
+// corrections) sees the overpaid bill on Corrections and returns 1,000 in cash (the drawer goes down) and 500 via card
+// (FastPay's own app; the drawer does not move); over-returning is refused, and Adam sees nothing. FastPay, not ZainCash: the test
 // files run at the same time, and payments.int.test.ts switches Riva's ZainCash off and on. The payment-gateway cloud
 // function's steps are done as it does them: start_online_payment with the customer's own login, then set_online_payment_ref and
 // finish_online_payment as the role fasolya_payments (FastPay itself is tested in cloud/functions/payment-gateway/gateway.test.ts,

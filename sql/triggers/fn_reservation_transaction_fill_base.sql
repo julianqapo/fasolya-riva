@@ -27,7 +27,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_left numeric; v_owed numeric; o public.reservation_transaction%ROWTYPE; v_rate numeric; v_base numeric;
+DECLARE v_raw_left numeric; v_left numeric; v_raw_owed numeric; v_owed numeric; o public.reservation_transaction%ROWTYPE; v_rate numeric; v_base numeric;
 BEGIN
   PERFORM 1 FROM public.business WHERE id = NEW.id_business FOR KEY SHARE;
   PERFORM public.fn_check_amount(NEW.amount, 'reservation_transaction', NULL);   -- NUMBER LIMIT RULE (0144), before any arithmetic on it
@@ -54,10 +54,12 @@ BEGIN
     -- the cap aims at what is left plus the change given back with this payment in another currency, which fn_take_payment
     -- sets for this one row (app.payment_change_base, 0229). Why: aimed at what is left alone, a whole-dollar payment was cut
     -- to the bill and the change then left it short. Example: $50 (65,500) for 65,000 with 500 IQD change closed at 64,500.
-    -- 0417: never in the base currency (rate = 1), never when nothing is left (v_left <= 0), never when amount < 0.01.
-    SELECT final_total - paid + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0) INTO v_left
+    -- 0417/0436: never in the base currency (rate = 1), never when nothing is left on the bill itself (v_raw_left <= 0)
+    -- or target v_left <= 0, never when amount < 0.01.
+    SELECT final_total - paid INTO v_raw_left
       FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
-    IF NEW.exchange_rate <> 1 AND v_left > 0 AND NEW.amount >= 0.01
+    v_left := v_raw_left + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0);
+    IF NEW.exchange_rate <> 1 AND v_raw_left > 0 AND v_left > 0 AND NEW.amount >= 0.01
        AND v_base > v_left
        AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_left THEN
       v_base := v_left;
@@ -77,10 +79,11 @@ BEGIN
   ELSIF NEW.type = 'debt_payment' THEN
     PERFORM 1 FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
     PERFORM 1 FROM public.business_customer WHERE id_business = NEW.id_business AND id = NEW.id_business_customer FOR UPDATE;
-    -- the cap aims at what is owed plus the change given back with this debt payment in another currency (0258)
-    v_owed := public.fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer)
-      + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0);
-    IF NEW.exchange_rate <> 1 AND v_owed > 0 AND NEW.amount >= 0.01
+    -- the cap aims at what is owed plus the change given back with this debt payment in another currency (0258),
+    -- only when open debt is actually > 0 (0436)
+    v_raw_owed := public.fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer);
+    v_owed := v_raw_owed + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0);
+    IF NEW.exchange_rate <> 1 AND v_raw_owed > 0 AND v_owed > 0 AND NEW.amount >= 0.01
        AND v_base > v_owed
        AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_owed THEN
       v_base := v_owed;

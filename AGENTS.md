@@ -26,3 +26,7 @@ Every commit runs `scripts/check-consistency.py`. Never skip it (`--no-verify`).
 Never guess: before saying what a table, field, function, page or button means or does, read its file (and, for what a
 person sees, the page's view and `i18n/` words); if the repo does not say, report it as not found and ask (CLAUDE.md
 section 0, NEVER GUESS — READ FIRST).
+
+Whenever you change or replace code, remove the unused legacy code (dead fallbacks, wrappers, UI, i18n, help, tests, docs,
+and obsolete SQL RPCs per Database rules #1) in the same change so it never misleads future developers (CLAUDE.md
+section 0, REMOVE UNUSED LEGACY CODE).
