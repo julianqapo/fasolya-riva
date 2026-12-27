@@ -29,8 +29,11 @@ export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; rtl: boolean; s: BillState; touch: boolean; phone?: boolean };   // phone: a window folds its number keys when it needs their room
 
 export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "");
-const MONEY_TYPES = ["payment", "debt", "write_off", "refund", "tip", "debt_payment"];
-export const moneyType = (t: T, m: BillMoney) => t(MONEY_TYPES.includes(m.type) ? `money.${m.type}` : "money.unknown");
+const MONEY_TYPES = ["payment", "debt", "write_off", "debt_write_off", "refund", "tip", "debt_payment"];
+export const moneyType = (t: T, m: BillMoney) => t(
+  m.type === "overpayment" ? (m.amount < 0 ? "money.overpayment_back" : "money.overpayment")
+    : MONEY_TYPES.includes(m.type) ? `money.${m.type}` : "money.unknown"
+);
 const count = (n: number, language: Language) => formatNumber(n, language, Number.isInteger(n) ? 0 : 2);
 
 /** The bill's name: its table, or takeaway with its number. */

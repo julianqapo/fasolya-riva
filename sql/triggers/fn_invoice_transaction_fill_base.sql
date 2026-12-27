@@ -20,15 +20,17 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  v_inv_cur bigint; v_left numeric; v_inv_rate numeric;
+  v_inv_cur bigint; v_left numeric; v_inv_rate numeric; v_base numeric; v_inv_amt numeric;
 BEGIN
   PERFORM 1 FROM public.business WHERE id = NEW.id_business FOR KEY SHARE;
   PERFORM public.fn_check_amount(NEW.amount, 'invoice_transaction', NULL);   -- NUMBER LIMIT RULE (0144), before any arithmetic on it
   NEW.exchange_rate := public.fn_current_rate(NEW.id_business, NEW.id_currency);
-  NEW.amount_in_base_currency := public.fn_to_base(NEW.amount, NEW.exchange_rate);
-  IF NEW.amount <> 0 AND NEW.amount_in_base_currency = 0 THEN
+  v_base := public.fn_to_base(NEW.amount, NEW.exchange_rate);
+  PERFORM public.fn_check_amount(v_base, 'invoice_transaction', NULL);     -- NUMBER LIMIT RULE (0433), before NUMERIC(19,3) assignment
+  IF NEW.amount <> 0 AND v_base = 0 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'this amount is too small to convert to the base currency', 'invoice_transaction', NULL);
   END IF;
+  NEW.amount_in_base_currency := v_base;
   SELECT i.id_currency, i.final_total - i.amount_paid INTO v_inv_cur, v_left
     FROM public.invoice i
    WHERE i.id_business = NEW.id_business AND i.id = NEW.id_invoice
@@ -40,16 +42,19 @@ BEGIN
     NEW.amount_in_invoice_currency := NEW.amount;
   ELSE
     v_inv_rate := public.fn_current_rate(NEW.id_business, v_inv_cur);
-    NEW.amount_in_invoice_currency := public.fn_from_base(NEW.amount_in_base_currency, v_inv_rate);
-    IF NEW.amount <> 0 AND NEW.amount_in_invoice_currency = 0 THEN
+    v_inv_amt := public.fn_from_base(v_base, v_inv_rate);
+    IF NEW.amount <> 0 AND v_inv_amt = 0 THEN
       PERFORM public.fn_raise('INVALID_VALUE', 'this amount is too small to convert to the invoice currency', 'invoice_transaction', NULL);
     END IF;
-    -- CENT STEP RULE (0244, 0417): a payment in another currency that one cent less would not cover settles exactly what is left
-    IF NEW.type = 'payment' AND v_left > 0 AND NEW.amount >= 0.01
-       AND NEW.amount_in_invoice_currency > v_left
+    -- CENT STEP RULE (0244, 0417, 0433): a payment or write-off in another currency (with a different rate)
+    -- that one cent less would not cover settles exactly what is left
+    IF NEW.type IN ('payment', 'write_off') AND NEW.exchange_rate <> v_inv_rate AND v_left > 0 AND NEW.amount >= 0.01
+       AND v_inv_amt > v_left
        AND public.fn_from_base(public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate), v_inv_rate) < v_left THEN
-      NEW.amount_in_invoice_currency := v_left;
+      v_inv_amt := v_left;
     END IF;
+    PERFORM public.fn_check_amount(v_inv_amt, 'invoice_transaction', NULL);   -- NUMBER LIMIT RULE (0433)
+    NEW.amount_in_invoice_currency := v_inv_amt;
   END IF;
   RETURN NEW;
 END

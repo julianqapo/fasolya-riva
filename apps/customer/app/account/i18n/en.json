@@ -153,6 +153,7 @@
   "debt_pay.go": "Pay with {name}",
   "debt_pay.note": "You pay on {name}'s page, then come back here.",
   "debt_pay.done": "Paid. Your debt went down.",
+  "debt_pay.overpaid": "Paid, but your debt had changed. Ask the place to return it.",
   "debt_pay.failed": "The payment didn't go through. Nothing was taken.",
   "debt_pay.waiting": "The payment isn't confirmed yet. Your debt goes down once it is.",
   "error.DEBT_NOT_CONFIRMED": "Confirm this debt first, then pay it.",

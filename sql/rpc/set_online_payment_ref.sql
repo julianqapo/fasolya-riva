@@ -8,9 +8,9 @@
 --            p_ref                 ZainCash's transaction id
 -- OUTPUT:    none
 -- TABLES:    customer_online_payment (update)
--- LOCKS:     the try (FOR UPDATE), then its bill (FOR UPDATE, 0361; the order finish_online_payment keeps), so a start on the
---            same bill (start_online_payment holds the bill while it counts the tries on their way) waits for this save, or
---            this save for it
+-- LOCKS:     the business lock (pg_advisory_xact_lock, 0435), then the try (FOR UPDATE), then its bill (FOR UPDATE, 0361;
+--            the order finish_online_payment keeps), so a start on the same bill (start_online_payment holds the bill
+--            while it counts the tries on their way) waits for this save, or this save for it
 -- CHECKS:    the try exists in that business, still pending, with no id yet (NOT_FOUND, INVALID_VALUE); still holding its bill,
 --            under a minute old (PAYMENT_TRY_FAILED, fn_online_payment_holds, 0317: the try is left as it is, holding nothing, and the
 --            customer gets no page); an id of 1 to 100 characters (INVALID_VALUE)
@@ -36,6 +36,8 @@ BEGIN
   IF p_ref IS NULL OR pg_catalog.char_length(p_ref) NOT BETWEEN 1 AND 100 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'ZainCash''s id is 1 to 100 characters', 'customer_online_payment', p_id);
   END IF;
+  -- business lock first (0435): matches finish_online_payment (0407), bill writers and switch_step
+  PERFORM pg_catalog.pg_advisory_xact_lock(p_id_business);
   SELECT status, provider_ref, created_at, id_reservation INTO p FROM public.customer_online_payment WHERE id_business = p_id_business AND id = p_id FOR UPDATE;
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', 'no such online payment', 'customer_online_payment', p_id);

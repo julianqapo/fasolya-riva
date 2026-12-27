@@ -289,8 +289,9 @@ export interface TableService {
    *  the same tap again: PAYMENT_STARTED (it already reached the provider's page), PAYMENT_TRY_FAILED (it ended), REQUEST_KEY_REUSED
    *  (the key was used with another amount, choice or provider, 0314). */
   payOnline(idBusiness: number, choice: PayChoice, amount: number | null, requestKey: string, language: string, method: PayMethod): Promise<{ redirectUrl: string }>;
-  /** Back from the provider's page: asks the provider about the try and records it; "paid", "failed" or still "pending". */
-  confirmOnline(idBusiness: number, id: number): Promise<{ status: string }>;
+  /** Back from the provider's page: asks the provider about the try and records it; "paid", "failed" or still "pending"
+   *  (overpaid: true when paid after the bill closed or the debt changed, so staff must return it). */
+  confirmOnline(idBusiness: number, id: number): Promise<{ status: string; overpaid?: boolean }>;
   leave(idBusiness: number): Promise<void>;
   wishes(idBusiness: number): Promise<Wish[]>;
   makeWish(idBusiness: number, idProduct: number): Promise<void>;

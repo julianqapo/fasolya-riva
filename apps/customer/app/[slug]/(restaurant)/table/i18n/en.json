@@ -166,6 +166,7 @@
   "pay.status.cancelled": "Cancelled",
   "pay.status.refunded": "Refunded",
   "pay.done": "Paid. It's on the bill.",
+  "pay.overpaid": "Paid, but the bill was already closed. Ask the cashier to give it back.",
   "pay.failed": "The payment didn't go through. Nothing was taken.",
   "pay.waiting": "The payment isn't confirmed yet. Check again in a moment.",
   "error.PAYMENTS_OFF": "This place doesn't take online payments.",

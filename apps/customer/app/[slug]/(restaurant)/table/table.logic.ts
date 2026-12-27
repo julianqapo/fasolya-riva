@@ -205,7 +205,10 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     confirmed.current = paidId;
     const u = new URL(window.location.href); u.searchParams.delete("paid"); window.history.replaceState(null, "", u.pathname + u.search);
     void table.confirmOnline(id, paidId).then((r) => {
-      toast(t(r.status === "paid" ? "pay.done" : r.status === "failed" ? "pay.failed" : "pay.waiting"), r.status === "failed" ? "danger" : undefined);
+      toast(
+        t(r.status === "paid" ? (r.overpaid ? "pay.overpaid" : "pay.done") : r.status === "failed" ? "pay.failed" : "pay.waiting"),
+        r.status === "failed" || (r.status === "paid" && r.overpaid) ? "danger" : undefined,
+      );
       void load();
     }, (e) => {
       // the provider did not answer the check: the payment may well be done, and the sweep records it within minutes (0302)

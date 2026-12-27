@@ -127,11 +127,6 @@ Other open issues kept in `sql/` or the design notes themselves: none.
     gives the business (no public one). Example: a field FastPay's page answers differently than its documentation shows
     would show only then.
   - The live addresses of ZainCash and Qi Card, given at each contract (ZAINCASH_LIVE_URL, QICARD_LIVE_URL on the cloud function).
-  - Found in the review of 2026-12-13, owner: "discuss later" (each a real gap, none fixed yet):
-    - "It's on the bill" when it isn't (cloud mode): a try paid after its bill closed stays paid with no bill row (point 10),
-      but the phone still says "Paid. It's on the bill." Example: Sara pays 18,000 on ZainCash's page while the cashier
-      closes table 4 with her friend's cash; she leaves, and nobody gives her the 18,000. Proposed fix: confirm answers when
-      the payment reached no bill, and the app says "Paid, but the bill was already closed. Ask the cashier to give it back."
 - **What it changes:** nothing on the screens: the sweep's setup and the end-to-end payments with each provider.
 ---
 

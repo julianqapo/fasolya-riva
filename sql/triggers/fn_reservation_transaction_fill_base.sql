@@ -27,7 +27,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_left numeric; v_owed numeric; o public.reservation_transaction%ROWTYPE; v_rate numeric;
+DECLARE v_left numeric; v_owed numeric; o public.reservation_transaction%ROWTYPE; v_rate numeric; v_base numeric;
 BEGIN
   PERFORM 1 FROM public.business WHERE id = NEW.id_business FOR KEY SHARE;
   PERFORM public.fn_check_amount(NEW.amount, 'reservation_transaction', NULL);   -- NUMBER LIMIT RULE (0144), before any arithmetic on it
@@ -46,8 +46,8 @@ BEGIN
   -- handed over at; only a change of currency takes today's. Example: $11.46 paid a 15,000 bill at 1,310; the dollar is now
   -- 1,320; fixed to $11.45, today's rate made it 15,114 and refunded 114 when the guest was really 0.5 short.
   NEW.exchange_rate := COALESCE(v_rate, public.fn_current_rate(NEW.id_business, NEW.id_currency));
-  NEW.amount_in_base_currency := public.fn_to_base(NEW.amount, NEW.exchange_rate);
-  IF NEW.amount <> 0 AND NEW.amount_in_base_currency = 0 THEN
+  v_base := public.fn_to_base(NEW.amount, NEW.exchange_rate);
+  IF NEW.amount <> 0 AND v_base = 0 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'this amount is too small to convert to the base currency', 'reservation_transaction', NULL);
   END IF;
   IF NEW.type = 'payment' THEN
@@ -58,9 +58,9 @@ BEGIN
     SELECT final_total - paid + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0) INTO v_left
       FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
     IF NEW.exchange_rate <> 1 AND v_left > 0 AND NEW.amount >= 0.01
-       AND NEW.amount_in_base_currency > v_left
+       AND v_base > v_left
        AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_left THEN
-      NEW.amount_in_base_currency := v_left;
+      v_base := v_left;
     END IF;
   ELSIF NEW.type IN ('refund', 'debt_payment') AND NEW.is_change AND NEW.id_corrected_transaction IS NULL
         AND COALESCE(pg_catalog.current_setting('app.change_base', true), '') <> '' THEN
@@ -72,7 +72,7 @@ BEGIN
     IF NEW.exchange_rate <> 1 AND v_left > 0 AND -NEW.amount >= 0.01
        AND public.fn_to_base(-NEW.amount - 0.01, NEW.exchange_rate) < v_left
        AND public.fn_to_base(-NEW.amount + 0.01, NEW.exchange_rate) > v_left THEN
-      NEW.amount_in_base_currency := -v_left;
+      v_base := -v_left;
     END IF;
   ELSIF NEW.type = 'debt_payment' THEN
     PERFORM 1 FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
@@ -81,9 +81,9 @@ BEGIN
     v_owed := public.fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer)
       + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0);
     IF NEW.exchange_rate <> 1 AND v_owed > 0 AND NEW.amount >= 0.01
-       AND NEW.amount_in_base_currency > v_owed
+       AND v_base > v_owed
        AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_owed THEN
-      NEW.amount_in_base_currency := v_owed;
+      v_base := v_owed;
     END IF;
   ELSIF ((NEW.type = 'refund' AND NOT NEW.is_change) OR (NEW.type = 'overpayment' AND NEW.amount < 0))
         AND NEW.id_corrected_transaction IS NULL
@@ -95,9 +95,11 @@ BEGIN
     IF NEW.exchange_rate <> 1 AND v_left > 0 AND -NEW.amount >= 0.01
        AND public.fn_to_base(-NEW.amount - 0.01, NEW.exchange_rate) < v_left
        AND public.fn_to_base(-NEW.amount + 0.01, NEW.exchange_rate) > v_left THEN
-      NEW.amount_in_base_currency := -v_left;
+      v_base := -v_left;
     END IF;
   END IF;
+  PERFORM public.fn_check_amount(v_base, 'reservation_transaction', NULL);   -- NUMBER LIMIT RULE (0433), before NUMERIC(19,3) assignment
+  NEW.amount_in_base_currency := v_base;
   RETURN NEW;
 END
 $$;

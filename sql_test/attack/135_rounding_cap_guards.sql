@@ -6,7 +6,7 @@ BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
 
-CREATE FUNCTION pg_temp.bill_3dec() RETURNS bigint LANGUAGE plpgsql AS $$
+CREATE FUNCTION pg_temp.bill_3dec() RETURNS bigint LANGUAGE plpgsql AS $fn$
 DECLARE v bigint;
 BEGIN
   -- 15,000 - 0.005 discount = 14,999.995 (3-decimal base total)
@@ -14,7 +14,7 @@ BEGIN
   PERFORM atk.val(atk.staff(901, 5003), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5001,"quantity":1}]'')', v));
   PERFORM atk.val(atk.owner(901), format($$SELECT public.set_discount(%s, NULL, 'amount', 0.005)$$, v));
   RETURN v;
-END $$;
+END $fn$;
 
 -- ── RG01: base currency (rate = 1) never silently clamps 15,000 down to 14,999.995 ───────────────────────────────────
 SELECT pg_temp.bill_3dec() AS b1 \gset

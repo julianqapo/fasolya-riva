@@ -101,7 +101,8 @@ SELECT atk.refused(atk.staff(901, 5003), 'SELECT public.remove_discount(5000, NU
 --   refuses a closed bill: send_order, set_line_done, cancel_order_line, set_discount, remove_discount, record_payment, close_bill,
 --     set_bill_request, move_bill (0125, tested in 26_bill_request_and_move: W10, M08),
 --     approve_online_order (the local server's; through fn_place_order_line, tested in 10_modes_and_consistency / 50_cloud_customers)
---   allowed on a closed bill (CLOSED BILL BALANCE RULE corrections, debts, reads): refund_bill, return_items, write_off_debt,
+--   allowed on a closed bill (CLOSED BILL BALANCE RULE corrections, debts, reads): refund_bill, refund_overpayment (0424,
+--     tested in 141_overpayment_on_reservation), return_items, write_off_debt,
 --     record_debt_payment, join_reservation (refuses with NOT_FOUND), read_bill_joins (read only),
 --     list_bill_debts, list_bill_debts_server, read_bill_debts (read only; asking refuses a closed bill, 63_debt_requests N36),
 --     fn_rls_customer_order_current (read only: a read policy's true / false, 0082),
@@ -114,7 +115,7 @@ SELECT is((SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p
               AND p.proargnames && ARRAY['p_id_reservation', 'p_id_reservation_order']
               AND (has_function_privilege('authenticated', p.oid, 'EXECUTE') OR has_function_privilege('fasolya_local_server', p.oid, 'EXECUTE'))
               AND p.proname <> ALL (ARRAY['send_order', 'set_line_done', 'cancel_order_line', 'set_discount', 'remove_discount', 'set_bill_request', 'move_bill',
-                                          'record_payment', 'close_bill', 'approve_online_order', 'refund_bill', 'return_items', 'write_off_debt',
+                                          'record_payment', 'close_bill', 'approve_online_order', 'refund_bill', 'refund_overpayment', 'return_items', 'write_off_debt',
                                           'record_debt_payment', 'join_reservation', 'read_bill_joins', 'list_bill_debts', 'list_bill_debts_server', 'read_bill_debts',
                                           'fn_rls_customer_order_current', 'print_bill_again', 'mark_bill_printed', 'mark_bill_printed_cloud', 'list_bill_history'])),
           NULL, 'I08 every login function that takes a bill or a line is classified for closed bills (add it to I08 and test it)');
@@ -494,8 +495,7 @@ SELECT public.approve_online_order(901, 5003, (SELECT jsonb_agg(jsonb_build_obje
   :i10y, NULL, NULL, NULL) IS NOT NULL AS i10on \gset
 SELECT atk.allowed(atk.cust(atk.c(5)), 'SELECT public.leave_table(901)', 'I10 setup: Sara leaves after her cola is on the bill');
 SELECT is(pg_temp.i10_status(:'i10c'), 'pending', 'I10 an order already on the bill is not expired by leaving');
-SELECT atk.allowed(atk.owner(901), format($q$SELECT public.close_bill(gen_random_uuid(), %s, 'payment', %s, 5000, 'cash')$q$, :i10y,
-  (SELECT final_total - paid FROM public.reservation WHERE id_business = 901 AND id = :i10y)), 'I10 setup: table Y pays and closes');
+SELECT atk.allowed(atk.owner(901), format('SELECT public.close_bill(gen_random_uuid(), %s)', :i10y), 'I10 setup: table Y closes');
 SELECT is(pg_temp.i10_status(:'i10c'), 'approved', 'I10 closing the bill marks it approved, as before');
 SELECT is(atk.drift(), '', 'I10 every cache still matches its rows');
 

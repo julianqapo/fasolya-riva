@@ -350,7 +350,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
         provider: method });
       return { redirectUrl: r.redirect_url };
     },
-    async confirmOnline(idBusiness, id) { return await gateway<{ status: string }>({ action: "confirm", idBusiness, id }); },
+    async confirmOnline(idBusiness, id) { return await gateway<{ status: string; overpaid?: boolean }>({ action: "confirm", idBusiness, id }); },
     async askForBill(idBusiness) { await api("ask_for_bill", { p_id_business: idBusiness }); },
     async leave(idBusiness) { await api("leave_table", { p_id_business: idBusiness }); },
     async wishes(idBusiness) {

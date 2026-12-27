@@ -17,14 +17,14 @@
 //   {action: "start_debt", idBusiness, idDebt, amount?, requestKey, language, provider}
 //       → the same, for a debt the place put on the customer's account (0319): start_debt_payment works out the amount (none:
 //         all that is still owed) and the provider's page sends them back to /account?window=debts&place=<business>&paid=<id>
-//   {action: "confirm", idBusiness, id} → {status}: never trusting the way back, it asks the provider about the try and records the
-//         answer (finish_online_payment, as fasolya_payments): paid goes on the bill, or on the debt
+//   {action: "confirm", idBusiness, id} → {status, overpaid?}: never trusting the way back, it asks the provider about the try and records the
+//         answer (finish_online_payment, as fasolya_payments): paid goes on the bill, or on the debt (overpaid: true when late)
 // Test payments (a provider's test server) only where testPaymentsAllowed says (the development project, this computer): on
 // production a test account is never saved, checked or used (TEST_PAYMENTS_OFF; a customer gets PAYMENTS_UNAVAILABLE).
 import { allowedOrigin, readText } from "../customer-api/api.ts";
 import { readAccount, readTryAccount, sameSettings } from "./account.ts";
 import type { Db, Query } from "./db.ts";
-import { finishTry, logAmountMismatch, logFailure } from "./finish.ts";
+import { finishTryResult, logAmountMismatch, logFailure } from "./finish.ts";
 import { baseOf, checkAccount, dbCode, last4, paidMatches, paymentStatus, readAsk, startPayment, vaultName, type Account, type LiveUrls,
   type ProviderName } from "./gateway.ts";
 
@@ -141,10 +141,12 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           }
           return reply(200, { id, amount, redirect_url: z.redirectUrl });
         }
-        const mine = await asCaller<{ status: string; provider_ref: string | null; provider: ProviderName | null }>("my_online_payment",
+        const mine = await asCaller<{ status: string; provider_ref: string | null; provider: ProviderName | null; overpaid?: boolean }>("my_online_payment",
           { p_id_business: ask.idBusiness, p_id: ask.id });
         if (!mine.ok) return reply(mine.status, { code: mine.code });
-        if (mine.body.status !== "pending" || !mine.body.provider_ref) return reply(200, { status: mine.body.status });
+        if (mine.body.status !== "pending" || !mine.body.provider_ref) {
+          return reply(200, { status: mine.body.status, ...(mine.body.overpaid ? { overpaid: true } : {}) });
+        }
         // the account the try is paid into, never the one saved now (0370)
         const tried = await readTryAccount(db, ask.idBusiness, ask.id);
         const acc = tried?.account;
@@ -160,7 +162,8 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           return reply(200, { status: "pending" });
         }
         // not recorded (a database error, logged): the try stays waiting and the sweep records it within a minute (0303)
-        return reply(200, { status: (await finishTry(db, ask.idBusiness, ask.id, z.state === "paid", z.status, "api")) ?? "pending" });
+        const done = await finishTryResult(db, ask.idBusiness, ask.id, z.state === "paid", z.status, "api");
+        return reply(200, done ? { status: done.status, ...(done.overpaid ? { overpaid: true } : {}) } : { status: "pending" });
       } catch (e) {
         const code = dbCode(e);
         await logFailure(db, { idBusiness: ask.idBusiness, source: "api", code, error: e,

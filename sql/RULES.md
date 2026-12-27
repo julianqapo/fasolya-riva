@@ -673,13 +673,13 @@ WRITE-FLOW RULE:
     characters on one app order; Riva's waiting-orders screen slows down, and once approved the kitchen printer prints
     metres of paper. (0083)
 
-  NUMBER LIMIT RULE (0144, 0145): a quantity a person sends has at most 3 decimals and is below 100,000,000,000 (every
+  NUMBER LIMIT RULE (0144, 0145, 0433): a quantity a person sends has at most 3 decimals and is below 100,000,000,000 (every
   quantity column is numeric(14,3)); a money amount, typed or worked out (a payment, change, tip, price, cost, discount, a
   line's price times its quantity, a batch's total or its cost of one), is at most 1,000,000,000,000,000 and has at most 3
   decimals (MONEY IS A NUMBER RULE). Otherwise QUANTITY_DECIMALS, AMOUNT_DECIMALS or NUMBER_TOO_BIG, and nothing is saved. Held by fn_check_quantity and
   fn_check_amount, called by every function that takes such a number, and for money rows and batches by the tables' own
-  triggers (the four ledgers' fill_base triggers, fn_product_finish_set_cost_base; a product's whole stock in
-  fn_product_apply_item_left and an invoice's whole total in fn_invoice_apply_stock, 0348).
+  triggers (the four ledgers' fill_base triggers on both typed and converted base/invoice amounts, 0433; fn_product_finish_set_cost_base; a product's whole stock in
+  fn_product_apply_item_left, an invoice's whole total in fn_invoice_apply_stock, 0348, and a bill's cumulative total/profit in fn_reservation_apply_line, 0433).
     Why: such numbers got a bare database error or were rounded quietly. Example: 0.0004 of a dish became 0.000 and was
     refused with "Something went wrong"; 1.0006 was sold as 1.001; a slip of the finger with 19 digits failed deep in a
     total with "bigint out of range". The limit is far above any real bill, and keeps every total far inside numeric(19,3).
@@ -2228,7 +2228,7 @@ and "near me", pin their favourites, and may look at a business before they sign
   "next to the big mosque", first in her list because she pinned it. Without a location table the app could only
   search by name.
 
-ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321, 0342, 0359, 0360, 0361, 0370, 0375): each business takes online payments into its own ZainCash,
+ONLINE PAYMENT GATEWAY RULE (owner, 2026-12-13; 0295, 0299, 0300, 0301, 0302, 0303, 0304, 0307, 0314, 0315, 0318, 0319, 0320, 0321, 0342, 0359, 0360, 0361, 0370, 0375, 0407, 0425, 0435): each business takes online payments into its own ZainCash,
 FastPay or Qi Card account (one, two or all three; the customer chooses among those switched on), never through Fasolya,
 which never holds the money.
   1. The account: business_payment_gateway, cloud only, one row per business and provider. What is not secret is in
@@ -3956,8 +3956,9 @@ INVOICE SETTLEMENT RULE (closed decision): a supplier invoice is a debt in its o
   - A payment in another currency settles what it is worth in the invoice's currency on the
     day it is paid, at that day's rates (fn_current_rate of both currencies).
   - trg_invoice_transaction_fill_base saves that value once, in
-    invoice_transaction.amount_in_invoice_currency. Nothing is recalculated later; a
-    cancellation copies it × -1.
+    invoice_transaction.amount_in_invoice_currency (applying the cent-step rounding cap for
+    both payments and write-offs in another currency with a different rate, 0433). Nothing is
+    recalculated later; a cancellation copies it × -1.
   - The invoice is counted in its own currency: amount_paid, is_paid, the overpay check and
     the supplier's total_due all use amount_in_invoice_currency.
   - If a supplier agrees to a fixed amount in the base currency, the invoice is entered in
@@ -4370,7 +4371,7 @@ ERROR LAYERS RULE (closed decision):
 - RECOUNT UNDER LOCK RULE (closed decision): the grouped queries only FIND the rows that may be wrong; they never decide a fix. Each fix (one batch, product, bill, invoice, customer debt, supplier summary or drawer row) is its own short transaction that:
     1. takes the business lock (pg_advisory_xact_lock(id_business), as fn_block_on_lockdown does) and then locks that one row FOR UPDATE (LOCK BEFORE READ);
     2. recounts that one row from its source rows again, inside the lock;
-    3. writes, with its Log and system_error_log rows, only if the stored value still differs from this new count.
+    3. writes, with its Log and system_error_log rows, only if the stored value still differs from this new count, and always resets `app.reconcile` before returning so trigger guards remain active for the rest of the transaction (0434).
   Why: the grouped count can take seconds to minutes, and with the MISSED NIGHT RULE it can run during service. A sale or payment saved between the count and the fix would be overwritten with the older number and reported as a "correction". Example: the mini-PC comes on at 09:00; the count reads table 3's bill at 50,000; at 09:00:20 a 15,000 breakfast tray is added (bill 65,000, correct); at 09:00:40 the fix wrote 50,000 back, the customer paid 50,000 and 15,000 was lost. Under the lock, the fix recounts 65,000, finds no difference and changes nothing. Cost: only the rows the count found are recounted, normally none or a handful, and each fix holds the business for a few milliseconds.
 - Execution Frequency: Runs once a night per business, after its local midnight (Business.timezone, fn_business_today). The pg_cron job (cloud) or the shop PC's hourly job (hybrid, shop-pc/server/src/database/hourly.ts, also at every start of the program) runs every hour; it runs a business whose daily_job_run.last_day is before yesterday (MISSED NIGHT RULE). One step runs every hour for each business, whatever its last_day: closed bills' lines are marked printed after 7:00 (PRINT TICKET RULE, PRINTED BY 7 AM).
   Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.

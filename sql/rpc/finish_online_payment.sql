@@ -25,7 +25,7 @@
 --            p_id            the try
 --            p_paid          the provider's answer: true paid (SUCCESS), false failed (FAILED, EXPIRED, cancelled)
 --            p_reason        the provider's words (its status), or NULL
--- OUTPUT:    {"status", "id_reservation_transaction"}
+-- OUTPUT:    {"status", "id_reservation_transaction", "overpaid": true when a paid try landed as an overpayment (0435)}
 -- TABLES:    customer_online_payment (lock, update), business, business_payment_gateway (read), reservation_transaction (insert,
 --            through fn_take_payment, or fn_take_online_debt_payment for a debt), business_customer (lock, a debt's)
 -- LOCKS:     the business lock (pg_advisory_xact_lock, 0407), then the try (FOR UPDATE), then the bill (fn_take_payment), and
@@ -44,7 +44,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE p record; v_mode text; v_take jsonb; v_tx bigint; v_d text; v_note text; v_cname text;
+DECLARE p record; v_mode text; v_take jsonb; v_tx bigint; v_d text; v_note text; v_cname text; v_overpaid boolean := false;
 BEGIN
   IF p_paid IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'say whether the provider took the money', 'customer_online_payment', p_id);
@@ -57,12 +57,20 @@ BEGIN
     PERFORM public.fn_raise('NOT_FOUND', 'no such online payment', 'customer_online_payment', p_id);
   END IF;
   IF p.status <> 'pending' THEN
-    RETURN pg_catalog.jsonb_build_object('status', p.status, 'id_reservation_transaction', p.id_reservation_transaction);
+    v_overpaid := p.status = 'paid' AND (
+      (p.id_reservation_transaction IS NOT NULL AND EXISTS (
+        SELECT 1 FROM public.reservation_transaction t
+         WHERE t.id_business = p.id_business AND t.id = p.id_reservation_transaction AND t.type = 'overpayment'))
+      OR (p.id_reservation_transaction IS NULL AND (
+        p.taken_at IS NOT NULL
+        OR EXISTS (SELECT 1 FROM public.business b WHERE b.id = p.id_business AND b.sync_type = 'cloud')))
+    );
+    RETURN pg_catalog.jsonb_build_object('status', p.status, 'id_reservation_transaction', p.id_reservation_transaction, 'overpaid', v_overpaid);
   END IF;
   IF NOT p_paid THEN
     UPDATE public.customer_online_payment SET status = 'failed', failure_reason = pg_catalog.left(COALESCE(p_reason, 'refused'), 500),
       updated_at = pg_catalog.now() WHERE id_business = p_id_business AND id = p_id;
-    RETURN pg_catalog.jsonb_build_object('status', 'failed', 'id_reservation_transaction', NULL);
+    RETURN pg_catalog.jsonb_build_object('status', 'failed', 'id_reservation_transaction', NULL, 'overpaid', false);
   END IF;
   IF p.provider_ref IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a paid try has the provider''s id', 'customer_online_payment', p_id);
@@ -78,6 +86,7 @@ BEGIN
       -- a debt's payment (point 12, 0319): on that debt, or as an 'overpayment' on the debt's bill when less is still owed (0425)
       v_tx := public.fn_take_online_debt_payment(p_id_business, p.id_reservation, p.id_business_customer, p.amount, p.id_currency, v_note);
       IF v_tx IS NULL THEN
+        v_overpaid := true;
         PERFORM 1 FROM public.reservation WHERE id_business = p_id_business AND id = p.id_reservation FOR UPDATE;
         IF FOUND THEN
           SELECT name INTO v_cname FROM public.business_customer WHERE id_business = p_id_business AND id = p.id_business_customer;
@@ -101,6 +110,7 @@ BEGIN
         -- the entire audit trail stays on the reservation and staff return it via refund_overpayment
         GET STACKED DIAGNOSTICS v_d = PG_EXCEPTION_DETAIL;
         IF COALESCE(CASE WHEN v_d LIKE '{%' THEN v_d::jsonb ->> 'code' END, '') <> 'BILL_CLOSED' THEN RAISE; END IF;
+        v_overpaid := true;
         INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
           amount, amount_in_base_currency, id_staff, note)
         VALUES (p_id_business, p.id_reservation, p.id_currency, 1, 'overpayment', 'card', p.amount, 0, NULL, v_note)
@@ -109,7 +119,7 @@ BEGIN
       END;
     END IF;
   END IF;
-  RETURN pg_catalog.jsonb_build_object('status', 'paid', 'id_reservation_transaction', v_tx);
+  RETURN pg_catalog.jsonb_build_object('status', 'paid', 'id_reservation_transaction', v_tx, 'overpaid', v_overpaid);
 END
 $$;
 ALTER FUNCTION public.finish_online_payment(bigint, bigint, boolean, text) OWNER TO fasolya_api;

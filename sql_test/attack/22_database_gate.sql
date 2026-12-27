@@ -255,6 +255,8 @@ SELECT is(pg_temp.direct(format($$INSERT INTO public.reservation_transaction (id
 ALTER TABLE public.reservation_transaction DISABLE TRIGGER trg_reservation_transaction_change_cash;
 INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, is_change,
   id_payment_transaction, amount, amount_in_base_currency) VALUES (901, :t27, 5000, 1, 'refund', 'cash', true, :t27card, -1000, 0);
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
 ALTER TABLE public.reservation_transaction ENABLE TRIGGER trg_reservation_transaction_change_cash;
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.cancel_transaction(%s, 'typed by mistake')$$, :t27card),
   'T27 allowed: an old card payment is cancelled together with its change');

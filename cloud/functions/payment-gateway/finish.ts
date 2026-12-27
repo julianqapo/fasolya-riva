@@ -35,19 +35,27 @@ export async function logAmountMismatch(db: Db, m: { idBusiness: number; id: num
   });
 }
 
-/** The try's status once recorded ("paid", "failed", …), or null when it could not be recorded (logged; it stays waiting). */
-export async function finishTry(db: Db, idBusiness: number, id: number, paid: boolean, providerStatus: string | null,
-  source: "api" | "cron_job"): Promise<string | null> {
+/** The try's status once recorded ("paid", "failed", …) and whether a paid try landed as an overpayment (bill closed or debt
+ *  already changed), or null when it could not be recorded (logged; it stays waiting). */
+export async function finishTryResult(db: Db, idBusiness: number, id: number, paid: boolean, providerStatus: string | null,
+  source: "api" | "cron_job"): Promise<{ status: string; overpaid: boolean } | null> {
   try {
     const rows = await db.begin(async (q) => {
       await q("SET LOCAL ROLE fasolya_payments");
       return await q("SELECT public.finish_online_payment($1, $2, $3, $4) AS r", [idBusiness, id, paid, providerStatus]);
     });
-    return (rows[0].r as { status: string }).status;
+    const r = rows[0].r as { status: string; overpaid?: boolean };
+    return { status: r.status, overpaid: r.overpaid === true };
   } catch (e) {
     const code = dbCode(e) ?? (e as { code?: unknown })?.code ?? "PAYMENT_NOT_RECORDED";
     await logFailure(db, { idBusiness, source, code: String(code), error: e, details: { function: "finish_online_payment", paid },
       severity: "critical", table: "customer_online_payment", id });
     return null;
   }
+}
+
+/** The try's status once recorded ("paid", "failed", …), or null when it could not be recorded (logged; it stays waiting). */
+export async function finishTry(db: Db, idBusiness: number, id: number, paid: boolean, providerStatus: string | null,
+  source: "api" | "cron_job"): Promise<string | null> {
+  return (await finishTryResult(db, idBusiness, id, paid, providerStatus, source))?.status ?? null;
 }

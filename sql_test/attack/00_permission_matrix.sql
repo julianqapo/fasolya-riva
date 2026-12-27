@@ -37,6 +37,7 @@ INSERT INTO gate (fn, g) VALUES
   ('set_staff_permission','grant_permissions'),
   ('set_order_status','online_orders'), ('cancel_online_order','online_orders'), ('approve_online_order_cloud','online_orders'),
   ('write_off_debt','corrections'), ('refund_bill','corrections'), ('return_items','corrections'), ('correct_transaction','corrections'),
+  ('list_overpaid_bills','corrections'), ('refund_overpayment','corrections'),
   ('add_currency','owner'), ('update_currency','owner'), ('delete_currency','owner'), ('set_exchange_rate','owner'), ('add_staff','owner'),
   ('update_staff','owner'), ('set_owner_pos_login','owner'), ('set_business_location','owner'), ('set_search_listing','owner'),
   ('get_payment_gateways','owner'), ('set_payment_gateway_enabled','owner'),   -- ONLINE PAYMENT GATEWAY RULE (0295)

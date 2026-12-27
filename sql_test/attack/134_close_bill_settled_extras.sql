@@ -6,14 +6,14 @@ BEGIN;
 \ir _setup.sql
 SELECT * FROM no_plan();
 
-CREATE FUNCTION pg_temp.paid_bill() RETURNS bigint LANGUAGE plpgsql AS $$
+CREATE FUNCTION pg_temp.paid_bill() RETURNS bigint LANGUAGE plpgsql AS $fn$
 DECLARE v bigint;
 BEGIN
   v := (atk.val(atk.staff(901, 5003), $q$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$q$) ->> 'id_reservation')::bigint;
   PERFORM atk.val(atk.staff(901, 5003), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5001,"quantity":1}]'')', v));
   PERFORM atk.val(atk.staff(901, 5003), format($$SELECT public.record_payment(gen_random_uuid(), %s, 15000, 5000, 'cash')$$, v));
   RETURN v;
-END $$;
+END $fn$;
 
 SELECT pg_temp.paid_bill() AS b1 \gset
 -- refused: tip without p_amount on an already-paid bill (fails before 0416: closed and dropped the 5,000 tip)

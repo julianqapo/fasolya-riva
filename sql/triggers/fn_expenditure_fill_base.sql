@@ -14,14 +14,17 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+DECLARE v_base numeric;
 BEGIN
   PERFORM 1 FROM public.business WHERE id = NEW.id_business FOR KEY SHARE;
   PERFORM public.fn_check_amount(NEW.amount, 'expenditure', NULL);   -- NUMBER LIMIT RULE (0144), before any arithmetic on it
   NEW.exchange_rate := public.fn_current_rate(NEW.id_business, NEW.id_currency);
-  NEW.amount_in_base_currency := public.fn_to_base(NEW.amount, NEW.exchange_rate);
-  IF NEW.amount <> 0 AND NEW.amount_in_base_currency = 0 THEN
+  v_base := public.fn_to_base(NEW.amount, NEW.exchange_rate);
+  PERFORM public.fn_check_amount(v_base, 'expenditure', NULL);       -- NUMBER LIMIT RULE (0433), before NUMERIC(19,3) assignment
+  IF NEW.amount <> 0 AND v_base = 0 THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'this amount is too small to convert to the base currency', 'expenditure', NULL);
   END IF;
+  NEW.amount_in_base_currency := v_base;
   RETURN NEW;
 END
 $$;

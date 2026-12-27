@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEV_PROJECT as APP_DEV_PROJECT, testPaymentsAllowed as appTakesTestPayments } from "../../../shared/services/settings.ts";
 import { paymentGateway } from "./handler.ts";
+import { finishTry, finishTryResult } from "./finish.ts";
 import { DEV_PROJECT, PAGE, testPaymentsAllowed, baseOf, dbCode, FASTPAY_LIVE_URL, FASTPAY_TEST_URL, fastpayCheck, fastpayOrder, fastpayStart, fastpayStatus, last4, paidMatches, paidOf, QICARD_TEST_URL, qicardCheck,
   qicardStart, qicardStatus, readAsk, vaultName, ZAINCASH_TEST_URL, zaincashBase, zaincashCheck, zaincashStart, zaincashStatus, zaincashToken } from "./gateway.ts";
 
@@ -396,4 +397,19 @@ test("provider status checks extract amount and currency and fail closed when mi
   assert.deepEqual(qi, { state: "paid", status: "SUCCESS", amount: 25000, currency: "IQD" });
   assert.equal(paidMatches(qi!, 25000), true);
   assert.equal(paidMatches(qi!, 25001), false);
+});
+
+test("finishTryResult preserves overpaid flag while finishTry keeps returning the status string", async () => {
+  const fakeDb = (row: object) => ({
+    query: async () => [],
+    begin: async <T,>(run: (q: (text: string, params?: unknown[]) => Promise<Record<string, unknown>[]>) => Promise<T>) =>
+      run(async (text) => (text.includes("finish_online_payment") ? [{ r: row }] : [])),
+  });
+  assert.deepEqual(await finishTryResult(fakeDb({ status: "paid", overpaid: true }), 1, 7, true, "SUCCESS", "api"),
+    { status: "paid", overpaid: true });
+  assert.deepEqual(await finishTryResult(fakeDb({ status: "paid", overpaid: false }), 1, 7, true, "SUCCESS", "api"),
+    { status: "paid", overpaid: false });
+  assert.deepEqual(await finishTryResult(fakeDb({ status: "paid" }), 1, 7, true, "SUCCESS", "api"),
+    { status: "paid", overpaid: false }, "missing overpaid defaults to false");
+  assert.equal(await finishTry(fakeDb({ status: "paid", overpaid: true }), 1, 7, true, "SUCCESS", "api"), "paid");
 });

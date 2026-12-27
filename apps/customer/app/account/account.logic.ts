@@ -103,7 +103,10 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     confirmed.current = true;
     window.history.replaceState(null, "", "/account?window=debts");
     void table.confirmOnline(place, paid).then((r) => {
-      toast(t(r.status === "paid" ? "debt_pay.done" : r.status === "failed" ? "debt_pay.failed" : "debt_pay.waiting"), r.status === "failed" ? "danger" : undefined);
+      toast(
+        t(r.status === "paid" ? (r.overpaid ? "debt_pay.overpaid" : "debt_pay.done") : r.status === "failed" ? "debt_pay.failed" : "debt_pay.waiting"),
+        r.status === "failed" || (r.status === "paid" && r.overpaid) ? "danger" : undefined,
+      );
       void loadLists();
     }, (e) => {
       // the provider did not answer the check: the payment may well be done, and the sweep records it within minutes (0302)

@@ -97,7 +97,9 @@ SELECT is((atk.val(atk.owner(901), format($$SELECT public.correct_transaction(ge
 SELECT is((atk.val(atk.owner(901), $$SELECT public.refund_bill(gen_random_uuid(), 5001, 500, 'cash', 'still cold', '[]')$$) -> 'money_back' ->> 'refund')::numeric,
   500::numeric, 'ST05 allowed: the 500 cash paid goes back');
 SELECT is(pg_temp.direct($$INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type,
-    payment_method, amount, amount_in_base_currency, id_staff, note) VALUES (901, 5001, 5000, 1, 'refund', 'cash', -1, 0, 5003, 'straight in')$$),
+    payment_method, amount, amount_in_base_currency, id_staff, note) VALUES
+    (901, 5001, 5000, 1, 'refund', 'card', -1, 0, 5003, 'straight in'),
+    (901, 5001, 5000, 1, 'write_off', NULL, 1, 0, 5003, 'balance it')$$),
   'REFUND_MORE_THAN_PAID', 'ST05 a refund written straight into the table, past every function, after all that came in went back');
 
 -- ── bill 5000: two guests with the app each confirm their part ──
