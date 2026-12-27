@@ -8,7 +8,7 @@ BEGIN;
 SELECT * FROM no_plan();
 
 -- D01: Riva's cashier closes bill 5000 on c1's account (c1 joined it by its QR code): c1 is asked
-SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c1'))) ->> 'id') AS bc1 \gset
+INSERT INTO public.business_customer (id_business, name, id_customer) VALUES (901, 'Customer c1', atk.c(1)) RETURNING id AS bc1 \gset
 -- since 0235 a debt on an app customer needs their confirmed request first (63_debt_requests); the question this file
 -- tests comes from a debt made before 0235, or pushed by a shop PC still on an older version, so it is written that way
 ALTER TABLE public.reservation_transaction DISABLE TRIGGER trg_reservation_transaction_debt_join;
@@ -75,7 +75,7 @@ SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_debt_paym
 SELECT is(atk.val(atk.cust(atk.c(1)), 'SELECT public.list_my_debts()') -> 0 ->> 'still_owed', '500.000', 'D07 "My debts" shows 500 still owed');
 
 -- D08 (Q): the shop's PC pushes a debt (made there, or written there by hand) on c2's account: c2 is asked too
-SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c2'))) ->> 'id') AS bc2 \gset
+INSERT INTO public.business_customer (id_business, name, id_customer) VALUES (901, 'Customer c2', atk.c(2)) RETURNING id AS bc2 \gset
 INSERT INTO public.business_customer (id, id_business, name, id_customer) VALUES (5100, 901, 'Ghost', 'ffffffff-0000-4000-8000-00000000dead');
 UPDATE public.business SET sync_type = 'hybrid' WHERE id = 901;
 SET LOCAL app.origin = '';

@@ -120,7 +120,7 @@ SELECT ok(prosrc LIKE '%interval ''30 minutes''%', 'N30 fn_order_status_push ski
   FROM pg_proc WHERE proname = 'fn_order_status_push';
 
 -- a debt: the question to the customer; a denial to the owner and those who handle debts (the waiter takes payments)
-SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c1'))) ->> 'id') AS bc1 \gset
+INSERT INTO public.business_customer (id_business, name, id_customer) VALUES (901, 'Customer c1', atk.c(1)) RETURNING id AS bc1 \gset
 -- since 0235 a debt on an app customer needs their confirmed request first (63_debt_requests); the question this file
 -- tests comes from a debt made before 0235, or pushed by a shop PC still on an older version, so it is written that way
 ALTER TABLE public.reservation_transaction DISABLE TRIGGER trg_reservation_transaction_debt_join;

@@ -90,7 +90,7 @@
 --   CHECK (
 --     (amount >= 0 AND amount_in_base_currency >= 0)
 --     OR
---     (amount <  0 AND amount_in_base_currency <  0)
+--     (amount <  0 AND amount_in_base_currency <= 0)
 --   )
 --     amount and amount_in_base_currency always carry the same sign, as on the other money
 --     ledgers.

@@ -119,7 +119,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     finally { setLoadingMore(false); }
   }, [data, loadingMore, ask]);
   // the chosen product's batches and losses, shown only under that product: until its own answer comes, its placeholders,
-  // and Stock out, Correct and Delete wait (useRecord, the one way every page reads one record's part). Why: a slow answer
+  // and Stock out waits (useRecord, the one way every page reads one record's part). Why: a slow answer
   // for Rice, tapped just before Flour, showed Rice's batches under "Flour", and Stock out took from a Rice batch.
   // how many batches and stock outs the chosen product shows: 50 of each at first, 50 more each time the person scrolls to
   // the end of one (STRICT SCREEN RULES 18); a read again after a save keeps them, another product starts at 50 again

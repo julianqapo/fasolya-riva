@@ -11,7 +11,7 @@
 -- LOCKS:     the business lock (fn_staff_login); reads only
 -- CHECKS:    the owner only (fn_staff_login(NULL, true), NO_PERMISSION)
 -- RECORD:    none: it writes nothing
--- CALLED BY: the owner's Settings → Business page (staff app, on <type>.fasolya.com)
+-- CALLED BY: the owner's Settings → Payments page (staff app, on <type>.fasolya.com)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business from the login.
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, BUSINESS_CLOSED
 

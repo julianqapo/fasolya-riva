@@ -19,8 +19,8 @@ SELECT CASE WHEN pg_catalog.to_regclass('storage.buckets') IS NULL THEN skip('O0
 SELECT CASE WHEN pg_catalog.to_regclass('storage.objects') IS NULL THEN skip('O02 no storage here (not Supabase)') ELSE
   is(pg_temp.bucket($$SELECT string_agg(policyname, ', ' ORDER BY policyname) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
                        AND policyname LIKE 'products%'$$),
-     'products_delete_own_folder, products_read, products_read_menu, products_update_own_folder, products_write_own_folder',
-     'O02 the bucket has exactly its five policies (writes only into the login''s own business folder; the read policies stay for an app still asking for signed links, 0224)') END;
+     'products_delete_own_folder, products_read, products_update_own_folder, products_write_own_folder',
+     'O02 the bucket has exactly its four policies (writes only into the login''s own business folder; products_read stays for signed reads, products_read_menu dropped in 0440)') END;
 
 -- O04 public to read, never to write: every kind of login tries to put a photo where it may not (another business's folder,
 -- or any folder with no login at all), and the table's own policies refuse it (0224 changed only reading)
@@ -34,8 +34,10 @@ SELECT is(atk.run(r, pg_catalog.format($$INSERT INTO storage.objects (bucket_id,
                (atk.staff(901, 5003), '902/products/5000/990204.webp', 'staff, into another business''s folder')) v(r, f, d);
 SELECT is((SELECT count(*) FROM storage.objects WHERE bucket_id = 'products' AND name LIKE '90_/products/5000/9902%'), 0::bigint,
   'O04 nothing saved');
+SELECT is(atk.val(atk.anon(), $$SELECT pg_catalog.to_jsonb(count(*)) FROM storage.objects WHERE bucket_id <> 'products' AND bucket_id <> 'releases'$$), '0'::jsonb,
+  'O05 a visitor reads nothing from any private bucket');
 \else
-SELECT skip('O04 no storage here (not Supabase)', 5);
+SELECT skip('O04/O05 no storage here (not Supabase)', 6);
 \endif
 
 SELECT * FROM finish();

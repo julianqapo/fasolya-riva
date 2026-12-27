@@ -17,28 +17,27 @@ const SUPPLIER = "Paper test supplier";
 export async function boughtProduct(client: SupabaseClient, idMenu: number, name: LocalText, unit: Unit,
   stock?: { quantity: number; total: number; expiry: string | null }): Promise<{ id: number; batch: number | null }> {
   const suppliers = supabaseSuppliers(client, () => {});
-  const invoice = await paper(client);
   const line = stock ?? { quantity: 1, total: 0, expiry: null };
-  const [made] = await suppliers.receiveLines(newRequestKey(), invoice, [{ product: { name, idMenu, unit }, quantity: line.quantity,
-    total: line.total, expiry: line.expiry, barcode: null }]);
-  if (stock) return { id: made.idProduct, batch: made.idProductFinish };
-  await supabaseInventory(client, () => {}).removeBatch(made.idProductFinish);
+  const invoice = await suppliers.addInvoiceWithStock(newRequestKey(), await testSupplier(suppliers), (await suppliers.currencies()).base.id, null,
+    [{ product: { name, idMenu, unit }, quantity: line.quantity, total: line.total, expiry: line.expiry, barcode: null }]);
+  const [made] = (await suppliers.invoice(invoice)).batches;
+  if (stock) return { id: made.idProduct, batch: made.id };
+  await supabaseInventory(client, () => {}).removeBatch(made.id);
   return { id: made.idProduct, batch: null };
 }
 
 /** More stock of a bought product, on a new paper of the test supplier in the base currency. Returns the batch and the paper. */
 export async function boughtMore(client: SupabaseClient, idProduct: number, quantity: number, total: number,
   expiry: string | null = null): Promise<{ batch: number; invoice: number }> {
-  const invoice = await paper(client);
-  const [made] = await supabaseSuppliers(client, () => {}).receiveLines(newRequestKey(), invoice,
+  const suppliers = supabaseSuppliers(client, () => {});
+  const invoice = await suppliers.addInvoiceWithStock(newRequestKey(), await testSupplier(suppliers), (await suppliers.currencies()).base.id, null,
     [{ product: { id: idProduct }, quantity, total, expiry, barcode: null }]);
-  return { batch: made.idProductFinish, invoice };
+  const [made] = (await suppliers.invoice(invoice)).batches;
+  return { batch: made.id, invoice };
 }
 
-/** A new paper of the test supplier (made once per business, then reused), in the base currency. */
-async function paper(client: SupabaseClient): Promise<number> {
-  const suppliers = supabaseSuppliers(client, () => {});
-  const idSupplier = (await suppliers.load()).suppliers.find((s) => s.name === SUPPLIER)?.id
+/** The test supplier (made once per business, then reused). */
+async function testSupplier(suppliers: ReturnType<typeof supabaseSuppliers>): Promise<number> {
+  return (await suppliers.page({ search: SUPPLIER, sort: "name", descending: false, offset: 0 })).rows.find((s) => s.name === SUPPLIER)?.id
     ?? await suppliers.addSupplier(newRequestKey(), SUPPLIER, null);
-  return suppliers.addInvoice(newRequestKey(), idSupplier, (await suppliers.currencies()).base.id);
 }

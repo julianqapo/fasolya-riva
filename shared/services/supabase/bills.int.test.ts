@@ -110,12 +110,14 @@ test("a sale taken from two batches is one line with its full quantity, on the b
   const kept = d.products.find((p) => p.name.en === "Split test cola" && p.isActive);
   const cola = kept?.id ?? (await boughtProduct(await dev.owner(1), d.sections[0].id, { en: "Split test cola" }, "piece")).id;
   if (kept?.price !== 1000) await menu.setPrice(cola, 1000);
-  const s = (await suppliers.load()).suppliers.find((x) => x.name === "Split test supplier")?.id
+  const s = (await suppliers.page({ search: "Split test supplier", sort: "name", descending: false, offset: 0 })).rows
+    .find((x) => x.name === "Split test supplier")?.id
     ?? await suppliers.addSupplier(newRequestKey(), "Split test supplier", null);
-  const inv = await suppliers.addInvoice(newRequestKey(), s, base);
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  await suppliers.receive(newRequestKey(), inv, cola, 2, 1000, tomorrow);   // sold first: it expires first (FEFO)
-  await suppliers.receive(newRequestKey(), inv, cola, 3, 1500, null);
+  await suppliers.addInvoiceWithStock(newRequestKey(), s, base, null, [
+    { product: { id: cola }, quantity: 2, total: 1000, expiry: tomorrow, barcode: null },   // sold first: it expires first (FEFO)
+    { product: { id: cola }, quantity: 3, total: 1500, expiry: null, barcode: null },
+  ]);
   const id = await open(null);
   await waiter.send(newRequestKey(), id, [{ idProduct: cola, quantity: 4 }]);
   const b = await waiter.bill(id);

@@ -43,18 +43,6 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
   const notes = async () =>
     (await allPages((from) => rows<{ id: number; shortcut: string }[]>(client.from("shortcut_order").select("id, shortcut").order("shortcut").order("id").range(from, from + PAGE - 1)))).map((n) => ({ id: n.id, text: n.shortcut }));
   return {
-    async currencies() {
-      const [cur, rates] = await Promise.all([
-        allPages((from) => rows<{ id: number; code: string; symbol: string; is_base: boolean; is_active: boolean }[]>(client.from("currency")
-          .select("id, code, symbol, is_base, is_active").order("id").range(from, from + PAGE - 1))),
-        allPages((from) => rows<{ id_currency_from: number; id_currency_to: number; rate: number | string }[]>(client.from("exchange_rate")
-          .select("id_currency_from, id_currency_to, rate")
-          .order("id_currency_from").order("id_currency_to").range(from, from + PAGE - 1))),
-      ]);
-      const base = cur.find((c) => c.is_base);
-      return cur.map((c) => ({ id: c.id, code: c.code, symbol: c.symbol, isBase: c.is_base, isActive: c.is_active,
-        rate: c.is_base ? null : ((r) => (r ? Number(r.rate) : null))(rates.find((r) => r.id_currency_from === c.id && r.id_currency_to === base?.id)) }));
-    },
     async page(q) {
       const r = await call<{ rows: { id: number; code: string; symbol: string; is_base: boolean; is_active: boolean;
         rate: number | string | null }[]; total: number }>("list_currencies", { p_sort: q.sort, p_descending: q.descending, p_offset: q.offset });

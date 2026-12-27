@@ -38,7 +38,7 @@
 -- TRIGGERS:      trg_join_table_subscription  BEFORE INSERT → triggers/fn_require_subscription_row.sql: a customer joins a
 --                table only at a business with paid time left (SUBSCRIPTION_EXPIRED, SUBSCRIPTION RULE, 0114)
 -- FUNCTIONS:     rpc/join_reservation.sql, rpc/leave_table.sql, rpc/fn_discharge_join_row.sql,
---                rpc/fn_discharge_join_tables.sql, rpc/read_bill_joins.sql, rpc/fn_bill_debts.sql, rpc/fn_ask_debt.sql, rpc/read_bill_debts.sql,
+--                rpc/fn_discharge_join_tables.sql, rpc/fn_bill_debts.sql, rpc/fn_ask_debt.sql, rpc/read_bill_debts.sql,
 --                rpc/list_my_debt_requests.sql, rpc/ask_for_bill.sql (bill_requested_at),
 --                rpc/list_bill_requests.sql and rpc/mark_bill_requests_sent.sql (the shop PC's side, 0184)
 -- RULES:

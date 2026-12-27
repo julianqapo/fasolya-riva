@@ -16,8 +16,7 @@
   font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .chipOn { background: var(--accent-primary); color: var(--on-accent-primary); }
-/* the dishes: compact cards on every screen, the icon square at the start, the name and price beside it (owner, 2026-12-07:
-   the tall picture area showed 10 dishes where 30 fit, and no dish shows a photo here) */
+/* the dishes: compact rows or photo cards, the photo/icon square at the start, the name and price beside or under it */
 .menu { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); grid-auto-rows: max-content; gap: 12px; }
 /* a card holds the dish (it opens its photos), its + and, once the dish is under "Not sent yet", its stepper under it; the card is not one
@@ -152,17 +151,7 @@ div.dishTap { cursor: default; }
 .totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .totals .fact { padding: 8px 12px; font-size: 15px; }
 .totals .fieldLabel { font-size: 12px; }
-.choiceBox { display: grid; gap: 8px; }
-.choices { display: flex; flex-wrap: wrap; gap: 8px; }
-.choice { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding-inline: 16px; border-radius: 12px;
-  border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer;
-  box-shadow: var(--elev-1); transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
-@media (hover: hover) { .choice:hover { box-shadow: var(--elev-2); transform: translateY(-1px); } }
-.choice:active { transform: scale(0.97); }
-.choice:focus-visible, .step:focus-visible, .customer:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.choiceOn { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
-.choiceTouch { min-height: 48px; padding-inline: 20px; }
+.step:focus-visible, .customer:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 
 .cartTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 20px; font-weight: 700; }
 .cartTop .rowTitle { flex: 1; min-width: 0; }
@@ -217,7 +206,6 @@ div.dishTap { cursor: default; }
   transition: transform var(--dur-fast) var(--ease-out); }
 .exact:active { transform: scale(0.96); }
 .exact:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.titleButton { min-height: 40px; }
 /* under "In the kitchen" when the bill has nothing yet: in line with the section titles */
 .emptyLine { margin: 0; padding: 2px 16px 12px; font-size: 13px; color: var(--text-secondary); }
 /* the phone's sheet: "Wants bill" and Move above the bill, word-wide at the reading end */
@@ -230,7 +218,7 @@ div.dishTap { cursor: default; }
 @media (hover: hover) { .moveTable:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }
 .moveTable:active { transform: scale(0.97); }
 .moveTable:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-/* the saved notes under a dish's note: tap one to add it (Settings, Notes) */
+/* the saved notes under a dish's note: tap one to add it (managed on the Menu page) */
 .noteChips { display: flex; flex-wrap: wrap; gap: 8px; }
 .noteChip { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--bg-canvas); color: var(--text-primary); font: inherit; font-size: 13px;
   font-weight: 500; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }

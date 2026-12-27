@@ -2,8 +2,8 @@
 // that turns a staff or owner POS login (link name + username + password) into a login the cloud trusts. It asks the
 // database (check_staff_password, as the role fasolya_login: LOGIN TRY LIMIT RULE) and, only on its yes, signs a
 // 12-hour login with the project's signing key, which lives only here (secret FASOLYA_JWT_PRIVATE_KEY). It never reads a password
-// hash and never signs claims the request sent. Called by the staff app's login page (and, later, by a shop PC in
-// cloud mode for its tablets). Kind "server": a shop PC the owner approved asks for its device and sync logins (TOKEN
+// hash and never signs claims the request sent. Called by the staff app's login page and by a shop PC in
+// cloud mode for its tablets (shop-pc/server/src/tablets/proxy.ts). Kind "server": a shop PC the owner approved asks for its device and sync logins (TOKEN
 // SIGNING RULE b) with its own secret (SHOP PC SECRET RULE), checked by check_local_server; it asks again every day, and a
 // PC switched off gets nothing.
 import postgres from "npm:postgres@3.4.5";

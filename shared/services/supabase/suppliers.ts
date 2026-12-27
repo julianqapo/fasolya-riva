@@ -41,21 +41,6 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
   const INVOICE = "id, inv_num, id_supplier, id_currency, total, final_total, amount_paid, is_paid, created_at, due_date";
 
   return {
-    async load() {
-      const [list, due, { all: cur, on }] = await Promise.all([
-        allPages((from) => rows<{ id: number; name: string; email: string | null; is_active: boolean }[]>(client.from("supplier")
-          .select("id, name, email, is_active").eq("is_deleted", false).order("name").order("id").range(from, from + PAGE - 1))),
-        allPages((from) => rows<{ id_supplier: number; total_due_base: number | string }[]>(client.from("business_supplier_summary")
-          .select("id_supplier, total_due_base").order("id_supplier").order("id_currency").range(from, from + PAGE - 1))),
-        currencies(),
-      ]);
-      const dueOf = (id: number) => due.filter((d) => d.id_supplier === id).reduce((s, d) => s + Number(d.total_due_base), 0);
-      return {
-        base: cur.find((c) => c.isBase) ?? cur[0], currencies: on,
-        suppliers: list.map((s) => ({ id: s.id, name: s.name, email: s.email, isActive: s.is_active, due: dueOf(s.id) }))
-          .sort((a, b) => Number(b.due > 0) - Number(a.due > 0)),
-      };
-    },
     async currencies() {
       const { on } = await currencies();
       return { base: on.find((c) => c.isBase) ?? on[0], currencies: on };
@@ -102,14 +87,6 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
     },
     async updateSupplier(s, n) {
       await call("update_supplier", { p_id_supplier: s.id, p_name: n.name, p_email: n.email, p_is_active: n.isActive, p_is_deleted: n.removed });
-    },
-    async invoices(idSupplier) {
-      const [list, { all: cur }] = await Promise.all([
-        allPages((from) => rows<InvoiceRow[]>(client.from("invoice").select(INVOICE)
-          .eq("id_supplier", idSupplier).order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + PAGE - 1))),
-        currencies(),
-      ]);
-      return list.map((r) => invoice(r, cur));
     },
     async invoice(id) {
       const [inv, discount, batches, money, { all: cur }] = await Promise.all([
@@ -162,10 +139,6 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
         .select("id, name, unit, barcode").eq("is_prepared", false).eq("is_deleted", false).order("id").range(from, from + PAGE - 1)));
       return data.map((p) => ({ id: p.id, name: p.name, unit: p.unit, barcode: p.barcode }));
     },
-    async addInvoice(requestKey, idSupplier, idCurrency, dueDate = null) {
-      return (await call<{ id_invoice: number }>("create_invoice", { p_request_key: requestKey, p_id_supplier: idSupplier, p_id_currency: idCurrency,
-        p_due_date: dueDate })).id_invoice;
-    },
     async addInvoiceWithStock(requestKey, idSupplier, idCurrency, dueDate, lines) {
       return (await call<{ id_invoice: number }>("create_invoice_with_stock", { p_request_key: requestKey, p_id_supplier: idSupplier,
         p_id_currency: idCurrency, p_due_date: dueDate, p_lines: lines.map(lineJson) })).id_invoice;
@@ -174,10 +147,6 @@ export function supabaseSuppliers(client: SupabaseClient, onLoginGone: (code: st
       const r = await call<{ batches: { id_product: number; id_product_finish: number }[] }>("receive_stock_lines",
         { p_request_key: requestKey, p_id_invoice: idInvoice, p_lines: lines.map(lineJson) });
       return (r.batches ?? []).map((b) => ({ idProduct: b.id_product, idProductFinish: b.id_product_finish }));
-    },
-    async receive(requestKey, idInvoice, idProduct, quantity, totalCost, expiry) {
-      await call("receive_stock", { p_request_key: requestKey, p_id_product: idProduct, p_quantity: quantity, p_total_cost: totalCost,
-        p_id_invoice: idInvoice, p_expiry_date: expiry });
     },
     async pay(requestKey, idInvoice, type, amount, idCurrency, method, note) {
       await call("record_invoice_payment", { p_request_key: requestKey, p_id_invoice: idInvoice, p_type: type, p_amount: amount,

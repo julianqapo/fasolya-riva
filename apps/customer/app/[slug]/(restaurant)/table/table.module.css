@@ -76,7 +76,6 @@
 .wishph img { width: 100%; height: 100%; object-fit: cover; }
 .wishpick b { font-size: 13px; font-weight: 500; }
 .wishpick em { font-size: 12px; font-style: normal; color: var(--text-secondary); }
-.cols { display: grid; grid-template-columns: 1fr; gap: var(--space-group); align-items: start; }
 .qr { display: grid; place-items: center; padding-block: 8px; }
 /* a tablet and a large screen (owner, 2026-11-29: use the space): the wishes, the people here and your orders waiting as
    cards side by side, as many as fit; the bill tab puts your orders beside the bill; the bill alone keeps a receipt's width */

@@ -3,7 +3,9 @@
 What it is for: every outside dependency as an interface, so pages never know whether they talk to Supabase or the shop
 PC (CLAUDE.md section 5).
 
-- `db.ts` — `Db`: one interface per area (`onlineOrders`, `menu`). An adapter fills it.
+- `db.ts` — `Db`: one interface per area (`onlineOrders`, `menu`, `bills`, `customers`, `suppliers`, `inventory`,
+  `expenses`, `staff`, `settings`, `reports`, `insights`, `logs`, `printers`, `bookings`, `corrections`, `history`,
+  `shopPc`). An adapter fills it.
 - `services.tsx` — `ServicesProvider` and `useServices()`: each app's `services.container.ts` builds the services once;
   logic hooks call `useServices()`; views never do.
 - `errors.ts` — `DbError` (the database's error code, never raw text), `errorCode()`, and `withTimeout()` (10 seconds,
@@ -12,9 +14,10 @@ PC (CLAUDE.md section 5).
   one awaited with no timer (2026-12-23). Why: the Online orders reads, the customer's photo link and the Menu's photo
   clean-ups had none. Example: the tablet's Wi-Fi stalls while the side menu reads the waiting orders; the read never
   answers, and the Kitchen count of the same round is never shown.
-- `online-orders.ts` — [Online orders](online-orders.md).
-- `menu.ts` — [Menu](menu.md): sections, products, prices, kitchen costs.
-- `auth.ts` — [Login](auth.md).
+- `online-orders.ts`, `menu.ts`, `bills.ts`, `customers.ts`, `suppliers.ts`, `inventory.ts`, `expenses.ts`, `staff.ts`,
+  `settings.ts`, `reports.ts`, `insights.ts`, `logs.ts`, `printers.ts`, `bookings.ts`, `corrections.ts`, `history.ts`,
+  `shop-pc.ts`, `auth.ts`, `push.ts`, `customer.ts`, `admin.ts` — one file per area (each has its own README linked in
+  [docs/INDEX.md](../../INDEX.md)).
 - `text.ts` — `LocalText` (a name in the business's languages) and `pickText` (the user's language, else another).
 - `supabase/` — the cloud versions: `services.ts` builds every service from the project's address and public key;
   `errors.ts` reads the database's code from a failure (`fn_raise` puts `{"code": …}` in the detail), OFFLINE when
@@ -39,11 +42,13 @@ PC (CLAUDE.md section 5).
 - No pretend versions (removed 2026-12-01): every service is tested on real rows as above. Why: moving Settings to real
   rows found the pretend one wrong three times (a first POS login without a password, a rate on the base currency, the
   owner's login ending when they set a new POS password).
-- The staff app's `services.container.ts` always uses Supabase, from the environment (the repo's one `.env`, the
-  development project only; its comments say what each value is); without them it stops with a clear message. Nothing
+- The staff app's `services.container.ts` picks the target from the browser's hostname (`isShopPcAddress`): on a shop PC's
+  own address it points `supabaseServices` at `window.location.origin` (the `LocalServerAdapter` of CLAUDE.md section 5,
+  since the shop PC answers Supabase paths); otherwise it uses the Supabase project from `.env` (`NEXT_PUBLIC_SUPABASE_URL`
+  and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`), stopping with a clear message if missing. Nothing
   runs on pretend data (owner, 2026-11-27: "no more dummy data, use data from the database"; NO DUMMY DATA RULE).
   Why: a screen tried on pretend data hides what the real database answers (a missing function, a permission, empty
-  tables). The local server's adapter comes with the local server (`shortcut:` comment there).
+  tables).
 - Test data for the development database: `scripts/dev-seed.sql` (a test business for an owner account made in the
   dev dashboard, its staff logins for the Staff tab, eight dishes, three test customers, three waiting orders) and `scripts/dev-new-order.sql` (one more
   order, to watch it arrive live). Every row is made through the database's functions with the person's login

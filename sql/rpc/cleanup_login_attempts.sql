@@ -10,7 +10,7 @@
 -- LOCKS:     none (old rows nobody counts any more)
 -- CHECKS:    none
 -- CALLED BY: run_daily_jobs
--- ACCESS:    internal, never granted to logins. SET search_path = ''. Granted to fasolya_local_server.
+-- ACCESS:    internal (called by run_daily_jobs as the database owner; never granted). SET search_path = ''.
 -- ERRORS:    none
 
 CREATE FUNCTION public.cleanup_login_attempts()
@@ -29,4 +29,3 @@ END
 $$;
 ALTER FUNCTION public.cleanup_login_attempts() OWNER TO fasolya_api;
 REVOKE ALL ON FUNCTION public.cleanup_login_attempts() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.cleanup_login_attempts() TO fasolya_local_server;

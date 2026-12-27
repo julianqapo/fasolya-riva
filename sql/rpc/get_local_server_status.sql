@@ -14,9 +14,9 @@
 --              STUCK         it reaches the cloud, but changes wait and none has arrived for 30 minutes, counted from
 --                            the last arrival, the approval or the switch, whichever is latest (the cloud refuses a
 --                            row: RETRY RULE).
---              SWITCH_REFUSED the move back to the cloud stopped: the shop PC found the two copies different (SYNC BARRIER
---                            step 4c, 0171); a person must look before the owner asks again. The PC's refusal names the
---                            request it refused (0326), so a PC clock behind the cloud's no longer hides it.
+--              SWITCH_REFUSED historical pre-2026-12-19 move refusal (SYNC BARRIER step 4c, 0171): the shop PC recorded
+--                            SYNC_CHECKSUM_MISMATCH for this request; a person must look before the owner asks again. The
+--                            refusal names the request it refused (0326), so a PC clock behind the cloud's no longer hides it.
 --            During the move back to the cloud (0171) the card follows it too: "move" is how many changes the shop PC has
 --            sent of those it had to send (it reports them in copy_rows / copy_total during the request), and OUT_OF_TOUCH
 --            and STUCK keep working, so a move stuck on a silent PC is seen.

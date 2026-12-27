@@ -64,7 +64,7 @@ granted to staff logins.
 2. **A staff member asks** on the setup page. The PC only waits; the business's current PC keeps working (SERVER APPROVAL RULE).
    A request whose answer never came may have been saved: the PC asks the cloud where it stands at once and then every minute until
    the cloud names it (`pairing.ts`). Why: the owner may have approved it already, while the PC still shows the login form.
-3. **The owner approves** it from anywhere: Settings → Business → Shop PC. From then on the cloud's signing function gives the
+3. **The owner approves** it from anywhere: Settings → General → Shop PC. From then on the cloud's signing function gives the
    PC its device token (reads and answers on the cloud) and its sync token (sends its changes), each for 24 hours, kept in
    memory only; the PC asks at every start and when fewer than 12 are left (`pairing.ts`, `check_local_server`). A try that fails is made again within a
    minute (`lifecycle.ts`); until then the cloud answers CLOUD_LOGIN_REFUSED ("reconnecting"). If the cloud refuses a
@@ -73,7 +73,7 @@ granted to staff logins.
    refused call once so sync never stalls up to 12 hours. Why: after Monday off, Riva's
    PC was ready before her router; it waited 30 minutes, and Sara's 11:05 takeaway reached no tablet until 11:30. A PC
    switched off gets nothing more.
-4. **The owner switches to the shop PC** (Settings → Shop PC), or the business is already hybrid (a replaced PC). The PC
+4. **The owner switches to the shop PC** (Settings → General → Shop PC), or the business is already hybrid (a replaced PC). The PC
    hears the switch live (owner, 2026-12-02): the cloud tells the business's own PC that its `business_sync` row changed (0204),
    and the PC asks once whether it is so. It asks again whenever its live connection comes back, when someone taps Check now,
    and every 30 minutes. Why: it asked every 15 seconds before, 173,000 requests a month per shop for a switch that happens
@@ -124,8 +124,7 @@ granted to staff logins.
    (sync_barrier_progress), also without internet (only once the cloud may have taken over, its answer lost, does it stay
    locked). If the PC's clock was corrected backward (e.g. `w32tm /resync`), `next_sync_batch`, `check_stale_sync_queue`,
    `sync_barrier_progress` and `sync_barrier_lock` clamp impossible future timestamps back to `now()` (0406), and the sync,
-   photo and copy-progress timers use `performance.now()`, so sync and lockdown never freeze.
-   locked until the cloud answers). A move refused before 2026-12-19, when the copies were still counted, stays refused
+   photo and copy-progress timers use `performance.now()`, so sync and lockdown never freeze. A move refused before 2026-12-19, when the copies were still counted, stays refused
    until the owner asks again (sync_barrier_lock). The owner's "Cancel the move" (cancel_move_to_cloud, 0285) reaches it
    with the position: it locks no more, and a lock already on comes off by its 5 minutes. Its
    progress goes to the owner's card (report_local_server) and to the staff screens here (the setup status's `move`).
@@ -422,7 +421,7 @@ granted to staff logins.
     other failure of that check (too busy to answer within its 3 seconds: DATABASE_BUSY; out of connections): only the database's own "not active"
     is LOGIN_AGAIN, since the app signs out on it. Example: on a Friday night a report kept the database busy, one check ran out of
     time, and Omar's tablet went to the login page in the middle of an order
-    (`shopPcAnswered` in apps/staff/app/local-address.ts). Why: the owner on Settings → Shop PC was offered "Log in" for nothing,
+    (`shopPcAnswered` in apps/staff/app/local-address.ts). Why: the owner on Settings → General → Shop PC was offered "Log in" for nothing,
     and after two asks every tablet showed "keep working on the emergency page", which cannot help when the database restarts.
   - Why: a login lasts 12 hours. Example: a waiter switched off at 6 pm could make the kitchen printer print until 5 am.
 - **A debt on a customer with the app** (DEBT CONFIRMED FIRST RULE, 0235–0237): the requests and the customer's answer live
@@ -550,8 +549,8 @@ database and checks that a new, an emptied and a print-only PC's errors reach th
      push functions (`admin_save_push_subscription`, `admin_remove_push_subscription`), listed because they are written in
      the same file as the staff app's push calls (`shared/services/supabase/push.ts`); no staff screen calls them.
 
-   (Online orders: built 2026-11-30; product photos, push on the tablets, "Ask for the bill" and the cancelled-after-
-   approval cards: built 2026-12-01, above.)
+   (Online orders: built 2026-11-30; product photos, push on the tablets, "Ask for the bill" and bill-refused `conflicts`:
+   built 2026-12-01, above.)
 2. (Printing is built, 2026-12-01: print.ts, ticket.ts, printers.ts. USB on Windows: 2026-12-22, usb-windows.ts and usb-windows.cs, a small
    helper the PC compiles once with Windows' own compiler and starts for each ticket, tried on a real Windows on every change by .github/workflows/windows-printing.yml,
    not yet with a real printer. One ticket at a time per printer; the helper is made when the program starts; one that cannot be made is
@@ -559,8 +558,8 @@ database and checks that a new, an emptied and a print-only PC's errors reach th
    goes on with the network printers. USB on macOS later.)
 3. (Sync is built, 2026-12-01: the stale-queue alert, the error log's own path to the cloud, the move
    back to the cloud, the UNSENT CHANGES screen and TRYING HYBRID AGAIN, above.)
-4. (Cloud mode with a shop PC is built, 2026-12-01: proxy.ts, below.)
-5. (HTTPS for `<slug>.local.fasolya.com` is built, 2026-12-01: https.ts, below. Needs the Cloudflare secrets on the cloud.)
-6. (Emergency mode is built, 2026-12-01: emergency.ts, below. Not yet tried on real tablets and routers.)
+4. (Cloud mode with a shop PC is built, 2026-12-01: proxy.ts, above.)
+5. (HTTPS for `<slug>.local.fasolya.com` is built, 2026-12-01: https.ts, above. Needs the Cloudflare secrets on the cloud.)
+6. (Emergency mode is built, 2026-12-01: emergency.ts, above. Not yet tried on real tablets and routers.)
 7. (The installer and the updates are built, 2026-12-01: shop-pc/installer/README.md, and Updates above. Not yet tried
    on a real Windows PC or Linux mini-PC.)

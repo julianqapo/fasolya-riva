@@ -387,10 +387,9 @@ export function createHandler(deps: Deps) {
     // a photo at its public address, as on the cloud, where the bucket is public to read (0224): no login (an <img> sends
     // none), no link that ends. The PC's own copy; one it has not fetched yet (a new PC still copying them) is sent to the
     // cloud's public address. Its files are its one business's only: they are written only below, for its own logins.
-    // `sign/products/<path>`: the link an app still on the version before holds (?token=…, no longer needed), the same
-    const shown = [`${OBJ}public/products/`, `${OBJ}sign/products/`].find((a) => path.startsWith(a));
-    if ((req.method === "GET" || req.method === "HEAD") && shown) {
-      const p = decodeURIComponent(path.slice(shown.length));
+    const pub = `${OBJ}public/products/`;
+    if ((req.method === "GET" || req.method === "HEAD") && path.startsWith(pub)) {
+      const p = decodeURIComponent(path.slice(pub.length));
       const bytes = photos.store.read(p);
       if (!bytes) {
         if (deps.cloud && photos.store.businessOf(p) !== null) {
@@ -407,15 +406,6 @@ export function createHandler(deps: Deps) {
     const claims = await staff(req);
     const mine = (p: unknown): p is string => typeof p === "string" && photos.store.businessOf(p) === Number(claims.id_business);
     const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 100) : []);
-    // the links an app still on the version before asks for (createSignedUrls): its public address, only this business's and
-    // only files this PC has (others: "does not exist", as Storage answers, so that screen leaves them out until it has them)
-    if (req.method === "POST" && path === `${OBJ}sign/products`) {
-      const b = await readBody(req) as { paths?: unknown };
-      json(res, 200, list(b?.paths).map((p) => mine(p) && photos.store.has(p)
-        ? { path: p, error: null, signedURL: `/object/public/products/${p}` }
-        : { path: p, error: "Either the bucket or the object does not exist", signedURL: null }));
-      return;
-    }
     // a new photo's file: only where add_product_image put its row, by a login that may add photos, a real WebP of 1 MB at most
     if ((req.method === "POST" || req.method === "PUT") && path.startsWith(`${OBJ}products/`)) {
       const p = decodeURIComponent(path.slice(`${OBJ}products/`.length));

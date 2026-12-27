@@ -2,21 +2,18 @@
 --
 -- RUNS ON:   local only
 -- PURPOSE:   SYNC BARRIER steps 3-5, while the business is locked: how many changes still wait; each time fewer wait, the
---            progress time moves (lockdown_last_progress_at); p_working moves it too, each time the worker's comparison
---            (step 4) reaches a table for the first time, so a long comparison is not taken for a stall, and a failing one is. No progress for 5 minutes: the lock is taken off (the
+--            progress time moves (lockdown_last_progress_at); p_working moves it too (e.g. while finishing a cloud switch in
+--            sync.ts), so an active finish step is not taken for a stall. No progress for 5 minutes: the lock is taken off (the
 --            business is back to normal hybrid work, sync_type was never changed), consecutive_failed_lockdowns goes up and
 --            SYNC_BARRIER_TIMEOUT is logged; the request stays and is tried again (sync_barrier_lock).
---            Nothing waiting: 'drained', with the tables and columns to compare (fn_sync_compare_columns, the Log included:
---            sync_barrier_lock waited for it).
--- INPUTS:    the business (the shop PC's own); whether the comparison just got further
--- OUTPUT:    {"state": "unlocked" | "timeout" | "draining" | "drained", "pending": n, "total": changes waiting when it locked,
---            "tables": {name: [columns]} (drained only)}
+--            Nothing waiting: 'drained'.
+-- INPUTS:    the business (the shop PC's own); whether the finish step is still working
+-- OUTPUT:    {"state": "unlocked" | "timeout" | "draining" | "drained", "pending": n, "total": changes waiting when it locked}
 -- TABLES:    business_sync (lock, update), sync_queue (read), system_error_log (written through log_system_error)
 -- LOCKS:     the business_sync row FOR UPDATE
 -- CHECKS:    none
--- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role, about every second while locked;
---            always with p_working false, and the 'tables' of 'drained' unread, since 2026-12-19 (owner: nothing is counted
---            before the move, SYNC BARRIER step 4)
+-- CALLED BY: the local server's sync worker (shop-pc/server/src/cloud/sync.ts), its own role, about every second while locked
+--            (p_working false while draining, true while finishing once the cloud already moved to 'cloud')
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins. SET search_path = ''.
 -- ERRORS:    NOT_FOUND
 
@@ -54,8 +51,7 @@ BEGIN
     RETURN pg_catalog.jsonb_build_object('state', 'timeout', 'pending', v_n);
   END IF;
   RETURN pg_catalog.jsonb_build_object('state', CASE WHEN v_n = 0 THEN 'drained' ELSE 'draining' END, 'pending', v_n,
-    'total', s.lockdown_pending_at_start,
-    'tables', CASE WHEN v_n = 0 THEN public.fn_sync_compare_columns(true) END);
+    'total', s.lockdown_pending_at_start);
 END
 $$;
 ALTER FUNCTION public.sync_barrier_progress(bigint, boolean) OWNER TO fasolya_api;

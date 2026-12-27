@@ -173,7 +173,7 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
       ? { slug: state.slug, type: state.type, id_business: state.id_business } : null),
 
     /** Step 2: a staff member's login, checked by the cloud, asks for this PC. Refused once the PC is paired (a PC switched
-     *  off is reinstalled first: its database must start empty, LOCAL START RULE). */
+     *  off is reset from /setup via startAgain or signOut so its database starts empty, LOCAL START RULE). */
     async ask(slug: string, username: string, password: string) {
       if (!answered || unsure) await this.renew();   // just started, or an answer lost: the cloud may know this PC already
       if (state.paired) throw new PairingError(409, state.replaced ? "SERVER_REPLACED" : "ALREADY_PAIRED");

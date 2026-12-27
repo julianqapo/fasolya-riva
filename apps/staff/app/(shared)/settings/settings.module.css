@@ -59,16 +59,14 @@
 .form { container-type: inline-size; display: grid; gap: clamp(12px, 1.4dvh, 16px); }
 .pair { display: grid; gap: 12px; }
 @container (min-width: 380px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-/* the ZainCash window's three steps: numbered, one short line each */
+/* the payment gateway window's three steps: numbered, one short line each */
 .steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--text-primary); }
 .stepLink { color: var(--accent-primary); font-weight: 600; }
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--accent-highlight-tint);
   color: var(--accent-highlight-text); font-size: 14px; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
-/* the photos' bars on the Shop PC card: copying and sending, one above the other (IMAGE SYNC RULE) */
-.bars { display: grid; gap: 12px; }
-/* the Business and Notes parts: small cards on the part colour (owner, 2026-12-20: one colour on every page) */
+/* the General, Preferences and Payments parts: small cards on the part colour (owner, 2026-12-20: one colour on every page) */
 .partBody { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 12px; align-content: start; padding: 16px; background: var(--bg-surface); }
 .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
 .card { display: grid; gap: 8px; padding: 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); box-shadow: var(--elev-1); }
@@ -76,7 +74,7 @@
 .cardLine { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--text-secondary); }
 .cardLine > :last-child { color: var(--text-primary); text-align: end; overflow-wrap: anywhere; }
 .cardLink { display: grid; gap: 4px; font-size: 13px; color: var(--text-secondary); }
-.cardLink > b { overflow-wrap: anywhere; }   /* a ZainCash client id is one long word */   /* the link under its label: a card too narrow for both on one line broke it mid-word */
+/* the link or provider id under its label: a card too narrow for both on one line broke it mid-word */
 .cardLink > b { color: var(--text-primary); font-weight: 600; overflow-wrap: anywhere; }
 /* "Show in search engines": its words at the start, the switch at the end, both lined up with the card's other lines
    (the switch keeps 4px round itself for its focus ring) */
@@ -84,13 +82,6 @@
 .searchRow > :first-child { flex: 1; text-align: start; }
 .cardActs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }   /* two buttons never touch (rule 19) */
 .partBody .danger { padding: 0; border: 0; background: transparent; }
-/* saved notes as chips, each with its ✕ */
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px 0 12px; border-radius: 999px; background: var(--bg-canvas); font-size: 13px; font-weight: 500; }
-.chipX { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 999px; background: transparent; color: var(--text-muted); cursor: pointer; }
-.chipX:hover:not(:disabled) { background: var(--border-hairline); color: var(--text-primary); }
-.chipX:focus-visible { outline: 2px solid var(--accent-primary); }
-@media (pointer: coarse) { .chip { min-height: 44px; } .chipX { width: 36px; height: 36px; } }
 /* the location window: the city found, or the cities matching what is typed */
 .picked { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 10px; background: var(--bg-surface); }
 .cityList { display: grid; max-height: min(200px, 26dvh); overflow: auto; border-radius: 10px; }
@@ -100,10 +91,6 @@
 .cityRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .locate { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .tools { display: inline-flex; align-items: center; gap: 8px; }
-
-/* one provider's account on the Online payments card (0299): its lines, its switch, its two buttons; a hairline between two */
-.payAccount { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-hairline); }
-.payAccount > b { font-size: 14px; font-weight: 600; }
 
 /* the Preferences part (owner, 2026-12-13): the theme, the language and this device's notifications in one card, as in the
    user card's window */

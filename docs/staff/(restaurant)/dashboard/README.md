@@ -6,7 +6,7 @@ after login and on `/` (owner's decision, 2026-11-27), and it is first in the me
 - Who sees it: everyone; each card shows only what the login may read. A card the database refuses says why (for
   example "no permission") and never stops the other cards.
 - Data: no service of its own: it reuses `reports.load(today)` (sales), `reports.owed` (both money cards, one read), `bills.floor` and `bills.kitchen`,
-  `onlineOrders.listWaiting`, `logs.list(today, 4)`. The floor, kitchen and online orders stay live
+  `onlineOrders.listWaiting`, `logs.list(today, 20)`. The floor, kitchen and online orders stay live
   (Realtime); sales, what is owed and the latest changes reload by themselves every minute. Why no Refresh button: the design
   has none, and a number that updates itself is never stale by forgetting to tap.
 

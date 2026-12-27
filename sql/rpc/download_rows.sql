@@ -9,8 +9,8 @@
 --            numbering starts past it, so a new local Log row never takes an id an old one will arrive with), and how many
 --            rows the copy will bring (every listed table but the Log, which follows in the background), so the setup
 --            page shows "1,240 of 3,000 records" and a percentage, not only a spinner.
---            Big businesses (0329): up to 55 seconds a call (statement_timeout, which Supabase's API takes from the function,
---            as get_sync_checksum's, 0220; 8 seconds otherwise); a page of a table keyed by its id is asked for by the last id
+--            Big businesses (0329): up to 55 seconds a call (statement_timeout, which Supabase's API takes from the function;
+--            8 seconds otherwise); a page of a table keyed by its id is asked for by the last id
 --            the PC has (p_after: each page as fast as the first), never by how many rows to skip (p_offset: the database reads
 --            and drops every row before it, so each page was slower than the last); and the rows to copy are counted one
 --            table a call (p_count) after the list (p_count false). Why: years of a busy restaurant made the last pages and

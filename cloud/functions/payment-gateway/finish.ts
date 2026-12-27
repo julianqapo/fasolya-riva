@@ -1,7 +1,7 @@
 // cloud/functions/payment-gateway/finish.ts — records the provider's answer about a customer's try (finish_online_payment, as
 // the role fasolya_payments), for payment-gateway (the customer's return to the app) and payment-sweep (ONLINE PAYMENT GATEWAY
-// RULE points 6 and 9). When it cannot be recorded (a database error; a closed bill is not one: finish_online_payment keeps that
-// payment for Corrections, 0303), the try stays waiting, so the next ask records it, and the failure goes to the developer's
+// RULE points 6 and 9). When it cannot be recorded (a database error; a closed bill is not one: finish_online_payment records it
+// on reservation_transaction as type = 'overpayment' and returns overpaid: true, 0425, 0435), the try stays waiting, so the next ask records it, and the failure goes to the developer's
 // log (system_error_log). Why: the provider already holds the customer's money; a failure only printed to the function's
 // console went unseen. Example: Sara's 18,000 IQD is confirmed by ZainCash during a moment's database error; her phone says
 // "not confirmed yet", the sweep records it a minute later, and the developer sees the error.

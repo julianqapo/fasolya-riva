@@ -112,7 +112,9 @@ Other open issues kept in `sql/` or the design notes themselves: none.
   page, then the cloud asks the provider and the bill gets a card payment: a cloud business's at once, a hybrid business's
   from its shop PC within 20 seconds (0300, 0301). A customer whose phone never comes back from the provider's page is
   caught by the payment sweep a minute or two later (0302), once its setup below is done. A try paid after its bill closed
-  is listed on Corrections until staff give it back, in cash or in the provider's own app (0303, 0304). One paid while the
+  (or after a debt was already paid) is recorded directly on that reservation as `reservation_transaction.type = 'overpayment'`
+  and listed on Corrections (`list_overpaid_bills`) until staff return it on the bill via `refund_overpayment`, in cash, card,
+  or transfer (0424–0426; pre-0424 `add_take_money` path removed in 0438–0439). One paid while the
   bill was still open goes on it whole, and closing the bill gives back what was paid above the total (close_bill's refund).
   While the business moves between the cloud and its shop PC, no new payment starts, and the move waits for those already
   started (0307).
@@ -133,19 +135,19 @@ Other open issues kept in `sql/` or the design notes themselves: none.
 
 ## Iraqi cards declined by Stripe
 
-- **What goes wrong:** the subscription is paid only through Stripe, on the owner's account in Canada (SUBSCRIPTION
-  RULE). Many cards issued in Iraq are declined for foreign online payments, or cannot pay online at all, so a business
-  in Iraq may have no way to pay.
+- **Where it stands:** the Stripe billing Edge Function and self-service "Pay" button are not built yet; manual
+  hand-collected months ARE built in the admin app (`apps/admin/` → `admin_add_month` / `admin_reverse_month`, 0380).
+- **What goes wrong:** once self-service billing launches with Stripe only, on the owner's account in Canada (SUBSCRIPTION
+  RULE), many cards issued in Iraq are declined for foreign online payments, or cannot pay online at all, so a business
+  in Iraq may have no self-service way to pay online.
 - **Example:** Riva's restaurant in Erbil reaches the end of its free month and taps "Pay" with a Qi Card; Stripe
-  declines it. Her cloud stops taking online orders and new bills, and nothing offers her another way to pay.
-- **Proposed fix:** a second way to pay, e.g. a local payment service, or a payment the owner of Fasolya records after a
-  bank transfer. Each goes through record_subscription_payment like Stripe, with its own payment reference, so one
-  payment still adds exactly one month.
-- **Why it waits (owner, 2026-11-25):** launch with Stripe only and see how many Iraqi cards are really declined. The
-  owner has people in Iraq who will collect payments by hand; when that starts, a payment they collected is recorded
-  the same way (one payment = one month). To settle then: who may record such a payment, and how it is proven.
-- **What it changes:** the billing Edge Function (or a second one), possibly a second database role allowed to call
-  record_subscription_payment, its attack tests, and the SUBSCRIPTION RULE. Saudi and Canadian cards are not affected.
+  declines it. Until an admin records a hand-collected month in `apps/admin/`, her cloud stops taking online orders and new bills.
+- **Proposed fix:** build the Stripe billing Edge Function first, and if many Iraqi cards are declined add a second self-service
+  local payment gateway alongside the existing manual `admin_add_month` path. Each goes through `record_subscription_payment`
+  like Stripe, with its own payment reference, so one payment still adds exactly one month.
+- **Why it waits (owner, 2026-11-25):** launch with Stripe (plus manual admin months) and see how many Iraqi cards are
+  really declined before integrating a second self-service payment provider.
+- **What it changes:** the billing Edge Function (and if needed a second local-provider one), its attack tests, and the SUBSCRIPTION RULE. Saudi and Canadian cards are not affected.
 
 ## Photos are not in the nightly backup (owner, 2026-12-22: not now)
 
@@ -222,14 +224,14 @@ lost answer the time would not move, so the STUCK warning could show a little mo
 
 What the audit said: on a shop PC that was switched off, the UNSENT CHANGES screen (list_unsent_changes, which reads the
 Log rows still waiting in sync_queue) could show one action twice, e.g. "Ali closed table 4's bill", if that Log row waited
-in sync_queue twice after the move back to the cloud queued the Log again (sync_barrier_requeue).
-What the code shows: it should never happen. sync_barrier_compare runs only while the business is locked and nothing waits
-in the queue, and sync_barrier_requeue, right after it, queues each row of the table once; so the first copy was already
-sent. A second repair after a restart (the audit's 14) also comes only after the queue drained again.
+in sync_queue twice after the move back to the cloud queued the Log again (formerly `sync_barrier_requeue`).
+What the code showed: it should never happen. `sync_barrier_compare` ran only while the business was locked and nothing waited
+in the queue, and `sync_barrier_requeue`, right after it, queued each row of the table once; so the first copy was already
+sent. A second repair after a restart (the audit's 14) also came only after the queue drained again.
 Already done: 0332 (2026-12-14) makes the list show each Log row once anyway. It was pushed before the check above; it changes
 nothing that can be reached and cannot be taken back (migrations are never undone). To decide: keep it as a guard (nothing
 to do) or replace it by a new migration with the old query.
-Since 2026-12-19 (owner) the move no longer repairs (sync_barrier_requeue is never called), so nothing queues a Log row
+Since 2026-12-19 (owner) the move no longer repairs (and both `sync_barrier_compare` and `sync_barrier_requeue` were dropped in 0441), so nothing queues a Log row
 twice; 0332 is only a guard now.
 
 ## Push: a step dated by a wrong clock, sent after it was set right (owner, 2026-12-14: pending)

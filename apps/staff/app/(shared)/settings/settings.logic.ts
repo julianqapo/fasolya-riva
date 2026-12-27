@@ -39,7 +39,6 @@ type Win = { kind: "currency"; currency: SettingsCurrency | null } | { kind: "re
   | { kind: "rate"; currency: SettingsCurrency } | { kind: "close" } | { kind: "location" } | { kind: "pos" }
   | { kind: "approve_pc" } | { kind: "switch_pc" } | { kind: "move_pc" } | { kind: "back_pc" } | { kind: "disconnect_pc" } | { kind: "pos_reset" } | { kind: "update_pc" }
   | { kind: "payment" };
-/** The three parts of Settings, a switch in the top bar (as designed in parked/apple-design/studio.html). */
 /** The four tabs (owner, 2026-12-13): General (where the business is, the POS login, the link, the shop PC, closing it),
  *  Preferences (theme, language, notifications on this device), Currencies, Payments. The saved notes moved to the Menu page.
  *  (Replaced: Currencies, Business, Notes.) */
@@ -48,7 +47,7 @@ export type Part = "general" | "preferences" | "currencies" | "payments";
 /** The three providers in the order the owner sees them (0299), their names (brand names, never translated), and the fields
  *  each one gives at its contract, with the shapes the database checks (fn_payment_gateway_settings_ok). */
 export const PAY_PROVIDERS: PaymentProvider[] = ["zaincash", "fastpay", "qicard"];
-export { PAY_NAMES };   // shared/services/settings.ts: Corrections names them too
+export { PAY_NAMES };   // shared/services/settings.ts
 export const PAY_FIELDS: Record<PaymentProvider, Record<string, RegExp>> = {
   zaincash: { client_id: /^[A-Za-z0-9._-]{8,100}$/ },
   fastpay: { store_id: /^[A-Za-z0-9._-]{3,64}$/ },
@@ -84,7 +83,6 @@ export function useSettings(t: T) {
     longitude: null as number | null, locating: false });
   const [cities, setCities] = useState<City[]>([]);
   const [pos, setPos] = useState({ username: "", password: "" });
-  // the ZainCash window: test server or live, the client id, and a new secret (empty keeps the saved one)
   // the window's provider and what the owner types: the provider's fields (PAY_FIELDS) and its secret
   const [pay, setPay] = useState({ provider: "zaincash" as PaymentProvider, testMode: false, fields: {} as Record<string, string>, secret: "" });
   // the Shop PC card (SERVER APPROVAL RULE): its own load, so a refusal on the shop PC's address (CLOUD_ONLY) leaves the rest
@@ -167,7 +165,7 @@ export function useSettings(t: T) {
       latitude: null, longitude: null, locating: false }); setCities([]); }
     if (kind === "pos" || kind === "pos_reset") setPos({ username: biz?.posUsername ?? "", password: "" });
   }, [biz]);
-  // `ms`: how long to wait (a ZainCash check takes up to 25 seconds, the rest 10)
+  // `ms`: how long to wait (a payment provider check takes up to 25 seconds, the rest 10)
   const runBiz = useCallback(async (work: () => Promise<unknown>, message: string, ms?: number) => {
     setBusy(true); setProblem(null);
     try { await withTimeout(work(), ms); toast(message); setWin(null); await loadBiz(); }
@@ -205,7 +203,7 @@ export function useSettings(t: T) {
     setPos((p) => ({ ...p, password: "" }));
     void loadPc();
   }, [pos, runBiz, db, t, loadPc]);
-  // ONLINE PAYMENT GATEWAY RULE: the logins go to the payment-gateway cloud function, which saves them only if ZainCash accepts
+  // ONLINE PAYMENT GATEWAY RULE: the logins go to the payment-gateway cloud function, which saves them only if the provider accepts
   // them; the secret is typed again only to change it (the saved one is never shown, only its last 4 characters)
   const savedPay = (provider: PaymentProvider) => biz?.payments?.find((g) => g.provider === provider) ?? null;
   /** The window on one provider (its card's Set up or Change; owner, 2026-12-13: no provider switch inside it): its saved
@@ -226,7 +224,7 @@ export function useSettings(t: T) {
       t("toast.pay_saved", { name }), 30_000);
     setPay((p) => ({ ...p, secret: "" }));
   }, [pay, biz, runBiz, db, t]);
-  // "Test connection": ZainCash is asked again with the saved logins; a refusal switches online payment off (the card shows it)
+  // "Test connection": the provider is asked again with the saved logins; a refusal switches online payment off (the card shows it)
   const [testing, setTesting] = useState<PaymentProvider | null>(null);
   const testPayment = useCallback(async (provider: PaymentProvider) => {
     if (testing) return;

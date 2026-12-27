@@ -9,7 +9,7 @@ import { Empty, Loading, PageFailure } from "../ui.tsx";
 import { LiveCard, nowText, STEPS } from "../live-parts.tsx";
 import { money, word } from "../format.ts";
 import type { T } from "../customer-shell.tsx";
-import type { OrderItem, OrdersState } from "./orders.logic.ts";
+import type { OrdersState } from "./orders.logic.ts";
 import ui from "../ui.module.css";
 import styles from "./orders.module.css";
 import live from "../live.module.css";

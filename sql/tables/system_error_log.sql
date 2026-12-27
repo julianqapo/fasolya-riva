@@ -24,7 +24,8 @@
 --                by their own worker, never through sync_queue (SYSTEM ERROR LOG SYNC RULE).
 -- USED BY:       the local server and the cloud API (log_system_error after a failed call), the
 --                cron jobs and reconciliations, the sync worker, the log worker
---                (push_system_errors). No page reads it.
+--                (push_system_errors), and the admin app Errors / Shop PCs / Alerts pages
+--                (admin_list_errors, admin_error_rows, fn_admin_find_alerts, 0384–0388). No business page reads it.
 -- RELATIONSHIPS: none enforced. id_business is 0 for an error on a customer's own account, so it
 --                has no foreign key; id_staff and id_customer name the actor without a key.
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
@@ -117,12 +118,11 @@
 --                rpc/push_system_errors.sql (cloud: the active local server pushes its rows),
 --                rpc/next_system_errors.sql and rpc/mark_system_errors_synced.sql (local: the log worker reads the
 --                rows to push and marks them sent, 0166), rpc/carry_on_system_errors.sql (local: a new PC's unsent rows numbered
-                after the cloud's highest, 0203), rpc/check_stale_sync_queue.sql (local: reads it so each
---                SYNC_STUCK_ROWS row is written once), rpc/finish_sync_comparison.sql (local: SYNC_CHECKSUM_MISMATCH, through
---                log_system_error; not called since 2026-12-19), rpc/sync_barrier_progress.sql and rpc/sync_barrier_end.sql (local:
+--                after the cloud's highest, 0203), rpc/check_stale_sync_queue.sql (local: reads it so each
+--                SYNC_STUCK_ROWS row is written once), rpc/sync_barrier_progress.sql and rpc/sync_barrier_end.sql (local:
 --                SYNC_BARRIER_TIMEOUT, SYNC_CHECKSUM_MISMATCH with "switch": true and the request it refuses,
 --                "switch_requested_at", 0326; the refusal not written since 2026-12-19), rpc/sync_barrier_lock.sql (local: reads that row, matched by that request),
---                rpc/get_local_server_status.sql (cloud: reads it for SWITCH_REFUSED, the same way, 0327),
+--                rpc/fn_shop_pc_health.sql (cloud: reads it for SWITCH_REFUSED, 0327, 0382),
 --                rpc/mark_product_image_lost.sql (local: IMAGE_LOST, through log_system_error)
 --                rpc/admin_list_errors.sql and rpc/admin_error_rows.sql (cloud: the admin app reads it, 0384),
 --                rpc/fn_admin_find_alerts.sql (cloud: reads the critical rows for the admin alerts by received_at, 0385, 0388)
@@ -132,8 +132,8 @@
 --   UNIQUE (origin, id_business, counter): the counter has no repeats.
 --   CHECK id_business >= 0.
 --   Never written inside a transaction that is about to fail (WHO LOGS A FAILED ACTION).
---   RLS on, no policy: no login can read it (DEVELOPER ONLY). The developer reads it on the
---     cloud with admin access.
+--   RLS on, no policy: no business or customer login can read it (DEVELOPER ONLY). Fasolya's admin app reads it on
+--     the cloud through admin_list_errors / admin_error_rows / fn_admin_find_alerts (0384–0388).
 --           system_error_log Table Definition
 --   ---------------------------------------------------------------------------
 --

@@ -1,10 +1,10 @@
 -- my_online_payment(p_id_business bigint, p_id bigint) RETURNS jsonb
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 6: back from ZainCash's page, the customer's app asks the payment-gateway cloud
+-- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 6: back from the provider's page (ZainCash, FastPay or Qi Card), the customer's app asks the payment-gateway cloud
 --            function to confirm the try; the cloud function first asks this, with the customer's own login, so a customer
 --            can only ever have their own try confirmed.
--- INPUTS:    p_id_business, p_id   the try (in the address ZainCash sent the customer back to)
+-- INPUTS:    p_id_business, p_id   the try (in the address the provider sent the customer back to)
 -- OUTPUT:    {"id", "status", "provider_ref", "amount", "provider": which provider it is paid with (0299),
 --             "overpaid": true when a paid try landed as an overpayment (0435)}
 -- TABLES:    customer_online_payment, business_payment_gateway (read)

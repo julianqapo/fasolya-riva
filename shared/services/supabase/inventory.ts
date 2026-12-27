@@ -16,8 +16,8 @@ import { businessZone, dateField } from "../zone.ts";
 const todayDate = () => dateField(new Date(), businessZone());
 
 const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? v[0] ?? null : v);
-type StockRow = { id: number; name: LocalText; section: LocalText | null; unit: Unit; is_active: boolean; left: number | string; low_stock_limit?: number | string | null;
-  share: number | string; batches: number; expiry: string | null; expired_left?: number | string; cost_each: number | string | null; value: number | string | null };
+type StockRow = { id: number; name: LocalText; section: LocalText | null; unit: Unit; is_active: boolean; left: number | string; low_stock_limit: number | string | null;
+  share: number | string; batches: number; expiry: string | null; expired_left: number | string; cost_each: number | string | null; value: number | string | null };
 const num = (v: number | string | null) => (v === null ? null : Number(v));
 type Inv = { id_currency: number; inv_num: number; supplier: { name: string } | { name: string }[] | null };
 type BatchRow = { id: number; id_invoice: number | null; quantity: number | string; item_left: number | string;
@@ -39,17 +39,17 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
     // the Inventory table: one page sorted, filtered and counted by the database (list_stock, TABLE READ RULE)
     async list(q) {
       const [page, cur] = await Promise.all([
-        call<{ rows: StockRow[]; total: number; counts: { all: number; in: number; out: number; low?: number }; batches: number | string; value: number | string | null;
+        call<{ rows: StockRow[]; total: number; counts: { all: number; in: number; out: number; low: number }; batches: number | string; value: number | string | null;
           costs_seen: boolean }>("list_stock", { p_filter: q.filter, p_search: q.search, p_sort: q.sort, p_descending: q.descending,
           p_language: q.language, p_offset: q.offset }),
         currencies(),
       ]);
       const rows: StockItem[] = page.rows.map((r) => ({ id: r.id, name: r.name, section: r.section, unit: r.unit, isActive: r.is_active,
-        left: Number(r.left), lowLimit: num(r.low_stock_limit ?? null),   // none: a shop PC on the version before 0353
+        left: Number(r.left), lowLimit: num(r.low_stock_limit),
         share: Number(r.share), batches: r.batches, expiry: r.expiry,
-        expired: Number(r.expired_left ?? 0),   // none: a shop PC on the version before 0350
+        expired: Number(r.expired_left),
         costEach: num(r.cost_each), value: num(r.value) }));
-      return { base: cur.find((c) => c.isBase) ?? cur[0], rows, total: page.total, counts: { ...page.counts, low: page.counts.low ?? 0 }, batches: Number(page.batches),
+      return { base: cur.find((c) => c.isBase) ?? cur[0], rows, total: page.total, counts: page.counts, batches: Number(page.batches),
         value: num(page.value), costsSeen: page.costs_seen };
     },
     // the newest `want` batches (100 a read: the shop PC's cap) and stock outs (50 a page, list_stock_outs), every read at

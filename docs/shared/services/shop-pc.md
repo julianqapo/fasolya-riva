@@ -47,6 +47,6 @@ What it is for: making a computer at the business its server (CLAUDE.md section 
   address). For a business that works on the cloud the PC asks the cloud who the owner is: CLOUD_UNREACHABLE without internet. The updates themselves: shop-pc/installer/README.md.
 - Implementation: `supabase/shop-pc.ts`. The owner's card is tested on real rows in `supabase/shop-pc.int.test.ts`, on the
   development copy of the cloud database (NO DUMMY DATA RULE): a new owner signs up, a PC asks with a POS login, the owner
-  rejects it, approves exactly the one shown (never with a POS login: REAUTH_NEEDED) asks to switch to it, and goes back to the cloud. The PC's own
+  rejects it, approves exactly the one shown (never with a POS login: EMAIL_LOGIN_NEEDED, 0313) asks to switch to it, and goes back to the cloud. The PC's own
   setup page (`/setup/v1/`) is the PC program's, tested in `shop-pc/server/src`. Why: the pretend PC answered what its
   writer expected; the real card showed that a PC the owner asked for names nobody as the asker.

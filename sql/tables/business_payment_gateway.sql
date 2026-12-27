@@ -28,7 +28,7 @@
 --                fetches each confirmed payment from the cloud (customer_online_payment).
 -- USED BY:       payment_gateway_owner (the cloud function's owner check), save_payment_gateway and
 --                record_payment_gateway_test (the cloud function, as fasolya_payments), set_payment_gateway_enabled and
---                get_payment_gateways (the owner's Settings → Business page, Online payments card).
+--                get_payment_gateways (the owner's Settings → Payments page).
 -- RELATIONSHIPS: business.id → business_payment_gateway.id_business   (one-to-many: one row per provider)
 --                staff (id_business, id) → business_payment_gateway (id_business, id_staff)   (many-to-one: who changed it last)
 --                business_payment_gateway (id_business, id) → customer_online_payment (id_business, id_business_payment_gateway)

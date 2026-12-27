@@ -16,10 +16,10 @@ same way.
     link name sent anyway is still checked: another business's is a wrong login. Why: the PC serves one business, so the field
     only added typing and a way to get it wrong. Example: a new waiter typed "Riva " and was told the login was wrong although
     the password was right. `restaurant.fasolya.com` keeps the field: one address for every restaurant.
-- The whole app is closed to a device that is not signed in (`app/auth-gate.tsx`, in the root): every address but
-  this page (the previews and a mistyped address included) shows only "Loading…" until the login is known, then goes
+- The whole app is closed to a device that is not signed in (`app/auth-gate.tsx`, in the root): every address except
+  `/login`, `/setup` and `/unknown-address` shows only "Loading…" until the login is known, then goes
   to `/login/?next=<the address>` and comes back after. `/` goes to the type's home page. Tested
-  (`auth-gate.test.ts`): only `/login` and the "Page not found" page are open. An address that is not a Fasolya app
+  (`auth-gate.test.ts`): only `/login`, `/setup` and "Page not found" are open. An address that is not a Fasolya app
   (`foo.fasolya.com`) goes to "Page not found" first (docs/staff/unknown-address/README.md).
 - **Who is signed in could not be read (2026-12-04, `app/session.tsx`, `app/not-checked.tsx`):** when the cloud or the shop PC
   does not answer, nobody is taken for signed out: in place of the page it says "Could not check your sign-in", why, with Try
@@ -93,7 +93,7 @@ and none was known), BUSINESS_CLOSED, STAFF_INACTIVE, LOGIN_UNAVAILABLE (the fun
 STAFF_FIELDS_REQUIRED (checked before sending; on a shop PC `error.STAFF_FIELDS_REQUIRED_PC`, without the link name), OFFLINE, TIMEOUT.
 
 ## The owner's two steps
-1. Email, then "Send me a code". Logging in never makes an account (sign-up is its own page).
+1. Email, then "Send me a code". A new email creates an account and continues to "Create your business" above (EMAIL CODE LOGIN RULE point 1).
 2. One slim bar says "We sent a 6-digit code to …" with the email under it and "Use another email" at its end (so
    the code field and the button get the height); then the code field (large, spaced digits; the phone offers the code from the email by
    itself, `one-time-code`); the sixth digit logs in by itself; Log in for a pasted code; "Use another email" goes

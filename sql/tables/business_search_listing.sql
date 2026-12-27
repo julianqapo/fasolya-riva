@@ -15,7 +15,7 @@
 --                Why cloud only: the customer app and its sitemap run only on the cloud; in hybrid mode the owner sets it on
 --                the cloud address, as the location (business_location).
 -- USED BY:       set_search_listing (writes), list_search_listings (the sitemap), get_business (in_search), the owner's
---                Settings → Business page on <type>.fasolya.com.
+--                Settings → General page on <type>.fasolya.com.
 -- RELATIONSHIPS: business.id → business_search_listing.id_business   (one-to-one)
 --                staff (id_business, id) → business_search_listing (id_business, id_staff)   (many-to-one: who set it last)
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.

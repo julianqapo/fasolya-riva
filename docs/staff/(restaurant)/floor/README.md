@@ -41,7 +41,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   the page was reloaded. Takeaway keeps its key until it is saved, since a takeaway has no table to match (REQUEST KEY RULE).
 
 ## Each device
-Large screen: many columns of cards across the width; tablet: touch-sized, as many as fit either way; phone: two to a
+Large screen: many columns of cards across the width; tablet: touch-sized, as many as fit either way; phone: three to a
 row, Takeaway and Add table in the bar under the thumb. The page never scrolls; the cards scroll inside their part.
 
 ## Answers

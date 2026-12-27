@@ -65,11 +65,11 @@ BEGIN
 
   -- made in the kitchen (is_prepared), so approving never waits on stock
   FOR d IN SELECT * FROM (VALUES
-      ('grilled_chicken', 'kitchen', '{"en":"Grilled chicken","ar":"دجاج مشوي","syr":"ܬܪܢܓܘܠܬܐ ܡܫܘܝܬܐ","ku":"مریشکی برژاو"}', 'portion', 15000),
-      ('kebab',           'kitchen', '{"en":"Kebab","ar":"كباب","syr":"ܟܒܒ","ku":"کەباب"}', 'portion', 14000),
+      ('grilled_chicken', 'kitchen', '{"en":"Grilled chicken","ar":"دجاج مشوي","syr":"ܬܪܢܓܘܠܬܐ ܡܫܘܝܬܐ","ku":"مریشکی برژاو"}', 'piece', 15000),
+      ('kebab',           'kitchen', '{"en":"Kebab","ar":"كباب","syr":"ܟܒܒ","ku":"کەباب"}', 'piece', 14000),
       ('burger',          'kitchen', '{"en":"Burger","ar":"برغر","syr":"ܒܪܓܪ","ku":"بەرگەر"}', 'piece', 12000),
-      ('hummus',          'kitchen', '{"en":"Hummus","ar":"حمص","syr":"ܚܡܨܐ","ku":"حومموس"}', 'portion', 5000),
-      ('falafel',         'kitchen', '{"en":"Falafel","ar":"فلافل","syr":"ܦܠܦܠ","ku":"فەلافل"}', 'portion', 4000),
+      ('hummus',          'kitchen', '{"en":"Hummus","ar":"حمص","syr":"ܚܡܨܐ","ku":"حومموس"}', 'piece', 5000),
+      ('falafel',         'kitchen', '{"en":"Falafel","ar":"فلافل","syr":"ܦܠܦܠ","ku":"فەلافل"}', 'piece', 4000),
       ('lemon_mint',      'drinks',  '{"en":"Lemon mint","ar":"ليمون ونعناع","syr":"ܠܝܡܘܢ ܘܢܥܢܥ","ku":"لیمۆ و پونگ"}', 'piece', 3000),
       ('tea',             'drinks',  '{"en":"Tea","ar":"شاي","syr":"ܟܐܝ","ku":"چا"}', 'piece', 1500),
       ('ayran',           'drinks',  '{"en":"Ayran","ar":"لبن عيران","syr":"ܕܘܐ","ku":"دۆ"}', 'piece', 1500)
@@ -91,7 +91,7 @@ BEGIN
     ) x(name, email, phone, street, unit, kind, lines) LOOP
     v_cust := gen_random_uuid();
     v_c := jsonb_build_object('sub', v_cust, 'role', 'authenticated', 'email', c.email);
-    PERFORM pg_temp.as_login(v_c, format('SELECT public.register_customer(%L)', c.name));
+    PERFORM pg_temp.as_login(v_c, format('SELECT public.register_customer(%L, %L)', c.name, split_part(c.name, ' ', 1)));
     v_contact := NULL; v_loc := NULL;
     IF c.kind = 'delivery' THEN
       v_contact := (pg_temp.as_login(v_c, format('SELECT public.add_contact(%L)', c.phone)) ->> 'id')::bigint;

@@ -194,7 +194,7 @@ test("every keyed function the staff app calls looks its key up before it refuse
   const services = readdirSync("shared/services/supabase").filter((f) => f.endsWith(".ts") && !f.includes(".int") && !f.includes("test") && f !== "customer.ts");
   const fns = new Set(services.flatMap((f) => [...readFileSync(`shared/services/supabase/${f}`, "utf8").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]))
     .filter((f) => { try { return body(f).includes("p_request_key"); } catch { return false; } }));
-  for (const f of ["record_damage", "receive_stock", "pay", "close_bill", "add_expenditure"].filter((f) => { try { body(f); return true; } catch { return false; } }))
+  for (const f of ["record_damage", "receive_stock_lines", "record_payment", "close_bill", "record_expenditure"].filter((f) => { try { body(f); return true; } catch { return false; } }))
     assert.ok(fns.has(f), `the guard finds ${f}`);
   for (const f of fns) {
     let src = body(f);

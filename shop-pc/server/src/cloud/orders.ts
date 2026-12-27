@@ -105,7 +105,6 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
   const linesOf = (biz: number, ids: number[]) =>
     asPc<Line[]>({}, "SELECT public.list_app_order_lines($1, $2::bigint[]) AS r", [biz, ids]);
   const setStatus = (items: object[]) => deps.cloud.rpc<{ id: number; status: string }[]>("set_pending_order_status", { p_items: items });
-  /** Every row of one order, as the cloud has it now. */
   /** The dishes the cloud approved in the last STUCK_FOR_MS, page by page. */
   const readApproved = async (biz: number) => {
     const since = new Date(now().getTime() - STUCK_FOR_MS).toISOString(), all: Pending[] = [];
@@ -120,6 +119,7 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
   /** The ids of these dishes that have a line here, a cancelled one too: placed (0265). */
   const placedOf = async (biz: number, ids: number[]) =>
     new Set(ids.length ? (await linesOf(biz, ids)).map((l) => l.id_pending) : []);
+  /** Every row of one order, as the cloud has it now. */
   const readGroup = async (biz: number, group: string) => {
     const search = new URLSearchParams({ select: PENDING_COLUMNS, id_business: `eq.${biz}`, order_group: `eq.${group}`, order: "id" });
     return JSON.parse((await deps.cloud.read("reservation_order_pending", search)).body) as Pending[];

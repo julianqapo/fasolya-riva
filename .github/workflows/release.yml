@@ -144,9 +144,7 @@ jobs:
         if: needs.test.outputs.db == 'true'
         env:
           FASOLYA_PROD_DB_URL: ${{ secrets.FASOLYA_PROD_DB_URL }}
-        run: |
-          if [ -z "$FASOLYA_PROD_DB_URL" ]; then echo "No production database yet (before launch): skipped."; exit 0; fi
-          node scripts/release/migrate-cloud.ts production
+        run: node scripts/release/migrate-cloud.ts production
       - name: The cloud functions on production (after its migrations)
         if: needs.test.outputs.db == 'true'
         env:

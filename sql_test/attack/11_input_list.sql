@@ -95,9 +95,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('delete_customer_account', '', NULL),
   ('delete_product_image', 'p_id_product_img:row', NULL),
   ('delete_unused_batch', 'p_id_product_finish:row', NULL),
-  ('find_or_create_app_business_customer', 'p_id_join_table:row p_name:text', NULL),
   ('find_or_create_business_customer', 'p_name:text p_phone_number:text', NULL),
-  ('fn_menu_photo', 'p_name:row', NULL),   -- the photo file a storage read policy checks; answers only true / false (0190)
   ('fn_rls_customer_order_current', 'p_id_business:row p_id_reservation:row', NULL),   -- the row a read policy checks; answers only true / false (0082)
   ('fn_rls_customer_since', '', NULL),
   ('fn_rls_server_business', '', NULL),
@@ -147,7 +145,6 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('open_bill', 'p_request_key:key p_id_place:row p_order_type:choice', NULL),
   ('open_booking_bill', 'p_id_booking:row', NULL),
   ('push_system_errors', 'p_rows:server', NULL),
-  ('read_bill_joins', 'p_id_reservation:row', NULL),
   ('read_costs', 'p_kind:choice p_ids:row', NULL),   -- COST READ RULE (0104)
   ('list_stock', 'p_filter:choice p_search:text p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),   -- TABLE READ RULE (0124)
   ('list_stock_outs', 'p_id_product:row p_offset:count', NULL),   -- TABLE READ RULE (0286)
@@ -243,9 +240,8 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('insight_busy_hours', 'p_from:choice', NULL),
   ('insight_shopping_list', 'p_days:choice', NULL),   -- 7 or 30 (0356)
   ('insight_suppliers', 'p_filter:choice p_sort:choice p_descending:choice p_language:choice p_offset:count', NULL),
-  ('get_sync_checksum', 'p_table:server p_columns:server', NULL),
   ('request_owner_pos_password', 'p_password:text', NULL),   -- the owner's new shop PC password, from the cloud (0174)
-  ('confirm_owner_pos_password', 'p_requested_at:server', NULL),   -- the shop PC took it (0174)   -- the daily comparison, one synced table (0168)
+  ('confirm_owner_pos_password', 'p_requested_at:server', NULL),   -- the shop PC took it (0174)
   ('unblock_customer', 'p_id_customer_block:row', NULL),
   ('update_booking', 'p_id_booking:row p_id_place:row p_booked_for:choice p_people_count:count p_booker_name:text p_booker_phone:text p_departure_at:choice p_note:text', NULL),
   ('update_business_customer', 'p_id_business_customer:row p_name:text p_phone_number:text p_note:text p_is_active:choice p_is_deleted:choice', NULL),

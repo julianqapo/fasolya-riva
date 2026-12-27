@@ -2,7 +2,7 @@
 // shared/ui/components/Choice.tsx — a row of pills to pick one from (cash / card / transfer, percent / amount, a
 // currency): the chosen one filled with the accent; or, segmented, a grey strip with the chosen one solid orange. A window uses it instead of a dropdown when the choices are few, so
 // every one is in view and one tap picks it. Pages give it a data-help id (help-check: BUTTON_TAGS).
-// Segmented, the raised white part slides from the old choice to the new one (owner, 2026-12-07: nothing switches at once),
+// Segmented, the solid orange indicator slides from the old choice to the new one (owner, 2026-12-07: nothing switches at once),
 // one part per switch (its own layoutId), so two switches on one screen never trade theirs.
 import { useId } from "react";
 import { m } from "motion/react";

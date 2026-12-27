@@ -91,8 +91,8 @@ SELECT is(atk.q(atk.cust(atk.c(1)), 'SELECT public.get_my_bill(902)'), NULL, 'A0
 SELECT atk.refused(atk.cust(atk.c(1)), 'SELECT public.list_people_here(902)', 'CHAT_UNAVAILABLE', 'A08 customer seated in 901 lists nobody at 902 (a clinic: no people list)');
 SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.request_chat(902, %s)', atk.ctx('join_c3')), 'CHAT_UNAVAILABLE', 'A08 customer of 901 asks a clinic patient to chat');
 
--- A09: staff of 902 make an app customer of a join at 901
-SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c1')), 'NOT_FOUND', 'A09 credit for a customer who joined another business');
+-- A09: staff of 902 ask a debt of a customer who joined a bill at 901
+SELECT atk.refused(atk.staff(902, 5003), format('SELECT public.ask_debt(%s, 1000)', atk.ctx('join_c1')), 'NOT_FOUND', 'A09 credit for a customer who joined another business');
 
 -- request keys belong to one business: the same key in two businesses is two actions
 SELECT atk.allowed(atk.owner(901), $$SELECT public.record_add_take_money('aaaaaaaa-0000-4000-8000-000000000001', 1000, 5000)$$, 'A10 key K in 901');

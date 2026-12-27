@@ -240,11 +240,11 @@ export interface AccountService {
  *  dish ordered by others is a line of its own), and myTotal adds those up with their share of the bill's discount (0293), for the Bill tab's "Only mine" (0292). */
 export type MyBill = { idReservation: number; joinToken: string; table: string | null; since: string; askedAt: string | null; total: number; paid: number;
   myTotal: number; lines: { idProduct: number; quantity: number; price: number; mine: boolean }[];
-  /** ONLINE PAYMENT GATEWAY RULE (0296): the place takes payments online (its ZainCash switched on), and my own online
+  /** ONLINE PAYMENT GATEWAY RULE (0296, 0299): the place takes payments online (at least one provider switched on), and my own online
    *  payments on this bill, newest first. */
   payOnline: boolean; payMethods: PayMethod[]; online: OnlinePayment[];
   /** What Pay online charges now, worked out by the database as start_online_payment charges it (0339): pending, anyone's
-   *  payments on their way to this bill; left, what Pay full charges; mine, what Pay mine charges. null before 0339. */
+   *  payments on their way to this bill; left, what Pay full charges; mine, what Pay mine charges. */
   payAmounts: { pending: number; left: number; mine: number } | null };
 export type OnlinePayment = { id: number; amount: number; status: "pending" | "paid" | "failed" | "cancelled" | "refunded"; at: string };
 /** The three ways to pay online (owner, 2026-12-13): all that is left, my own dishes, or an amount I type. */

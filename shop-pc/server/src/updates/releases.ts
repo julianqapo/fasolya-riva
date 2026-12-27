@@ -156,6 +156,3 @@ export function runtimeOf(versionFolder: string): Partial<Record<RuntimeKind, st
     return Object.fromEntries(Object.entries(r).filter(([k, v]) => (k === "node" || k === "postgres") && RUNTIME_VERSION.test(String(v))));
   } catch { return {}; }
 }
-
-/** Where a version lives under the install folder. */
-export const versionDir = (installRoot: string, version: string) => join(installRoot, "versions", version);

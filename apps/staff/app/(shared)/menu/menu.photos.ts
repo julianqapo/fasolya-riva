@@ -99,4 +99,3 @@ export function usePhotos(t: T, idProduct: number | null, productName: string) {
     closeView: () => { if (!busy) setViewing(null); }, remove, busy, problem,
   };
 }
-export type PhotosState = ReturnType<typeof usePhotos>;

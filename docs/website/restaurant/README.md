@@ -110,7 +110,7 @@ the installers: an owner had to be sent the Storage address by hand.
   must know what they are about to download. Example: a cafe on the cloud thinks the app is only for offline work, and never
   connects its kitchen printer.
 - **Its own address:** `fasolya.com/#download` (and `/en/#download`, …) opens it, as `#privacy` does; the staff app's
-  login page and its Settings, Shop PC, link to it. `fasolya.com/` keeps the `#` part when it sends a visitor to their language's address.
+  login page and its Settings, General, Shop PC, link to it. `fasolya.com/` keeps the `#` part when it sends a visitor to their language's address.
 - **What it shows then:** the newest version not withdrawn, one row per system with its size and its own Download (Windows 10 or
   11, `Fasolya-Setup-<v>.exe`; Linux on most computers, `_amd64.deb`; a Linux mini-PC, `_arm64.deb`), then what comes next:
   first a highlighted safety note (`download.needs.safety`, owner 2026-12-25) advising the owner to create an active staff
@@ -122,7 +122,7 @@ the installers: an owner had to be sent the Storage address by hand.
   the release workflow writes (shop-pc/installer/README.md, Where a shop downloads the installer). The cloud is
   `NEXT_PUBLIC_SUPABASE_URL`, set when the site is built: the repo's `.env` locally; **on Vercel the owner sets it once on
   the `fasolya-website` project**, to the project that releases are published to (`FASOLYA_CLOUD_URL` of the release
-  workflow). Until launch that is the development project. Why read when it opens, not when the site is built: a release
+  workflow). Why read when it opens, not when the site is built: a release
   does not rebuild the website, so a link written at build time would point to an old version, or to a withdrawn one.
 - **The Android app for the shop's tablets** (owner, 2026-12-22), last in the window: "Android 8 or newer", what it is for (it works when
   the internet is down), Download, then three short lines like the computer's: it needs the shop computer app, and how to install it. Read from `android.json` in the same bucket

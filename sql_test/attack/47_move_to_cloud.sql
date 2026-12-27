@@ -97,15 +97,16 @@ SELECT atk.allowed(:'pc', $$SELECT public.switch_step('finish_to_cloud')$$, 'M06
 SELECT atk.refused(atk.owner(901), 'SELECT public.cancel_move_to_cloud()', 'INVALID_VALUE', 'M06 the move is over: nothing to cancel');
 SELECT is((SELECT sync_type::text FROM public.business WHERE id = 901), 'cloud', 'M06 and the cloud stays the writer');
 
--- M05 the shop PC's own steps are not on the cloud: they take the business as an input (0406 kept them local only)
+-- M05 the shop PC's own steps are not on the cloud: they take the business as an input (0406 kept them local only;
+-- legacy compare/requeue helpers were dropped in 0441)
 SELECT is(to_regprocedure(f), NULL, 'M05 not on the cloud: ' || f)
   FROM unnest(ARRAY['public.sync_barrier_lock(bigint,timestamptz)', 'public.sync_barrier_progress(bigint,boolean)',
-                    'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text,boolean)',   -- p_last since 0334
+                    'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text,boolean)',
                     'public.sync_barrier_end(bigint,boolean,text[],timestamptz)',
                     'public.next_sync_batch(bigint,integer)', 'public.check_stale_sync_queue(bigint)']) f;
 
--- M07 the repair on the move sends tables parents first (0325, sync_barrier_compare); that holds only while no loop of
--- foreign keys joins the synced tables. A new foreign key that closes one (supplier pointing to invoice) fails here first
+-- M07 guard: no loop of foreign keys joins the synced tables (so tables can always be ordered parents-first for downloads
+-- or replays). A new foreign key that closes a cycle (supplier pointing to invoice) fails here first.
 SELECT is((WITH RECURSIVE synced AS (
              SELECT c.oid FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
                 AND EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = c.oid AND t.tgname = 'trg_' || c.relname || '_mirror_guard')),

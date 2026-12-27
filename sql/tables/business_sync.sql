@@ -49,7 +49,7 @@
 --                the active one (ONE ACTIVE SERVER RULE).
 -- USED BY:       fn_block_on_lockdown (every write reads it on the local server), the sync worker
 --                and the SYNC BARRIER, pairing, SWITCH FROM CLOUD TO HYBRID, GO BACK TO CLOUD, the
---                LOCAL START RULE (is_log_download_done, log_download_until), the daily checksum, apply_sync_batch and
+--                LOCAL START RULE (is_log_download_done, log_download_until), apply_sync_batch and
 --                get_sync_position (last_applied_queue_id), cleanup_sync_queue and requeue_after_cloud_restore
 --                (last_cleaned_queue_id): SYNC POSITION RULE.
 -- RELATIONSHIPS: business.id → business_sync.id_business   (one-to-one)
@@ -63,9 +63,7 @@
 --   -is_lockdown_mode                 (boolean, NOT NULL, default false.
 --                                      THE lock flag. Read by
 --                                      fn_block_on_lockdown on every local
---                                      write, and by
---                                      fn_assert_sync_barrier_clear at the
---                                      top of money functions. Only the
+--                                      write. Only the
 --                                      sync/drain process (privileged role)
 --                                      may UPDATE it. See SYNC
 --                                      BARRIER section for the state
@@ -88,13 +86,8 @@
 --   -lockdown_last_progress_count     (int, nullable. Pending count at the
 --                                      last progress moment. Used to detect
 --                                      that a decrease actually happened.)
---   -lockdown_repaired_at             (timestamp, nullable. Local copy, 0333: when the move's repair (SYNC BARRIER step 4b,
---                                      sync_barrier_requeue's last table) was queued. It counts only for the lock it was
---                                      made under (at or after lockdown_started_at), and every unlock clears it, so it can
---                                      never refuse a later move without its own repair. Why in the database: the worker
---                                      kept it in memory, so a restart repaired the same tables twice, the restaurant locked
---                                      meanwhile. NULL on the cloud copy. Not written since 2026-12-19 (owner: no repair,
---                                      SYNC BARRIER step 4); every unlock still clears it.)
+--   -lockdown_repaired_at             (timestamp, nullable. Local copy, 0333: historical column from the retired pre-2026-12-19
+--                                      barrier repair step; kept additive, cleared on every unlock, never written since.)
 --   -consecutive_failed_lockdowns     (int, NOT NULL, default 0. THE
 --                                      circuit breaker. Incremented on
 --                                      every timeout auto-unlock. Reset to
@@ -118,9 +111,8 @@
 --                                      only. Set false when a LOCAL START begins and
 --                                      true when the background download of old Log
 --                                      rows has finished (LOCAL START RULE step 5).)
---     Why: while old Log rows are still arriving, Log differs between the cloud and
---     the local server on purpose. The daily comparison and the check before a switch
---     to cloud read this flag so they do not report or refuse because of it.
+--     Why: while old Log rows are still arriving in the background, the PC tracks where
+--     old history ends (log_download_until, 0410) so newly synced local rows are never mistaken for old history.
 --   -log_download_until              (bigint, nullable. Local only, 0410. The highest
 --                                      cloud log.id at the moment this PC started its
 --                                      first copy; cleared to NULL once
@@ -199,12 +191,8 @@
 --     Why (0182, owner 2026-12-01): the business works as soon as its tables are copied, and the photos follow; the owner
 --     sees them as their own bar with the time left. Example: Riva switches to her shop PC with 300 dish photos; orders
 --     start once the tables are in, and the card shows "Photos: 120 of 300, about 1 min left".
---   -last_compared_day                (date, nullable. Local copy: the business's own day (fn_business_today) of the last
---                                      daily comparison with the cloud (SYNC HEALTH RULE, finish_sync_comparison). NULL until
---                                      the first. Not used on the cloud copy.)
---     Why (0167): the comparison runs once a day, after the business's midnight; kept in the database, a restart of the
---     shop PC never compares twice in one day nor skips a day. Not written since 2026-12-19 (owner: no daily comparison,
---     SYNC HEALTH RULE).
+--   -last_compared_day                (date, nullable. Local copy: historical column from the retired pre-2026-12-19
+--                                      daily comparison; kept additive, never written since.)
 --   -pos_reset_hash                   (text, nullable. Cloud copy: the owner's new shop PC password, already hashed (bcrypt),
 --                                      waiting for the shop PC (OWNER PASSWORD FROM THE CLOUD RULE, 0173); NULL when none
 --                                      waits. Never on the local copy. Never readable by a login: only the business's active
@@ -239,8 +227,7 @@
 --                disconnect_local_server (clears id_local_server and its status in cloud mode, 0409);
 --                apply_sync_batch, approve_local_server, switch_step, cleanup_sync_queue
 --                (write the queue ids; apply_sync_batch also last_synced_at); report_local_server (the copy,
---                unsent and photo fields); report_server_version (the version fields, 0377); server_dns_name (the dns_calls fields, 0399); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); start_sync_comparison
---                (reads last_compared_day), finish_sync_comparison (writes it), neither called since 2026-12-19; sync_barrier_lock, sync_barrier_progress,
+--                unsent and photo fields); report_server_version (the version fields, 0377); server_dns_name (the dns_calls fields, 0399); get_local_server_status (reads them for the owner's card); get_sync_position, requeue_after_cloud_restore (read them); sync_barrier_lock, sync_barrier_progress,
 --                sync_barrier_end (local: the lockdown fields, SYNC BARRIER); request_owner_pos_password and
 --                confirm_owner_pos_password (cloud: the pos_reset fields), get_sync_position and get_local_server_status
 --                (cloud: read them), apply_owner_pos_password (local: pos_reset_at). No staff

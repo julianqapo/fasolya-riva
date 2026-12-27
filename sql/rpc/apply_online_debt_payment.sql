@@ -8,8 +8,8 @@
 --            bill with ZainCash; within 20 seconds Riva's Customers page shows his debt at 0.
 --            Once only: a key made from the cloud's payment id (REQUEST KEY RULE), so the same payment taken again (the
 --            internet dropped before the cloud was told) adds nothing. And for good (0344, audit #7): the key is deleted after
-            2 days, so each payment taken is also kept in online_payment_taken, never deleted. Example: Ahmed's 10,000 comes
-            off his 30,000 debt and the internet drops for 3 days; the cloud lists it again, and his debt stays 20,000.
+--            2 days, so each payment taken is also kept in online_payment_taken, never deleted. Example: Ahmed's 10,000 comes
+--            off his 30,000 debt and the internet drops for 3 days; the cloud lists it again, and his debt stays 20,000.
 --            When less is still owed than it paid (the cashier took cash meanwhile), it is recorded directly on the debt's
 --            reservation as reservation_transaction.type = 'overpayment' (0426, 0429) so staff return it locally via
 --            refund_overpayment (list_overpaid_bills). Returns applied = false only if the bill or customer is not here.
@@ -21,8 +21,8 @@
 -- LOCKS:     the business lock (fn_block_on_lockdown) → the request key's row (two takes of one payment wait here, so the
 --            online_payment_taken read after it is never stale) → the bill → the customer FOR UPDATE
 -- CHECKS:    every input given, ids and the amount above 0 and within the number limit (INVALID_VALUE, NEGATIVE_VALUE,
---            NUMBER_TOO_BIG); a known provider (INVALID_VALUE); the bill and the customer in this business and the amount still
---            owed on that debt (else not applied)
+--            NUMBER_TOO_BIG); a known provider (INVALID_VALUE); the bill and the customer in this business (if less than the
+--            amount is still owed, records type = 'overpayment' on the debt's reservation, 0426, 0429)
 -- CALLED BY: the local server program (shop-pc/server/src/cloud/online-payments.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins: it takes the business and the amount as
 --            inputs. SET search_path = ''. No Log row: the customer paid, not staff (as apply_online_payment).

@@ -14,7 +14,7 @@
   "retry": "Try again",
   "waiting.title": "Waiting for the owner",
   "waiting.asked": "{name} asked for {slug} at {time}.",
-  "waiting.where": "The owner approves it in Settings → Business → Shop PC.",
+  "waiting.where": "The owner approves it in Settings → General → Shop PC.",
   "gone.title": "Not approved",
   "gone.line": "The owner said no, or another PC asked after this one.",
   "approved.title": "Approved",

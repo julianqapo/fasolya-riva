@@ -19,7 +19,7 @@ import { emailFor, emailOutcome, pushFor, type Alert } from "./message.ts";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
 webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT") ?? "https://fasolya.com", Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
-const FROM = "Fasolya <support@fasolya.com>";   // the sender the login codes use (pending-issues.md: Resend)
+const FROM = "Fasolya <support@fasolya.com>";   // the sender the login codes use (Resend)
 
 async function log(id: number, message: string, details: Record<string, unknown>) {
   try {

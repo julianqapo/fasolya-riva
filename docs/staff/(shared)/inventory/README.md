@@ -125,7 +125,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   your earlier try"; since Close cancels every frozen key, no key outlives a closed window here and that message no longer
   comes. Its code stays, as every window page has it: apps/staff/app/request-key.test.ts.)
 ## Each device
-Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself and folds to a strip.
+Large screen: products beside the batches (2 : 3); tablet: 1 : 1; each part scrolls inside itself.
 Phone: the products, then the product with Back (the shared `BackLink`, naming the page: "← Inventory"), each level sliding in. Stock out looks 36px on a tablet and a phone, as every touch button does (drawn 40px, it looked bigger than every other page's buttons). Every
 window measured at 390×844 with no scroll.
 

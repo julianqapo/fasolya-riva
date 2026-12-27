@@ -6,7 +6,7 @@
 --            what is left that will be used before it expires), at its cheapest supplier still in use (the same price as
 --            insight_suppliers: each supplier's latest price for one unit in the last 365 days, base currency), grouped by
 --            supplier, so the owner sends each supplier one list. A product never bought from a supplier is listed apart.
---            Pieces, portions and trays are whole: 2.3 cans to buy become 3.
+--            Pieces are whole (0366, UNIT RULE): 2.3 cans to buy become 3.
 --            Why: the forecast says how much and the suppliers tab says where; the owner needs both on one paper. Example:
 --            Riva needs 220 colas and 40 kg of rice this month; the list says 220 colas from Baghdad Drinks at 420
 --            (92,400) and 40 kg of rice from Al-Noor at 1,500 (60,000).

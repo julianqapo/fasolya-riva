@@ -34,7 +34,7 @@
 --   note          (text)
 --   -debt (numeric(19,3) cache, BASE currency, NOT NULL, default 0, CHECK (debt >= 0). What this customer
 --          owes in total. Written ONLY by fn_business_customer_debt (DEBT RULE); the app and the
---          functions never write it. The nightly reconcile_business_summary recounts it.)
+--          functions never write it. The nightly recount (fn_reconcile_find / fn_reconcile_fix) recounts it.)
 --   is_active     (boolean) false = no new debt
 --   -is_deleted (boolean, NOT NULL, default false. Soft-delete per SOFT-DELETE RULE.
 --               Kept as soft delete so debt history keeps pointing at the row.)

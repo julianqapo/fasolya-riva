@@ -80,7 +80,7 @@
 --   Drawer cash in currency C =
 --     SUM(add_take_money.amount WHERE id_currency = C)
 --   + SUM(reservation_transaction.amount WHERE id_currency = C
---         AND type IN ('payment','refund','debt_payment','tip') AND payment_method = 'cash')
+--         AND type IN ('payment','refund','debt_payment','tip','overpayment') AND payment_method = 'cash')
 --   - SUM(expenditure.amount WHERE id_currency = C AND payment_method = 'cash')
 --   - SUM(invoice_transaction.amount WHERE id_currency = C
 --         AND type IN ('payment','refund') AND payment_method = 'cash')

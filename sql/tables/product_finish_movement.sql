@@ -37,8 +37,8 @@
 --                               order line that was already used (WASTED LINE RULE)
 --       returned_to_supplier  = given back to supplier; reduces what we owe on the invoice
 --       write_off             = expired / thrown away; no supplier credit
---   -quantity (NUMERIC(14,3), never 0, in Product.unit. A fraction is allowed for every unit,
---              including piece, portion and tray (owner, 2026-11-24, product.unit).
+--   -quantity (NUMERIC(14,3), never 0, in Product.unit. Whole numbers for 'piece' (0366, UNIT RULE;
+--              trg_product_finish_movement_quantity_whole); decimals allowed for 'kg' and 'litre'.
 --              Normal rows are positive; reversal rows are negative)
 --   -id_reservation_order (nullable. FK → reservation_order(id_business, id).
 --                          Set on 'sold' rows (the order line that consumed the

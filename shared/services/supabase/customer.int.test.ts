@@ -264,15 +264,9 @@ test("a long chat: 50 at a time, newest first; scrolling up reads the 50 before;
 
 test("a debt: staff ask Sara at table 5 by her nickname; she denies, is asked again and confirms with her phone; only then the bill closes on her", { skip }, async () => {
   const five = opened[0];
-  const split = (debtRequest: number) => ({ way: "split" as const, debts: [{ debtRequest, amount: 15000 }], writeOff: 0, note: "" });
+  const split = (debtRequest: number) => ({ way: "split" as const, debts: [{ debtRequest, amount: 15000, name: `Sara Ali ${stamp}` }], writeOff: 0, note: "" });
   const seat = (await bills.debts(five)).people.find((p) => p.nickname === "Sara")!;
   assert.deepEqual(Object.keys(seat).sort(), ["idJoin", "nickname"], "staff see who sits there, never a phone or an email");
-  // her own customer row picked by hand is refused: joining is not agreeing to pay later
-  const join = (await owner.from("join_table").select("id").eq("id", seat.idJoin)).data![0];
-  const { data, error } = await owner.rpc("find_or_create_app_business_customer", { p_id_join_table: join.id, p_name: `Sara Ali ${stamp}` });
-  assert.equal(error, null);
-  assert.equal(await code(bills.close(newRequestKey(), five, { way: "debt", idCustomer: Number((data as { id: number }).id) })),
-    "DEBT_NEEDS_CONFIRMATION");
   const first = await bills.askDebt(seat.idJoin, 15000);
   assert.equal(await code(bills.askDebt(seat.idJoin, 15000)), "DEBT_ALREADY_ASKED", "a second tap");
   assert.deepEqual(await lana.account.debtRequests(), [], "only the one asked sees it");
@@ -294,6 +288,14 @@ test("a debt: staff ask Sara at table 5 by her nickname; she denies, is asked ag
   assert.deepEqual((await bills.debts(five)).requests.filter((r) => r.id === second).map((r) => [r.status, r.name, r.phone]),
     [["confirmed", "Sara Ali", "07709876543"]], "her name and phone only now");
   await bills.close(newRequestKey(), five, split(second));
+  // once linked to the business, picking her app-customer row by hand on another bill is still refused without a fresh confirmation
+  const saraId = (await sara.auth.current())!.profile!.id;
+  const saraRow = (await owner.from("business_customer").select("id").eq("id_business", RIVA).eq("id_customer", saraId).eq("is_deleted", false).single()).data!;
+  const extraBill = await bills.openBill(newRequestKey(), null, "takeaway");
+  opened.push(extraBill);
+  await bills.send(newRequestKey(), extraBill, [{ idProduct: BURGER, quantity: 1 }]);
+  assert.equal(await code(bills.close(newRequestKey(), extraBill, { way: "debt", idCustomer: Number(saraRow.id) })),
+    "DEBT_NEEDS_CONFIRMATION");
   const [debt] = (await sara.account.debts()).filter((d) => d.idBusiness === RIVA);
   assert.deepEqual([debt.amount, debt.stillOwed, debt.status], [15000, 15000, "confirmed"], "she said yes already: not asked twice");
   assert.deepEqual(await lana.account.debts(), [], "only her own");

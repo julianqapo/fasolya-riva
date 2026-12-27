@@ -25,7 +25,7 @@
 --                   NEVER written by the app. written ONLY by fn_business_summary_recompute.
 --                   The cash of this currency physically in the drawer: SUM of the
 --                   native `amount` (not amount_in_base_currency) of payments, refunds,
---                   debt payments and tips received, plus money put in / taken out, minus
+--                   debt payments, tips and overpayments received/returned, plus money put in / taken out, minus
 --                   expenditures, minus supplier payments, all in this currency, cash rows
 --                   only (payment_method = 'cash', PAYMENT METHOD RULE).)
 --     Why native: the USD row must show the dollars actually in the drawer. A
@@ -100,8 +100,8 @@
 --         business_supplier_summary row's id_currency).
 --         Deltas, in the row's own (native) currency, 0 when the row does not count:
 --           A: d_debt    = NEW.total_due - OLD.total_due   (supplier debt, invoice currency)
---           B: d_balance = amount, if type IN ('payment','refund','debt_payment','tip')
---                          AND payment_method = 'cash'   (cash only, PAYMENT METHOD RULE)
+--           B: d_balance = amount, if type IN ('payment','refund','debt_payment','tip','overpayment')
+--                          AND payment_method = 'cash'   (cash only, PAYMENT METHOD RULE, 0424)
 --              d_tips    = amount, if type = 'tip'        (any method, TIP RULE)
 --              d_customer_debt (BASE, base row) = amount_in_base_currency if type = 'debt',
 --                          - amount_in_base_currency if type IN ('debt_payment','debt_write_off')
@@ -132,7 +132,7 @@
 --         Example: a restaurant saving 800 money rows a day has about 290,000 a year; after a
 --         year or two a payment with change and a tip could take a second or more on a mini-PC,
 --         and every other tablet waited. A delta costs the same on day 1 and in year 5.
---         The nightly reconcile_business_summary still rebuilds every value from the ledgers and
+--         The nightly recount (fn_reconcile_find / fn_reconcile_fix) still rebuilds every value from the ledgers and
 --         logs any difference, so a delta that ever went wrong is found and fixed.
 --
 --   Trigger:
@@ -147,7 +147,7 @@
 --       further. Example: the IQD drawer (business_summary.balance) is −10,000 after a
 --       nightly correction; a 500,000 cash supplier payment was accepted and the drawer
 --       showed −510,000. The comment already said "stay or improve"; now the code does too.
---       The one exception is the nightly check (reconcile_business_summary): it writes the
+--       The one exception is the nightly check (fn_reconcile_fix): it writes the
 --       true balance counted from the ledgers even when that is lower and below 0
 --       (current_setting('app.reconcile', true) = 'on', set only inside that job for its
 --       own transaction), because the truth must be saved and shown, never refused.
@@ -172,7 +172,7 @@
 --
 --     trg_business_summary_no_negative_tips
 --       Fires: BEFORE UPDATE ON business_summary FOR EACH ROW
---              WHEN (NEW.tips < 0 AND OLD.tips >= 0)
+--              WHEN (NEW.tips < 0 AND NEW.tips < OLD.tips)   -- 0422: blocks further drops too; passes when app.reconcile = 'on'
 --       RAISE EXCEPTION
 --         'tips handed out in currency % (business %) would be more than the tips collected: %',
 --         NEW.id_currency, NEW.id_business, NEW.tips

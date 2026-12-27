@@ -73,8 +73,8 @@ SELECT atk.refused(atk.cust(atk.c(1)), pg_temp.start(901, :d1, NULL, 'qicard'), 
 SELECT is((SELECT count(*) FROM public.customer_online_payment WHERE id_business = 901), 0::bigint, 'PD02 every refusal saved nothing');
 
 -- ---------------------------------------------------------------- PD03: only a confirmed debt (DEBT CONFIRMATION RULE)
--- c2's debt on bill 5001 comes from a shop PC on an older version (as 21_debt_confirmation.sql): c2 has not answered it yet
-SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c2'))) ->> 'id') AS b2 \gset
+-- c2's debt on bill 5001 comes from a pre-0235 / pushed legacy row (as 21_debt_confirmation.sql): c2 has not answered it yet
+INSERT INTO public.business_customer (id_business, name, id_customer) VALUES (901, 'Customer c2', atk.c(2)) RETURNING id AS b2 \gset
 ALTER TABLE public.reservation_transaction DISABLE TRIGGER trg_reservation_transaction_debt_join;
 INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount, amount_in_base_currency,
   id_business_customer, id_staff) VALUES (901, 5001, 5000, 1, 'debt', 1500, 1500, :b2, 5003);

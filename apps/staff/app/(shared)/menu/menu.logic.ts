@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
-import type { MenuData, MenuPage, MenuProduct, MenuSection, MenuSort, Unit } from "@fasolya/services/menu";
+import type { MenuPage, MenuProduct, MenuSection, MenuSort, Unit } from "@fasolya/services/menu";
 import type { SavedNote } from "@fasolya/services/settings";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { pickText, type LocalText } from "@fasolya/services/text";

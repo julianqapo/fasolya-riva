@@ -70,8 +70,6 @@
   "help.q.expire": "Why can I not change an item or its price?",
   "help.q.expire.1": "The customer was shown that price, so it stays.",
   "help.q.expire.2": "An order not answered within 30 minutes expires, and the customer is told.",
-  "help.retry.summary": "Loads the orders again after a problem.",
-  "help.retry.step.1": "Check the internet, then tap it.",
   "call": "Call {phone}",
   "subtitle": "Answer the orders customers send from the app",
   "filter.label": "Show",

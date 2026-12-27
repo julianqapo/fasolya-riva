@@ -164,8 +164,8 @@ export function StockList({ t, language, s, touch, rtl, chosen = true }: P & { r
   );
 }
 
-/** The chosen product: its heading, Stock out / Correct / Delete for the chosen batch, its batches (newest first; tap one
- *  to choose it) and the stock taken out of them. */
+/** The chosen product: its heading, Stock out for the chosen batch, its batches (newest first; tap one
+ *  to choose it; corrections/deletes happen on the Supplier invoice page, 0371) and the stock taken out of them. */
 export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl: boolean } }) {
   const c = s.current;
   if (!c) return <aside className={styles.detail}><div className={styles.empty}><Icon icon={Boxes} /><p>{t("pick")}</p></div></aside>;

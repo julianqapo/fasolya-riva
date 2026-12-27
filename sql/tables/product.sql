@@ -60,7 +60,7 @@
 --                       expired or not: EXPIRED STOCK RULE), 0 with no batch.
 --               Written ONLY by fn_product_apply_item_left, which adds each batch's change.
 --               A prepared product (is_prepared = true) has no batch and stays 0.
---               If the trigger fails, the daily reconcile_product_inventory cron repairs it.
+--               If the trigger fails, the daily recount (fn_reconcile_find / fn_reconcile_fix) repairs it.
 --               CHECK (item_left >= 0), the same backstop as on its batches: stock never goes below
 --               zero.)
 --     EXPIRED STOCK RULE (closed decision): an expired batch stays in stock until staff record it

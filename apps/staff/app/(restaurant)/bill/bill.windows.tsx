@@ -5,8 +5,8 @@
 // people, a write-off, in any mix). Props in, callbacks out; no data access.
 import { useViewOnly } from "@fasolya/ui/view-only";
 import { PhotoSlides } from "@fasolya/ui/components/PhotoSlides";
-import { ArrowRightLeft, Banknote, Images, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, PackageX, Plus, Receipt, Send,
-  ShoppingBasket, Smartphone, Trash2, TriangleAlert, Undo2, UserPlus, Users, X, QrCode as QrIcon } from "lucide-react";
+import { ArrowRightLeft, Banknote, Images, BadgePercent, Ban, CreditCard, HandCoins, Landmark, Lock, PackageX, Plus, Receipt,
+  Smartphone, Trash2, TriangleAlert, Undo2, UserPlus, Users, X, QrCode as QrIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { AmountPad } from "@fasolya/ui/components/AmountPad";
 import { Button } from "@fasolya/ui/components/Button";

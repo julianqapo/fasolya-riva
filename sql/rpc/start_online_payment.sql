@@ -3,20 +3,20 @@
 --
 -- RUNS ON:   cloud only
 -- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 6: a customer seated at a bill starts paying it online with the business's own
---            ZainCash account. Three choices (owner, 2026-12-13): "full" (all that is left on the table's bill), "mine" (my
+--            payment gateway account (ZainCash, FastPay or Qi Card). Three choices (owner, 2026-12-13): "full" (all that is left on the table's bill), "mine" (my
 --            own dishes, my share of the discount, less what I already paid online on it) and "custom" (an amount I type, up
 --            to what is left). The database works out the amount; the phone sends only the choice, and the amount only for
 --            "custom" (MINIMUM INPUT RULE). It saves the try as 'pending'; the payment-gateway cloud function then starts the
---            ZainCash payment and sends the customer to ZainCash's page.
+--            provider payment and sends the customer to the provider's page.
 --            What is left counts the tries still waiting (pending and holding the bill, fn_online_payment_holds: 15 minutes
 --            once the provider gave its page, 1 minute before, 0317), so two people at one table who both tap "Pay full"
 --            never pay the bill twice. Example: 40,000 left; Sara pays full; while she is on
---            ZainCash's page, Ali's "Pay full" is refused (PAYMENT_WAITING) instead of taking 40,000 more.
-            On a hybrid business it also counts the tries already paid that the cloud's bill does not show yet (the shop PC
-            has not taken them, or their payment row has not synced back), as start_debt_payment does (0338); worked out with the Pay online window in one place (fn_bill_online_amounts, 0339). Why: the bill
-            lives on the shop PC, so the cloud's reservation.paid stays 0 until the PC takes the payment and syncs, which
-            takes up to 20 seconds, or the whole outage. Example: Sara's 40,000 is paid; Ali's "Pay full" a few seconds later
-            asked for 40,000 more.
+--            the provider's page, Ali's "Pay full" is refused (PAYMENT_WAITING) instead of taking 40,000 more.
+--            On a hybrid business it also counts the tries already paid that the cloud's bill does not show yet (the shop PC
+--            has not taken them, or their payment row has not synced back), as start_debt_payment does (0338); worked out with the Pay online window in one place (fn_bill_online_amounts, 0339). Why: the bill
+--            lives on the shop PC, so the cloud's reservation.paid stays 0 until the PC takes the payment and syncs, which
+--            takes up to 20 seconds, or the whole outage. Example: Sara's 40,000 is paid; Ali's "Pay full" a few seconds later
+--            asked for 40,000 more.
 -- INPUTS:    p_request_key   the tap's key (REQUEST KEY RULE: a "Try again" gives the same try back; the same key with another
 --                            choice, amount, provider or place is REQUEST_KEY_REUSED, 0314)
 --            p_id_business   the place the customer sits at

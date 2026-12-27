@@ -4,7 +4,7 @@
 // and auth.uid() are exactly as on a direct call), and when the database refuses, it writes the failure to the
 // developer's error log in a separate step, after the failed action was undone. Why: a direct call's error goes back to
 // the phone and nothing is logged, and the phone may not write the log itself (anyone could flood it with fake errors).
-// Called by the customer app (apps/customer) through shared/services/customer/supabase.
+// Called by the customer app (apps/customer) through shared/services/supabase/customer.ts.
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { MOST_BYTES, allowedOrigin, businessOf, codeOf, customerOf, loggableInputs, loggableMessage, personLogin, readCall, readText, severityOf } from "./api.ts";

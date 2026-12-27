@@ -20,7 +20,7 @@
 --
 -- EXISTS ON:     both, synced
 -- PURPOSE:       Every money event on a bill: payments, refunds, change given back, write-offs,
---                debts, debt payments, forgiven debts, tips. Append-only: a mistake is undone by a
+--                debts, debt payments, forgiven debts, tips, and overpayments (0424). Append-only: a mistake is undone by a
 --                cancellation row and corrected by a copy (REVERSAL RULE, CORRECTIONS).
 -- USED BY:       payment screens (record_payment, record_debt_payment, close_bill: 'take_payment';
 --                cancel_transaction: 'cancel_payment'; the corrections: 'corrections'); drawer,
@@ -47,6 +47,7 @@
 --       debt_payment = that business_customer pays back all or part of what they owe (money comes in: payment_method)
 --       debt_write_off = we forgive all or part of what a business_customer owes (no money moves, DEBT RULE). Negative only when MONEY BACK takes back what was forgiven of a returned bill's debt
 --       tip = money the customer leaves for the staff; never part of the bill (TIP RULE)
+--       overpayment = money received above a settled bill/debt (positive, e.g. late online payment or revalued debt payment) or returned to the customer (negative, refund_overpayment); never part of reservation.paid or sales reports (0424)
 --   -payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment', 'tip' and 'overpayment'; NULL for 'write_off', 'debt' and 'debt_write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 --   -is_change (boolean, NOT NULL, default false. true only on a row that is change handed back, always cash (CHANGE GIVEN BACK RULE): a 'refund' row with a bill payment, or a negative 'debt_payment' row with a debt payment (0258), of the same customer and bill. Reports count these as change, never as refunds. A cancellation row copies the original's.)
 --   -id_payment_transaction (nullable. Set only on a change row (is_change = true): the 'payment' row (or the
@@ -105,7 +106,9 @@
 --                                             triggers/fn_reservation_transaction_debt_confirmation.sql (DEBT CONFIRMATION RULE, 0066)
 -- FUNCTIONS:     rpc/record_payment.sql, rpc/record_debt_payment.sql, rpc/close_bill.sql,
 --                rpc/cancel_transaction.sql, rpc/correct_transaction.sql, rpc/write_off_debt.sql,
---                rpc/return_items.sql, rpc/refund_bill.sql
+--                rpc/return_items.sql, rpc/refund_bill.sql, rpc/list_overpaid_bills.sql,
+--                rpc/refund_overpayment.sql, rpc/finish_online_payment.sql,
+--                rpc/apply_online_payment.sql, rpc/apply_online_debt_payment.sql
 -- RULES:
 --   CHECK id_debt_request only on a positive debt that is not a cancellation; UNIQUE (id_business, id_debt_request): one
 --     confirmed request makes one debt (0235). Why: the customer agreed to one debt; a second close using the same request
@@ -122,7 +125,7 @@
 --     (all WHERE id_business_customer = that customer)
 --
 --   Cash received =
---     SUM(amount_in_base_currency) WHERE type IN ('payment','refund','debt_payment')
+--     SUM(amount_in_base_currency) WHERE type IN ('payment','refund','debt_payment','overpayment')
 --                                    AND payment_method = 'cash'
 --     (tips are not in it: they are the staff's money, TIP RULE)
 --
@@ -143,7 +146,7 @@
 --     paid. On a closed bill, a lone row like that leaves the bill unbalanced, so the action fails
 --     at the end of the transaction with BILL_CLOSED; the correction functions change both sides
 --     in one call (correct_transaction, write_off_debt, return_items, refund_bill).
---     debt_payment, debt_write_off and tip rows are allowed on a closed bill: they are not in the bill's paid
+--     debt_payment, debt_write_off, tip and overpayment rows are allowed on a closed bill: they are not in the bill's paid
 --     (unpaid = final_total - SUM(payment, refund, write_off, debt)), so they never unbalance it.
 --     A customer takes debt at close_bill and pays it back days later on that bill (DEBT RULE);
 --     a customer may leave a tip after paying (TIP RULE).
@@ -258,7 +261,7 @@
 --   CHECK (
 --     (amount >= 0 AND amount_in_base_currency >= 0)
 --     OR
---     (amount <  0 AND amount_in_base_currency <  0)
+--     (amount <  0 AND amount_in_base_currency <= 0)
 --   )
 --     amount and amount_in_base_currency must carry the same sign.
 --     Normal payment/refund flows set both consistently; reversal rows

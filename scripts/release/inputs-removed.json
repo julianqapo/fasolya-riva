@@ -6,6 +6,10 @@
     "list_late_online_payments (the whole function)": "owner, 2026-12-27 (0438): legacy pre-0424 late online payment path removed; all reservation overpayments use list_overpaid_bills and refund_overpayment on reservation_transaction",
     "list_late_online_payments_server (the whole function)": "owner, 2026-12-27 (0438): legacy pre-0424 hybrid late online payment relay removed; hybrid overpayments stay local on reservation_transaction",
     "give_back_online_payment (the whole function)": "owner, 2026-12-27 (0438): legacy pre-0424 add_take_money give-back removed; all reservation overpayments use refund_overpayment on reservation_transaction",
-    "give_back_online_payment_server (the whole function)": "owner, 2026-12-27 (0438): legacy pre-0424 hybrid cloud-relay give-back removed; hybrid overpayments use local refund_overpayment"
+    "give_back_online_payment_server (the whole function)": "owner, 2026-12-27 (0438): legacy pre-0424 hybrid cloud-relay give-back removed; hybrid overpayments use local refund_overpayment",
+    "find_or_create_app_business_customer (the whole function)": "owner, 2026-12-27 (0440): legacy pre-0235 DEBT FROM JOIN RPC removed; DEBT CONFIRMED FIRST RULE links app customers via close_bill / fn_close_debt",
+    "fn_menu_photo (the whole function)": "owner, 2026-12-27 (0440): legacy pre-0224 anon signed-link storage policy helper removed; products bucket is public to read since 0224",
+    "read_bill_joins (the whole function)": "owner, 2026-12-27 (0440): legacy pre-0236 hybrid join lookup removed; shop PCs read confirmed debt requests via read_bill_debts",
+    "get_sync_checksum (the whole function)": "owner, 2026-12-27 (0440): retired 2026-12-19 row-count comparison RPC removed; empty sync queue already confirms cloud parity"
   }
 }

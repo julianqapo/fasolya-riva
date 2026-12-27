@@ -60,7 +60,6 @@ export type CurrencyQuery = { sort: CurrencySort; descending: boolean; offset: n
 export type CurrencyPage = { rows: SettingsCurrency[]; total: number };
 
 export interface SettingsDb {
-  currencies(): Promise<SettingsCurrency[]>;
   /** One page of the currency table, sorted and counted by the database (list_currencies, TABLE READ RULE). */
   page(q: CurrencyQuery): Promise<CurrencyPage>;
   /** Errors: INVALID_VALUE (a 3-letter code, a symbol, not already one). */

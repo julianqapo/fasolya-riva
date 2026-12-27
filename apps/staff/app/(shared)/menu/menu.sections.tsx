@@ -20,7 +20,7 @@ import { Switch } from "@fasolya/ui/components/Switch";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { formatMoney, formatNumber, groupAmount, isolate, LANGUAGES, ungroupAmount, type Language } from "@fasolya/ui/i18n";
-import { UNITS, type MenuProduct, type SaleReason } from "@fasolya/services/menu";
+import { UNITS, type SaleReason } from "@fasolya/services/menu";
 import type { LocalText } from "@fasolya/services/text";
 import { errorKey, type MenuState } from "./menu.logic.ts";
 import styles from "./menu.module.css";

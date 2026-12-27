@@ -30,10 +30,10 @@ UPDATE public.customer SET is_deleted = true, deleted_at = now(), email = NULL, 
 SELECT is(atk.q(:'pc', format('SELECT count(*) FROM public.customer WHERE id = %L', atk.c(1))), '0', 'O06 not a deleted customer');
 -- O07 the shop PC still writes no customer row (RPC ONLY RULE)
 SELECT is(atk.run(:'pc', format('UPDATE public.customer SET nickname = %L WHERE id = %L', 'x', atk.c(5))), '42501', 'O07 no direct write');
--- O08 the function of 0158 is not on the cloud: it takes the business as an input
+-- O08 the function of 0158 is not on the cloud: it takes the business as an input (the dead cancel helpers were dropped in 0441)
 SELECT is(to_regprocedure('public.list_app_order_lines(bigint,bigint[])'), NULL, 'O08 list_app_order_lines exists only on the shop PC');
-SELECT is(to_regprocedure('public.remove_app_line_after_cancel(bigint,bigint)'), NULL, 'O08 remove_app_line_after_cancel exists only on the shop PC');
-SELECT is(to_regprocedure('public.list_removed_app_order_lines(bigint)'), NULL, 'O08 list_removed_app_order_lines exists only on the shop PC');
+SELECT is(to_regprocedure('public.remove_app_line_after_cancel(bigint,bigint)'), NULL, 'O08 remove_app_line_after_cancel is absent');
+SELECT is(to_regprocedure('public.list_removed_app_order_lines(bigint)'), NULL, 'O08 list_removed_app_order_lines is absent');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -1,7 +1,7 @@
 "use client";
 // apps/staff/app/update-notice.tsx — "A new version is downloaded", a line under the top bar of every screen the owner opens on
 // the shop PC (CLAUDE.md section 2, When the shop PC installs; owner, 2026-12-03): nothing installs by itself, so the owner is
-// told and chooses the moment (Settings, Business, Update now). A version withdrawn by Fasolya says it has a problem, in red.
+// told and chooses the moment (Settings, General, Update now). A version withdrawn by Fasolya says it has a problem, in red.
 // It comes with the PC's own status (one shared poll, shop-pc-move.tsx) and leaves by itself once the version is installed.
 // Why only the owner: Update now is theirs; a waiter can do nothing about it.
 import { Download, TriangleAlert } from "lucide-react";

@@ -12,8 +12,8 @@ import { DEV_PROJECT, PAGE, testPaymentsAllowed, baseOf, dbCode, FASTPAY_LIVE_UR
   qicardStart, qicardStatus, readAsk, vaultName, ZAINCASH_TEST_URL, zaincashBase, zaincashCheck, zaincashStart, zaincashStatus, zaincashToken } from "./gateway.ts";
 
 test("a save or test is read strictly, with exactly its provider's settings", () => {
-  assert.deepEqual(readAsk({ action: "save", provider: "zaincash", testMode: true, clientId: " 758055f4a8044779 ", secret: "bibLCGTxVAig5To3" }),
-    { action: "save", provider: "zaincash", testMode: true, settings: { client_id: "758055f4a8044779" }, secret: "bibLCGTxVAig5To3" }, "an app from before FastPay");
+  assert.deepEqual(readAsk({ action: "save", provider: "zaincash", testMode: true, settings: { client_id: " 758055f4a8044779 " }, secret: "bibLCGTxVAig5To3" }),
+    { action: "save", provider: "zaincash", testMode: true, settings: { client_id: "758055f4a8044779" }, secret: "bibLCGTxVAig5To3" });
   assert.deepEqual(readAsk({ action: "save", provider: "zaincash", testMode: false, settings: { client_id: "758055f4a8044779" } }),
     { action: "save", provider: "zaincash", testMode: false, settings: { client_id: "758055f4a8044779" }, secret: null }, "no secret: keep the saved one");
   assert.deepEqual(readAsk({ action: "save", provider: "fastpay", testMode: true, settings: { store_id: " 749347_291 " }, secret: "store-password" }),
@@ -22,7 +22,8 @@ test("a save or test is read strictly, with exactly its provider's settings", ()
     { action: "save", provider: "qicard", testMode: true, settings: { terminal_id: "237984", username: "paymentgatewaytest" }, secret: "WHaNFE5C3qlChqNbAzH4" });
   assert.deepEqual(readAsk({ action: "test", provider: "zaincash" }), { action: "test", provider: "zaincash" });
   assert.deepEqual(readAsk({ action: "test", provider: "fastpay" }), { action: "test", provider: "fastpay" });
-  for (const bad of [null, [], "save", {}, { action: "save", provider: "qicard", testMode: true, clientId: "758055f4a8044779" },
+  for (const bad of [null, [], "save", {}, { action: "save", provider: "zaincash", testMode: true, clientId: "758055f4a8044779" },
+    { action: "save", provider: "qicard", testMode: true, clientId: "758055f4a8044779" },
     { action: "save", provider: "paypal", testMode: true, settings: { client_id: "758055f4a8044779" } },
     { action: "save", provider: "fastpay", testMode: true, settings: { store_id: "x" } },
     { action: "save", provider: "fastpay", testMode: true, settings: { store_id: "749347_291", client_id: "758055f4a8044779" } },
@@ -31,29 +32,30 @@ test("a save or test is read strictly, with exactly its provider's settings", ()
     // 0315: a header and a Basic login carry plain characters only, so Arabic digits never reached Qi Card
     { action: "save", provider: "qicard", testMode: true, settings: { terminal_id: "٢٣٧٩٨٤", username: "paymentgatewaytest" } },
     { action: "save", provider: "qicard", testMode: true, settings: { terminal_id: "237984", username: "ريفا" } },
-    { action: "save", provider: "zaincash", testMode: "yes", clientId: "758055f4a8044779" },
-    { action: "save", provider: "zaincash", testMode: true, clientId: "short" },
-    { action: "save", provider: "zaincash", testMode: true, clientId: "7580 55f4a8044779" },
-    { action: "save", provider: "zaincash", testMode: true, clientId: "758055f4a8044779", secret: "has a space" },
-    { action: "save", provider: "zaincash", testMode: true, clientId: "758055f4a8044779", secret: "1234567" },
-    { action: "save", provider: "zaincash", testMode: true, clientId: "758055f4a8044779", secret: 12345678 },
-    { action: "save", provider: "zaincash", testMode: true, clientId: "758055f4a8044779", secret: "x".repeat(201) },
+    { action: "save", provider: "zaincash", testMode: "yes", settings: { client_id: "758055f4a8044779" } },
+    { action: "save", provider: "zaincash", testMode: true, settings: { client_id: "short" } },
+    { action: "save", provider: "zaincash", testMode: true, settings: { client_id: "7580 55f4a8044779" } },
+    { action: "save", provider: "zaincash", testMode: true, settings: { client_id: "758055f4a8044779" }, secret: "has a space" },
+    { action: "save", provider: "zaincash", testMode: true, settings: { client_id: "758055f4a8044779" }, secret: "1234567" },
+    { action: "save", provider: "zaincash", testMode: true, settings: { client_id: "758055f4a8044779" }, secret: 12345678 },
+    { action: "save", provider: "zaincash", testMode: true, settings: { client_id: "758055f4a8044779" }, secret: "x".repeat(201) },
     { action: "delete", provider: "zaincash" }]) assert.equal(readAsk(bad), null, JSON.stringify(bad));
 });
 
 test("a customer's Pay online and its confirmation are read strictly (0296)", () => {
   const key = "4d7cf471-9255-4915-a73a-f48bda04290d";
-  assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "mine", requestKey: key, language: "syr" }),
-    { action: "start", idBusiness: 1, choice: "mine", amount: null, requestKey: key, language: "ar", provider: "zaincash" }, "Syriac readers get the Arabic page; no provider: ZainCash");
-  assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "custom", amount: 5000, requestKey: key, language: "ku" }),
+  assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "mine", requestKey: key, language: "syr", provider: "zaincash" }),
+    { action: "start", idBusiness: 1, choice: "mine", amount: null, requestKey: key, language: "ar", provider: "zaincash" }, "Syriac readers get the Arabic page");
+  assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "custom", amount: 5000, requestKey: key, language: "ku", provider: "zaincash" }),
     { action: "start", idBusiness: 1, choice: "custom", amount: 5000, requestKey: key, language: "ku", provider: "zaincash" });
   assert.equal((readAsk({ action: "start", idBusiness: 1, choice: "full", requestKey: key, provider: "fastpay" }) as { provider: string }).provider, "fastpay");
-  assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "full", amount: 999, requestKey: key }),
+  assert.deepEqual(readAsk({ action: "start", idBusiness: 1, choice: "full", amount: 999, requestKey: key, provider: "zaincash" }),
     { action: "start", idBusiness: 1, choice: "full", amount: null, requestKey: key, language: "en", provider: "zaincash" }, "an amount counts only for custom");
   assert.deepEqual(readAsk({ action: "confirm", idBusiness: 1, id: 7 }), { action: "confirm", idBusiness: 1, id: 7 });
-  for (const bad of [{ action: "start", idBusiness: 1, choice: "custom", requestKey: key }, { action: "start", idBusiness: 1, choice: "custom", amount: 10.5, requestKey: key },
-    { action: "start", idBusiness: 1, choice: "custom", amount: -5, requestKey: key }, { action: "start", idBusiness: 1, choice: "all", requestKey: key },
-    { action: "start", idBusiness: "1", choice: "full", requestKey: key }, { action: "start", idBusiness: 1, choice: "full", requestKey: "x" },
+  for (const bad of [{ action: "start", idBusiness: 1, choice: "full", requestKey: key },
+    { action: "start", idBusiness: 1, choice: "custom", requestKey: key, provider: "zaincash" }, { action: "start", idBusiness: 1, choice: "custom", amount: 10.5, requestKey: key, provider: "zaincash" },
+    { action: "start", idBusiness: 1, choice: "custom", amount: -5, requestKey: key, provider: "zaincash" }, { action: "start", idBusiness: 1, choice: "all", requestKey: key, provider: "zaincash" },
+    { action: "start", idBusiness: "1", choice: "full", requestKey: key, provider: "zaincash" }, { action: "start", idBusiness: 1, choice: "full", requestKey: "x", provider: "zaincash" },
     { action: "confirm", idBusiness: 1 }, { action: "confirm", idBusiness: 0, id: 1 },
     { action: "start", idBusiness: 1, choice: "full", requestKey: key, provider: "cash" }]) assert.equal(readAsk(bad), null, JSON.stringify(bad));
 });
@@ -62,11 +64,12 @@ test("a customer's payment of a debt is read strictly (0319)", () => {
   const key = "4d7cf471-9255-4915-a73a-f48bda04290d";
   assert.deepEqual(readAsk({ action: "start_debt", idBusiness: 1, idDebt: 9, requestKey: key, language: "ar", provider: "qicard" }),
     { action: "start_debt", idBusiness: 1, idDebt: 9, amount: null, requestKey: key, language: "ar", provider: "qicard" }, "no amount: all of it");
-  assert.deepEqual(readAsk({ action: "start_debt", idBusiness: 1, idDebt: 9, amount: 4000, requestKey: key }),
-    { action: "start_debt", idBusiness: 1, idDebt: 9, amount: 4000, requestKey: key, language: "en", provider: "zaincash" }, "a part; no provider: ZainCash");
-  for (const bad of [{ action: "start_debt", idBusiness: 1, requestKey: key }, { action: "start_debt", idBusiness: 1, idDebt: 0, requestKey: key },
-    { action: "start_debt", idBusiness: 1, idDebt: 9, amount: 10.5, requestKey: key }, { action: "start_debt", idBusiness: 1, idDebt: 9, amount: 0, requestKey: key },
-    { action: "start_debt", idBusiness: 1, idDebt: 9, amount: "500", requestKey: key }, { action: "start_debt", idBusiness: 1, idDebt: 9, requestKey: "x" },
+  assert.deepEqual(readAsk({ action: "start_debt", idBusiness: 1, idDebt: 9, amount: 4000, requestKey: key, provider: "zaincash" }),
+    { action: "start_debt", idBusiness: 1, idDebt: 9, amount: 4000, requestKey: key, language: "en", provider: "zaincash" }, "a part");
+  for (const bad of [{ action: "start_debt", idBusiness: 1, idDebt: 9, requestKey: key },
+    { action: "start_debt", idBusiness: 1, requestKey: key, provider: "zaincash" }, { action: "start_debt", idBusiness: 1, idDebt: 0, requestKey: key, provider: "zaincash" },
+    { action: "start_debt", idBusiness: 1, idDebt: 9, amount: 10.5, requestKey: key, provider: "zaincash" }, { action: "start_debt", idBusiness: 1, idDebt: 9, amount: 0, requestKey: key, provider: "zaincash" },
+    { action: "start_debt", idBusiness: 1, idDebt: 9, amount: "500", requestKey: key, provider: "zaincash" }, { action: "start_debt", idBusiness: 1, idDebt: 9, requestKey: "x", provider: "zaincash" },
     { action: "start_debt", idBusiness: 1, idDebt: 9, requestKey: key, provider: "cash" }]) assert.equal(readAsk(bad), null, JSON.stringify(bad));
 });
 

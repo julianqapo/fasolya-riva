@@ -54,7 +54,7 @@ BEGIN
     -- tries still waiting are locked first, so one the sweep is confirming right now either finished before (counted below) or
     -- finishes after this step, on a business already on the cloud, which puts it on its bill (finish_online_payment).
     -- NOWAIT: a try held by the sweep is a payment on its way; never wait for it under the business lock.
-    -- Example: Sara's Qi Card 40,000 is confirmed paid while the PC compares the copies; the step is refused, the PC's lock
+    -- Example: Sara's Qi Card 40,000 is confirmed paid while the PC drains its sync queue; the step is refused, the PC's lock
     -- ends, the PC puts it on table 4's bill, and the move is tried again
     BEGIN
       PERFORM 1 FROM public.customer_online_payment WHERE id_business = v_biz AND status = 'pending' ORDER BY id FOR UPDATE NOWAIT;
@@ -67,7 +67,7 @@ BEGIN
     -- SYNC BARRIER step 4a (0142): the shared cloud counters go past this business's ids before the cloud writes for it
     PERFORM public.fn_move_cloud_counters(v_biz);
     -- APPROVAL CHECK, last time (0078): from now on set_pending_order_status refuses this business, so a line approved on the
-    -- local server whose step 2 never reached the cloud is finished here, from the line itself (synced and compared by the
+    -- local server whose step 2 never reached the cloud is finished here, from the line itself (synced by the
     -- barrier); otherwise the order would expire while it is on a bill
     UPDATE public.reservation_order_pending p SET status = 'approved', id_staff_approved = ro.id_staff, approved_at = ro.created_at,
            updated_at = pg_catalog.now()

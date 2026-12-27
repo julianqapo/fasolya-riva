@@ -3,12 +3,12 @@
 // fools it). Used by help-check.test.ts: "every button on every screen must be explained" (ui-instructions.txt
 // section 7; CLAUDE.md section 7).
 import ts from "typescript";
-import { panelHelp, sidebarHelp } from "./help.ts";
+import { sidebarHelp } from "./help.ts";
 
 /** What counts as a button: a <button>, the shared <Button>, a link (<a href>), and anything else tapped (onClick). */
 const BUTTON_TAGS = new Set(["button", "Button", "Switch", "Checkbox", "TileStrip", "TileAdd", "Choice", "ChipSelect"]);   // tapped like buttons: they need help too
 /** The shared help entries a button may point to by name instead of by text. */
-const NAMED: Record<string, string> = { "panelHelp.id": panelHelp.id, "sidebarHelp.id": sidebarHelp.id };
+const NAMED: Record<string, string> = { "sidebarHelp.id": sidebarHelp.id };
 
 export type FoundButton = { tag: string; line: number; help: string | null; window: string | null; comp: string | null };
 /** A window (<Modal>) in a file: its line and what it passes as help ("X.windows.name", "null", or null when it passes none). */

@@ -98,7 +98,7 @@ on each system is the next test. The macOS `.pkg` is later (CLAUDE.md: Windows a
 3. It downloads and unpacks the package beside the running version (`versions/<v>`), beside the program's own work, so orders and
    printing go on meanwhile. A download may take as long as it needs: it is given up only when nothing arrives for a minute
    (CLOUD_UNREACHABLE on the card), and tried again from the start at the next hour's check. Why: with 10 minutes in all, a shop whose
-   internet needed 15 was cut off every hour and never got a new version. It then waits for the owner's **Update now** (Settings → Business, on the shop PC's own address), at
+   internet needed 15 was cut off every hour and never got a new version. It then waits for the owner's **Update now** (Settings → General, on the shop PC's own address), at
    any hour and for as long as it takes: nothing installs by itself (owner, 2026-12-03). A line on every screen tells the owner
    it is downloaded (`apps/staff/app/update-notice.tsx`); the card shows this PC's version and the next one. A newer version
    replaces one nobody installed, so downloads never pile up.
@@ -137,7 +137,7 @@ From the same bucket: `<project>/storage/v1/object/public/releases/Fasolya-Setup
 `fasolya-shop-pc_<version>_amd64.deb` and `_arm64.deb` (Linux). Each version's entry in `releases.json` lists its installers
 (`installers`, with size and SHA-256), so the newest one not withdrawn can be found without guessing; the shop PCs ignore
 them. Setup.exe is code-signed before it is uploaded, and its SHA-256 is taken after signing (`publish.ts`).
-**Owners find them on fasolya.com:** **Download** in the top bar (on a phone, on Home; also in the restaurant's card on The apps, on `restaurant.fasolya.com`'s login page, and in the staff app's Settings, Shop PC) reads this list and links to the newest version's installers
+**Owners find them on fasolya.com:** **Download** in the top bar (on a phone, on Home; also in the restaurant's card on The apps, on `restaurant.fasolya.com`'s login page, and in the staff app's Settings, General, Shop PC) reads this list and links to the newest version's installers
 (docs/website/restaurant/README.md, Download). Why: before it, no page linked to them, so an owner had to be sent the address.
 Why Supabase and not a GitHub release: the repo was private then, so a shop could not download from GitHub (it is public
 now; the installers stayed in Storage). Example: Riva's
@@ -163,9 +163,9 @@ The workflow also needs, in GitHub: the environments `dev` (secret `FASOLYA_DEV_
 `.github/workflows/dev-database.yml`, which migrates the development database on every push to `dev` that changes the
 database, and uploads the cloud functions to the development project when `dev` holds `SUPABASE_ACCESS_TOKEN` too) and `release` (the owner as its
 required reviewer; secrets `RELEASE_SIGNING_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ACCESS_TOKEN` (a Supabase personal access token,
-which uploads the cloud functions), later `FASOLYA_PROD_DB_URL` and the
+which uploads the cloud functions), `FASOLYA_PROD_DB_URL` and the
 Windows code-signing certificate `WINDOWS_SIGNING_CERT_P12_BASE64` and `WINDOWS_SIGNING_CERT_PASSWORD`), and the
-variables `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (later `FASOLYA_PROD_PROJECT_REF`, the
+variables `FASOLYA_CLOUD_URL`, `FASOLYA_CLOUD_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and `FASOLYA_PROD_PROJECT_REF` (the
 production project's id, for its cloud functions).
 
 ## Node.js and PostgreSQL updates (built 2026-12-01)

@@ -47,7 +47,7 @@ SELECT atk.refused(atk.cust(atk.c(1)), format('SELECT public.start_debt_payment(
   'CD01: start_debt_payment refuses reversed debt confirmation');
 
 -- ── CD02: pending debt on app customer c2 reversed before c2 answers ───────────────────────────────────────────────────
-SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c2'))) ->> 'id') AS bc2 \gset
+INSERT INTO public.business_customer (id_business, name, id_customer) VALUES (901, 'Customer c2', atk.c(2)) RETURNING id AS bc2 \gset
 ALTER TABLE public.reservation_transaction DISABLE TRIGGER trg_reservation_transaction_debt_join;
 INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, amount, amount_in_base_currency,
   id_business_customer, id_staff) VALUES (901, 5001, 5000, 1, 'debt', 1500, 1500, :bc2, 5003)

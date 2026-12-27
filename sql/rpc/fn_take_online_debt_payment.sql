@@ -8,9 +8,10 @@
 --            closed bill still balances (a debt payment is not in the bill's paid). The one place both modes write it:
 --            finish_online_payment on a cloud business, apply_online_debt_payment on a hybrid business's shop PC.
 --            All or nothing: a payment bigger than what is still owed on that debt (the cashier took cash for it meanwhile)
---            goes on no row, and the caller leaves it paid with no row for staff to give back (Corrections, point 10).
+--            returns NULL here, and the caller records it on the debt's reservation as type = 'overpayment' (0425, 0426, 0428,
+--            0429) so staff see it on Corrections (list_overpaid_bills) and return it via refund_overpayment.
 --            Example: Ahmed owes 20,000 on Saturday's bill; he pays 20,000 with ZainCash; a debt payment of 20,000 is saved and
---            his debt is 0. Had the cashier taken his 20,000 in cash a minute before, nothing is saved here.
+--            his debt is 0. Had the cashier taken his 20,000 in cash a minute before, this returns NULL and the caller records an overpayment.
 -- INPUTS:    the business; the bill the debt is on; the business customer who owes it; the amount and its currency (the try's,
 --            read by the caller from the cloud's payment, never from a phone); the note
 -- OUTPUT:    the new debt payment row, or NULL: the bill or the customer is not here, or less than the amount is still owed

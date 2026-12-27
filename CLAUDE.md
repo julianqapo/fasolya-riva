@@ -14,8 +14,8 @@ and any business that sells products and manages inventory. The type is stored p
   appointments, a retailer has a fast checkout.
   Why: every type sells, takes payment and moves stock the same way underneath; only the front differs.
 - Pages are grouped by type with Next.js route groups (a folder in brackets, not part of the URL):
-  - `(shared)/` — pages every type uses with the same screen (inventory, products, suppliers,
-    invoices, expenses, reports, staff, printers, settings).
+  - `(shared)/` — pages every type uses with the same screen (corrections, customers, expenses,
+    history, insights, inventory, logs, menu, online-orders, printers, reports, settings, staff, suppliers).
   - `(restaurant)/`, `(hotel)/`, `(clinic)/`, `(retailer)/` — pages only that type uses.
     Group names are exactly the `business_type.name` values.
 - Each type group has one `layout.tsx` guard: if the business is not that type, the user is sent
@@ -266,7 +266,7 @@ The repo is grouped by **where each part runs** (owner's decision, 2026-11-26):
 | | `apps/admin/` | the admin app `admin.fasolya.com`, for Fasolya's own team: every business, shop PC, error, alert and backup, and a month added by hand (owner, 2026-12-20; docs/admin/README.md). Why its own app: no owner or waiter ever downloads screens that read every business |
 | 2. On the shop's computer | `shop-pc/server/` | the local server program (section 2, Local server jobs) |
 | | `shop-pc/installer/` | builds the one-file installer per system (section 2, Installation and pairing) |
-| 3. On the internet | `cloud/functions/` | the cloud functions on Supabase: login signing, Stripe, push, the customer API, DNS records |
+| 3. On the internet | `cloud/functions/` | the cloud functions on Supabase: `staff-login`, `customer-api`, `customer-signup`, `push-sender`, `payment-gateway`, `payment-sweep`, `shop-pc-dns`, `admin-alert-sender` (billing/Stripe not built yet) |
 | 4. Used by several | `shared/` | design, components, themes, translations and services used by more than one of the above |
 | 5. The database | `sql/`, `sql_test/` | the database source of truth and its tests (section 4) |
 | 6. For us | `docs/`, `scripts/`, `.github/` | documentation, the repo check, the release workflow |
@@ -339,8 +339,8 @@ apps/                        1. what people open in the browser
   staff/                     the staff + owner app
     app/                     Next.js routes. One folder per page.
       (shared)/              pages every business type uses
-        inventory/  products/  suppliers/  invoices/  expenses/  reports/  staff/  printers/  settings/
-      (restaurant)/          layout.tsx guard + restaurant-only pages, e.g. floor/  kitchen/
+        corrections/  customers/  expenses/  history/  insights/  inventory/  logs/  menu/  online-orders/  printers/  reports/  settings/  staff/  suppliers/
+      (restaurant)/          layout.tsx guard + restaurant-only pages: bill/  bookings/  dashboard/  floor/  kitchen/
       (hotel)/               layout.tsx guard + hotel-only pages, e.g. rooms/  check-in/
       (clinic)/              layout.tsx guard + clinic-only pages, e.g. appointments/  patients/
       (retailer)/            layout.tsx guard + retailer-only pages, e.g. checkout/
@@ -482,7 +482,7 @@ owner row, and her sign-up fails.
   The tables themselves refuse it (DATABASE IS THE GATE), on the cloud only.
   The cloud copy is the only backup: no local backup, no export or import (closed decision, sql/RULES.md: NO BACKUP WITHOUT
   A SUBSCRIPTION RULE).
-- The customer app shows "not taking orders right now"; the staff app on the cloud shows a "Pay" button.
+- The customer app shows "not taking orders right now"; the staff app shows the expired-subscription message (a self-service "Pay" button waits for the billing/Stripe function; until then admins record paid months in `apps/admin/`).
 
 ### Who talks to what
 
@@ -496,14 +496,15 @@ owner row, and her sign-up fails.
   read-only: every button that changes data is disabled, and its help says changes are made on the
   business's local network. Why: the cloud copy of a hybrid business rejects writes (SYNC LOCK
   GUARD), and the data shown is a few seconds behind the local server.
-  Eight exceptions stay enabled, because they exist only on the cloud: the "Pay" button
-  (SUBSCRIPTION RULE), the owner's business location setting (sql/RULES.md: BUSINESS DIRECTORY
-  RULE), which search uses, "Show in Google and other search engines" (Settings → Business, Your link; sql/RULES.md:
-  SEARCH LISTING RULE), the business's own ZainCash, FastPay and Qi Card accounts and whether customers may pay with each (Settings → Business,
-  Online payments; sql/RULES.md: ONLINE PAYMENT GATEWAY RULE), approving or rejecting a new shop PC (Settings → Shop PC, SERVER APPROVAL RULE), "Go back to
-  the cloud" while a switch to the shop PC is still going on (Settings → Shop PC, GO BACK TO CLOUD), "Move
-  back to the cloud" and "Cancel the move" (Settings → Shop PC, SYNC BARRIER), and a new shop PC password for the owner (Settings → Username and
-  password login, OWNER PASSWORD FROM THE CLOUD RULE). Why the last four: a hybrid business whose shop PC died is moved
+  The cloud-only exceptions stay enabled, because they exist only on the cloud: the planned "Pay" button
+  (SUBSCRIPTION RULE, once Stripe is built), the owner's business location setting (Settings → General, Business location;
+  sql/RULES.md: BUSINESS DIRECTORY RULE), which search uses, "Show in Google and other search engines" (Settings → General,
+  Your link; sql/RULES.md: SEARCH LISTING RULE), the business's own ZainCash, FastPay and Qi Card accounts and whether
+  customers may pay with each (Settings → Payments; sql/RULES.md: ONLINE PAYMENT GATEWAY RULE), approving or rejecting a new
+  shop PC (Settings → General, Shop PC; SERVER APPROVAL RULE), "Go back to the cloud" while a switch to the shop PC is still
+  going on (Settings → General, Shop PC; GO BACK TO CLOUD), "Move back to the cloud" and "Cancel the move" (Settings →
+  General, Shop PC; SYNC BARRIER), and a new shop PC password for the owner (Settings → General, Username and password
+  login; OWNER PASSWORD FROM THE CLOUD RULE). Why the last four: a hybrid business whose shop PC died is moved
   to its new PC from there, a copy that is stuck is stopped there (until then nobody can take an order anywhere), and the move back and a forgotten shop PC password need the owner's email login, which only
   the cloud has.
 - **Which adapter (section 5):** the staff app's container picks it from the address it was opened
@@ -552,15 +553,14 @@ owner row, and her sign-up fails.
   shop PC. Why: its business pages (`go.fasolya.com/riva`) cannot be built ahead of time, since
   businesses sign up every day; and a link shared on WhatsApp shows the business's name and logo
   only if a server builds that page. Its writes still go through the cloud API (Who talks to what).
-- The commit check will refuse server-only code in `apps/staff/` (a middleware file, an API
-  route, a server action, `output` other than `'export'`); it is added to
-  `scripts/check-consistency.py` together with the first staff app code, since there is nothing
-  to check before. Why: one copied snippet breaks the staff app's build without anyone noticing
+- A commit check to refuse server-only code in `apps/staff/` (a middleware file, an API
+  route, a server action, `output` other than `'export'`) is planned for `scripts/check-consistency.py`
+  (`apps/staff/next.config.ts` already enforces `output: 'export'`). Why: one copied snippet breaks the staff app's build without anyone noticing
   until release day.
 
 ### Deploying on Vercel (closed decision, owner 2026-11-25)
 
-- **One repo, three Vercel projects**, all connected to this same GitHub repo. Each builds only its
+- **One repo, four Vercel projects**, all connected to this same GitHub repo. Each builds only its
   own app folder (its Root Directory):
 
   | Vercel project | Root Directory | Domains |
@@ -739,6 +739,13 @@ owner row, and her sign-up fails.
    `give_back_online_payment`, `give_back_online_payment_server`, and local `record_online_payment_given_back`; owner,
    2026-12-27; 0438, 0439): since 0424/0425/0426 all reservation overpayments live on `reservation_transaction`
    (`type = 'overpayment'`) and are returned via `refund_overpayment` (`list_overpaid_bills`); listed in
+   `scripts/release/inputs-removed.json` the same way.
+   And the 14 dead legacy SQL functions (plus storage policy `products_read_menu`) with zero callers in `HEAD` or any
+   released version (`v1.0.0`–`v1.0.4`): cloud `read_bill_joins`, `find_or_create_app_business_customer`, `fn_menu_photo`,
+   `get_sync_checksum` (0440); local `remove_app_line_after_cancel`, `list_removed_app_order_lines`,
+   `start_sync_comparison`, `finish_sync_comparison`, `sync_barrier_compare`, `sync_barrier_requeue`,
+   `fn_sync_compare_columns` (0441); and both-server `fn_business_has_records`, `fn_jsonb_trim_scale`,
+   `fn_sync_checksum` (0442; owner, 2026-12-27); the four formerly granted cloud RPCs are listed in
    `scripts/release/inputs-removed.json` the same way.
 2. Every schema change is applied to the **cloud first**, then each local server pulls and applies
    it (sql/RULES.md: SCHEMA DEPLOYMENT RULE). Why: a local server can then never push a column the
@@ -955,7 +962,7 @@ owner row, and her sign-up fails.
   version of their own server.
 - **When the shop PC installs (owner, 2026-12-03):** it downloads any time, without holding up orders or printing, but never
   installs by itself: a person decides when. Once the version is downloaded, the owner sees a line on every screen on the shop
-  PC's address ("Version 1.9 is downloaded…") and installs it with "Update now" in Settings → Business. Installing
+  PC's address ("Version 1.9 is downloaded…") and installs it with "Update now" in Settings → General. Installing
   restarts only our server program (the computer keeps running): it finishes the tickets it is printing,
   runs the new migrations, and starts the new version, usually in a few seconds. Tablets show "server offline" for
   those seconds and reconnect by themselves.
@@ -1135,7 +1142,7 @@ by hand; a real certificate is trusted everywhere, but only for a real name on a
 
 1. SQL, tested on native Postgres and on Supabase, with two businesses that use the same ids
    (rule 9: with one business, a missing `id_business` never shows). Done.
-2. The shared design (`shared/ui/`): the `Theme` type and its build checks, the three themes, the
+2. The shared design (`shared/ui/`): the `Theme` type and its build checks, the two themes, the
    shell, the shared components, the shared `Modal`, help, the four languages and RTL.
 3. Staff app in cloud mode, with `SupabaseAdapter` (including hybrid view-only mode).
 4. Customer app. (Built for restaurants, checked against `parked/apple-design/customer.html` on 2026-12-02: every page
@@ -1261,7 +1268,7 @@ shows what the shared pages really need before the other types depend on them.
 2. Then update the app code that uses it.
 3. Then update the docs (`docs/`, `sql/INDEX.md`, `docs/INDEX.md`).
 4. Run the migration on the **development database** and pass `sql_test/` there (DEVELOPMENT
-   DATABASE RULE, below): a push to `main` does this by itself (`.github/workflows/dev-database.yml`, section 2,
+   DATABASE RULE, below): a push to `dev` does this by itself (`.github/workflows/dev-database.yml`, section 2,
    Deploying on Vercel).
 5. Only then run the migration on the production **cloud first**, then publish the update so each
    local server runs it (section 2: SCHEMA DEPLOYMENT RULE).
@@ -1374,11 +1381,9 @@ One line each; the full rule with its why is below in this section (and section 
    Fasolya header fixed at the top and the phone's tab bar at the bottom. Why: it is read like a website, not used like an
    app, and a page whose middle part alone scrolled felt stuck and not smooth.
 3. **COLLAPSES TO FOCUS:** the side menu collapses to its icons (shared `AppShell`), remembered on the device and
-   animated, and the page widens into its space. A page's parts follow its design in `parked/apple-design/`: the pages
-   designed there (Bill, Floor, Inventory, Kitchen) have fixed parts with no title bars, as in the playground (owner,
-   2026-11-27); a page not yet designed there keeps the shared `Panel`, whose parts collapse (stacked, to their title bar;
-   side by side, to a slim strip in a `data-panel-row`, base.css) until it is.
-4. **CLEAR CONTAINERS:** related things sit together in a clear container (a `Panel` with its title bar, or a card)
+   animated, and the page widens into its space. Each page's parts follow its design in `parked/apple-design/` with
+   fixed parts split by `1px` hairlines.
+4. **CLEAR CONTAINERS:** related things sit together in a clear container (a column, section, or card)
    split from its neighbours by a hairline; a lone form is centred on the screen; nothing floats loose on the page.
 5. **CLEAR HEADERS:** every page has its slim top bar: title and a one-line subtitle (its icon is in the side menu);
    every window has icon, title, where you are, Back when opened from a window, Close, and a footer band for its buttons
@@ -1673,20 +1678,14 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
   2026-11-26; phones included, owner 2026-11-27).** On EVERY size, phone, tablet and large screen, a page always
   fits the screen exactly: the page itself never scrolls. Its sizes (images, gaps, padding, type) adapt to the
   screen's height, and on a short screen the less important lines (a tagline, a second line) step aside first, so
-  the important parts always fit. Each part of it (a list, a bill, a form, a panel, the sidebar) has its own fixed space and
+  the important parts always fit. Each part of it (a list, a bill, a form, the sidebar) has its own fixed space and
   scrolls inside itself when its content is longer: what is inside one part never changes the size or place
-  of another. Every part that can be collapsed has a collapse button: collapsed, it
-  shrinks to its title bar (the sidebar to its icons), or, side by side, to a slim strip with its title written down
-  it, and the other parts grow into the space (owner, 2026-11-27: a closed part whose space stays empty helps
-  nobody); tapped again,
-  it expands back. The choice is remembered on that device. Collapsing and expanding animate smoothly. All of
-  it is built once, in the shared `Panel` and `AppShell`, never per page. On the phone the top bar, the page
-  and the bottom action bar share the screen's height; the parts still collapse. (Owner, 2026-11-27: on the pages
-  designed in `parked/apple-design/` only the side menu collapses; their parts are fixed, as in the playground.)
+  of another. The sidebar collapses to its icons (and expands back smoothly, remembered on that device) in the shared
+  `AppShell`; the page's own parts are fixed and split by `1px` hairlines (`Panel` was removed once every page moved
+  to the Apple-like layout). On the phone the top bar, the page and the bottom action bar share the screen's height.
   - Why: scrolling the whole page up and down to reach the bill, then back to the menu, is slow and annoying
     in a rush, and a waiter loses their place. Example: on the bill screen, the menu list scrolls in its own
-    panel while the bill and "Send" stay in view; collapsing the sidebar and the table's details gives the
-    menu the whole screen.
+    column while the bill and "Send" stay in view; collapsing the sidebar gives the menu and bill more room.
 - **CLEAR HEADERS — strict, non-negotiable, followed literally (owner, 2026-11-26).** Nothing on screen may
   leave a user wondering what they are looking at, where they are, or how to go back. Every page and every window
   has a clear header, set apart from its content by a line:
@@ -1700,10 +1699,9 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
     window it was opened from), Back when it was opened from another window, its own `?` (section 7, EVERY WINDOW
     EXPLAINS ITSELF; not on a help window), and Close; its buttons sit in a
     footer band of their own;
-  - a part of a page: on a page designed in `parked/apple-design/`, the working area is named by the page's top bar and
-    the detail column by its own heading (what is chosen: "Bill — Table 5", "Chicken breast"); elsewhere the shared
-    `Panel`'s title bar, set off from its content by a line.
-  It is built once in the shared `AppShell`, `Modal` and `Panel`, and the page's subtitle and the window's icon and
+  - a part of a page: the working area is named by the page's top bar and the detail column by its own heading
+    (what is chosen: "Bill — Table 5", "Chicken breast"), split by a `1px` hairline.
+  It is built once in the shared `AppShell` and `Modal`, and the page's subtitle and the window's icon and
   context are required props: a page or window without them does not compile.
   - One exception (owner, 2026-11-27): the bell's notification cards are not a window, so they have no header, no
     Close and no footer band; each card says itself what it is (section 8, The bell). Why: a notification wrapped in a
@@ -1742,16 +1740,9 @@ error line pops in (rule 8), a window with two fields spaces them (rule 25), and
   shows how many are loaded of how many; the database sorts and counts (sql/RULES.md: TABLE READ RULE). Every future
   table follows this, and every existing list of many values becomes such a table when its page is designed in
   `parked/apple-design/` (owner, 2026-11-27).
-- Tables: in every table the user can reorder the columns by dragging the header (mouse and
-  touch), or with "move left / move right" in the column menu (keyboard users). This is built
-  once into the shared `Table`, never per page.
-  - The order is saved in the browser (`localStorage`, key `columns:<page>/<table id>`), so the
-    table opens in the user's order every time they open the browser on that device.
-    It is per device: another tablet keeps its own order.
-  - If the saved order no longer matches the table (a column was added or removed in an update),
-    unknown columns are dropped and new columns are added at the end. It never breaks the table.
-  - A "reset column order" option returns the default order.
-  - On phone, where tables show as cards, the same order sets the order of fields in each card.
+- Tables (planned — not yet built into `shared/ui/components/Table.tsx`): column reordering by dragging the header (mouse and
+  touch), or with "move left / move right" in the column menu (keyboard users), built once into the shared `Table`, never per page,
+  saved in `localStorage` (`columns:<page>/<table id>`), dropping unknown columns / appending new ones on update, with a "reset column order" option and matching phone card field order.
 - Animation library: **Framer Motion** (`motion` package), loaded through `LazyMotion` to keep it small.
   Why: the modal light-point sequence, rows sliding into place (layout animation) and exit
   animations (closing modal, toast leaving) cannot be done cleanly with CSS alone.
@@ -1859,12 +1850,9 @@ Goal: anyone can understand any page in a few seconds, with no training.
   `data-help="obvious"` (`OBVIOUS`, `shared/ui/help.ts`) and has no help entry. It still carries the marker, so every
   button is a decision the check sees, never forgotten. Why: "some buttons are obvious; explaining simple things makes it
   overwhelming". Example: the delete window explained "Keep my account".
-- **HELP LISTS ONLY WHAT NEEDS EXPLAINING — replaced the same day by HELP IS QUESTIONS, below (owner, 2026-12-13).** A help lists only the complicated buttons that open no
-  window. A button that opens a window is not listed, since that window explains itself from its own `?`; a plain button
-  whose entry must stay (its `needs` fades it, or it names the window it opens) is not listed either. Both keep their entry,
-  marked `unlisted: "window"` or `"plain"` (`HelpEntry`, `shared/ui/help.ts`). Why: "it is describing everything, even the
-  simplest things". Example: the Bill's help listed 15 buttons, "Sections", "A dish" and "Take payment" among them; now it
-  lists only Send to kitchen. Done on the Bill first; the other pages follow once the owner approves it there.
+- **HELP LISTS ONLY WHAT NEEDS EXPLAINING — replaced the same day by HELP IS QUESTIONS, below (owner, 2026-12-13).** Formerly listed only the complicated buttons that opened no
+  window (using an `unlisted` marker on `HelpEntry`, now removed since every page moved to `HELP IS QUESTIONS`). Why: "it is describing everything, even the
+  simplest things". Example: the Bill's help listed 15 buttons, "Sections", "A dish" and "Take payment" among them.
 - **HELP IS QUESTIONS — every page of every app (owner, 2026-12-13: Expenses first, then "do it for all the pages and all
   the apps").** A page's help lists "How do I …?" questions; each opens
   only its steps in order, with Back: what to tap, which field, in what order (at most 8 questions of at most 6 steps;
@@ -1896,7 +1884,7 @@ Goal: anyone can understand any page in a few seconds, with no training.
 - Checked before every commit (`npm run check`, `shared/ui/help-check.test.ts`): every button, link and tappable
   thing in a page's view files carries a `data-help` id its `<page>.help.ts` marks, or `obvious`; a page's own window passes
   `help={null}` only when its page asks questions, and a shared window passes its own help with every button in it; no mark is left for a
-  button that is gone; a page that uses the shared `Panel` or `AppShell` lists their help (`panelHelp`, `sidebarHelp`
+  button that is gone; a page that uses the shared `AppShell` lists its help (`sidebarHelp`, `installHelp`
   in `shared/ui/help.ts`); every help text exists in en, ar, syr and ku; and every page has 1 to 8 questions of 1 to 6
   steps. The buttons the shared parts draw for
   themselves (a modal's ×, the "?", the theme swatches) are explained once in their own place.
@@ -2107,10 +2095,10 @@ builds from the second file builds the wrong thing, and nobody notices until it 
 - [ ] Every page, window and part has its clear header: title, what it is or where you are (a window also its icon), Back for a
       window opened from a window (CLEAR HEADERS). The bell's notification cards are the one exception (section 8).
 - [ ] On every size (phone included) the page fits the screen with no page scroll; each part scrolls inside itself, and
-      every part that can collapse does (FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
+      the sidebar collapses cleanly (FITS THE SCREEN, SCROLLS INSIDE, COLLAPSES TO FOCUS).
 - [ ] Every button has its help mark or is marked `obvious`, and the page's "How do I …?" questions still match the
       screen; help text and all strings exist in en, ar, syr, ku.
-- [ ] Only the shared `Modal` and `Table` are used; tables keep column reordering, sort by every heading with its arrow,
+- [ ] Only the shared `Modal` and `Table` are used; tables sort by every heading with its arrow,
       load 50 at a time and say how many are loaded of how many (STRICT SCREEN RULES 18).
 - [ ] The page is in the right business-type group, and what each type sees is decided only in
       `business-types/<type>.ts`; type-specific words use type keys in all four languages.

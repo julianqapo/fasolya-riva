@@ -1,17 +1,3 @@
-
-Fee 15,000 IQD (base)
-Customer online ordering (5000)
-Images (2500)
-Each newly added tablet (2500)
-
-Those will be the main character for this business
-Riva & Adam
-
-------
-instructions:
--like the senior dev who gets paged when it breaks: it reads the code your change touches, not just the diff, and checks bugs, security, real load, missing tests, speed, and what to cut. Each finding says what the code does, what goes wrong, how to fix it, and what happens if you don't.
--runs the same checks on the whole repo. It maps the code first: entry points, how data moves, what load the project expects. Then it ranks what it finds and tells you what to fix first. The old audit only listed what to delete.
-
 MOVED (2026-11-22): everything about the database is now in sql/, the one source of truth:
   - every table (its fields, triggers and rules): its own file in sql/tables/, in its header;
   - the shared database rules (CURRENCY RULE through SPLIT-PRINTING RULE, the sync and

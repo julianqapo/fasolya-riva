@@ -15,7 +15,8 @@ What it is for: what the Floor, Bill and Kitchen pages need from the database, a
   server itself closed it (the library does that only after a lost connection; before, the screen stayed still until it was reloaded), sends the login first and only
   then listens. Why: opened right after the login, the cloud kept the tablet as a stranger and told it about every business's
   changes. Example: Adam's restaurant sold a burger and Sara's tablet at Riva read its bills again (`live.test.ts`).
-- Writes, only through the database functions: `addPlace`/`updatePlace` (create_place, update_place), `openBill`
+- Writes, only through the database functions: `addPlace`/`updatePlace` (create_place, update_place), `requestBill`
+  (set_bill_request), `moveBill` (move_bill), `openBill`
   (open_bill), `send` (send_order: product, quantity, note; never a price), `cancelLine` (cancel_order_line),
   `setDiscount`/`removeDiscount`, `toBase` (an amount in the base currency, exactly as the database's fn_to_base: whole-number arithmetic on the rate's exact
   text, half away from zero; the bill's `rates` are read as `rate::text`), `pay` (record_payment: what was handed over, change in the same currency, cash only; `payFor`: what it pays for, the share when the rest goes on a debt or write-off, 0232, else all that the screen shows is left, sent with every payment since 2026-12-23; BILL_CHANGED if less is left now),

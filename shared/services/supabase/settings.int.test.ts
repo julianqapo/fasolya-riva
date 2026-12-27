@@ -13,6 +13,7 @@ import { errorCode } from "../errors.ts";
 import type { SettingsDb } from "../settings.ts";
 
 const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
+const allCurrencies = async (s: SettingsDb) => (await s.page({ sort: "code", descending: false, offset: 0 })).rows;
 let dev: DevServer, owner: SettingsDb, waiter: SettingsDb, cash: ReturnType<typeof supabaseExpenses>;
 
 before(async () => {
@@ -22,10 +23,10 @@ before(async () => {
   waiter = supabaseSettings(await dev.waiter("riva"), () => {});
   cash = supabaseExpenses(await dev.owner(1), () => {});
   // a run that stopped halfway left its pound behind: the owner deletes it, as they would on the page
-  const left = (await owner.currencies()).find((c) => c.code === "GBP");
+  const left = (await allCurrencies(owner)).find((c) => c.code === "GBP");
   if (left) await owner.deleteCurrency(left);
   // a run stopped in the rate test left 1,320 or 1,300: the owner puts the day's 1,310 back (sql_test/01_two_businesses.sql)
-  const usd = (await owner.currencies()).find((c) => c.code === "USD");
+  const usd = (await allCurrencies(owner)).find((c) => c.code === "USD");
   if (usd && usd.rate !== 1310) await owner.setRate(usd.id, 1310, "base_per_unit");
 });
 after(async () => { if (!skip) await dev.close(); });
@@ -35,24 +36,24 @@ test("a currency: added once with a 3-letter code and deleted while nothing uses
   assert.equal(await code(owner.addCurrency("USD", "$")), "INVALID_VALUE");   // Riva already has dollars
   assert.equal(await code(waiter.addCurrency("gbp", "£")), "NO_PERMISSION");
   await owner.addCurrency(" gbp ", "£");
-  const gbp = (await owner.currencies()).find((c) => c.code === "GBP")!;
+  const gbp = (await allCurrencies(owner)).find((c) => c.code === "GBP")!;
   assert.deepEqual({ ...gbp, id: 0 }, { id: 0, code: "GBP", symbol: "£", isBase: false, isActive: true, rate: null });
   await owner.deleteCurrency(gbp);
-  assert.equal((await owner.currencies()).some((c) => c.code === "GBP"), false);
-  const iqd = (await owner.currencies()).find((c) => c.isBase)!;
+  assert.equal((await allCurrencies(owner)).some((c) => c.code === "GBP"), false);
+  const iqd = (await allCurrencies(owner)).find((c) => c.isBase)!;
   assert.notEqual(await code(owner.deleteCurrency(iqd)), "OK");
   assert.equal(await code(owner.updateCurrency(iqd, { code: iqd.code, symbol: iqd.symbol, isActive: false })), "INVALID_VALUE");
 });
 
 test("a rate: typed the way it is read, either way round; a currency with a rate is in use and is turned off, never deleted", { skip }, async () => {
-  const usd = (await owner.currencies()).find((c) => c.code === "USD")!;
+  const usd = (await allCurrencies(owner)).find((c) => c.code === "USD")!;
   try {
     await owner.setRate(usd.id, 1320, "base_per_unit");
-    assert.equal((await owner.currencies()).find((c) => c.id === usd.id)!.rate, 1320);
+    assert.equal((await allCurrencies(owner)).find((c) => c.id === usd.id)!.rate, 1320);
     await owner.setRate(usd.id, 1 / 1300, "units_per_base");   // "1 IQD = 0.000769… USD" is 1,300 IQD per dollar
-    assert.equal(Math.round((await owner.currencies()).find((c) => c.id === usd.id)!.rate!), 1300);
+    assert.equal(Math.round((await allCurrencies(owner)).find((c) => c.id === usd.id)!.rate!), 1300);
     assert.equal(await code(owner.setRate(usd.id, 0, "base_per_unit")), "INVALID_VALUE");
-    assert.equal(await code(owner.setRate((await owner.currencies()).find((c) => c.isBase)!.id, 1, "base_per_unit")), "NOT_FOUND");
+    assert.equal(await code(owner.setRate((await allCurrencies(owner)).find((c) => c.isBase)!.id, 1, "base_per_unit")), "NOT_FOUND");
     assert.equal(await code(waiter.setRate(usd.id, 1500, "base_per_unit")), "NO_PERMISSION");
     assert.equal(await code(owner.deleteCurrency(usd)), "CURRENCY_IN_USE");
   } finally {
@@ -63,11 +64,11 @@ test("a rate: typed the way it is read, either way round; a currency with a rate
 // CURRENCY OFF RULE (0250): money left in a currency turned off could not be moved, since cash out, tips and invoice payments
 // take only an offered currency. Example: Riva stopped taking dollars with $5 in the drawer and could not take it out.
 test("a currency with cash in the drawer is not turned off; the owner is told to move it first", { skip }, async () => {
-  const usd = (await owner.currencies()).find((c) => c.code === "USD")!;
+  const usd = (await allCurrencies(owner)).find((c) => c.code === "USD")!;
   await cash.moveCash(newRequestKey(), 5, usd.id, false, "test float");
   try {
     assert.equal(await code(owner.updateCurrency(usd, { code: usd.code, symbol: usd.symbol, isActive: false })), "CURRENCY_HAS_MONEY");
-    assert.equal((await owner.currencies()).find((c) => c.id === usd.id)!.isActive, true, "still taken at the counter");
+    assert.equal((await allCurrencies(owner)).find((c) => c.id === usd.id)!.isActive, true, "still taken at the counter");
   } finally {
     await cash.moveCash(newRequestKey(), -5, usd.id, false, "test float back");   // the owner takes the $5 out again
   }
@@ -76,7 +77,7 @@ test("a currency with cash in the drawer is not turned off; the owner is told to
 // the base is refused with its own reason; before 0194 the "in use" check ran first, and the base always has a rate once a
 // second currency exists, so the owner read "this currency is used; stop offering it instead"
 test("the base currency is refused with its own reason", { skip }, async () => {
-  assert.equal(await code(owner.deleteCurrency((await owner.currencies()).find((c) => c.isBase)!)), "BASE_CURRENCY_DELETE");
+  assert.equal(await code(owner.deleteCurrency((await allCurrencies(owner)).find((c) => c.isBase)!)), "BASE_CURRENCY_DELETE");
 });
 
 test("the currency table: the database sorts and counts Riva's currencies only", { skip }, async () => {

@@ -343,7 +343,7 @@ test("a broken %-code in the address: refused with its own code, never \"Somethi
     assert.equal(r.status, 400, path);
     assert.equal((await r.json()).code, "PGRST100", path);
   }
-  const s = await fetch(`${base}/storage/v1/object/sign/products/1/products/2/3.webp%E0?token=x`);
+  const s = await fetch(`${base}/storage/v1/object/public/products/1/products/2/3.webp%E0`);
   assert.equal(s.status, 400);
   assert.equal((await s.json()).error, "InvalidKey");
 });
@@ -717,7 +717,7 @@ test("a waiter switched off while their login still lasts: refused at every door
   const PC_KEY = "this-pcs-own-key-".padEnd(48, "y"), printed: string[] = [];
   const parts = { printers: { found: async () => [], send: async (id: string) => { printed.push(id); } }, setup: { status: () => ({ stage: "ready" }) } as never,
     updates: { status: () => ({}) as never, updateNow: () => false },
-    photos: { store: { businessOf: () => 1, has: () => true } as never, links: { sign: () => "x" } as never } };
+    photos: { store: { businessOf: () => 1, has: () => true } as never } };
   const own = await anotherPc(parts);
   // cloud mode: the same business, asked of "the cloud" (the test's own server, which holds the staff) with the person's login
   const cloudMode = await anotherPc({ ...parts, key: PC_KEY, db: { asLogin: () => { throw new Error("this PC has no staff"); } } as never,
@@ -735,9 +735,7 @@ test("a waiter switched off while their login still lasts: refused at every door
 
   const test1 = { id: "net:00:11:62:aa:bb:01", name: "Kitchen", text: "ok", paper_mm: 80 };
   const doors = (url: string): [string, string, unknown?][] => [["GET", `${url}/printers/v1/found`], ["POST", `${url}/printers/v1/test`, test1], ["GET", `${url}/setup/v1/updates`],
-    ["GET", `${url}/setup/v1/status`], ["GET", `${url}/orders/v1/conflicts`],
-    // photos are the cloud's own in cloud mode (passed on)
-    ...(url === own.url ? [["POST", `${url}/storage/v1/object/sign/products`, { expiresIn: 60, paths: [] }] as [string, string, unknown]] : [])];
+    ["GET", `${url}/setup/v1/status`], ["GET", `${url}/orders/v1/conflicts`]];
   const answers = async (url: string, login: string) => Promise.all(doors(url).map(async ([method, u, body]) =>
     (await fetch(u, { method, body: body ? JSON.stringify(body) : undefined, headers: { authorization: `Bearer ${login}`, "content-type": "application/json" } })).status));
 
@@ -755,14 +753,14 @@ test("a waiter switched off while their login still lasts: refused at every door
   assert.deepEqual(states, ["SUBSCRIBED"]);
 
   try {
-    assert.deepEqual(await answers(own.url, pass), [200, 200, 200, 200, 200, 200], "while active");
+    assert.deepEqual(await answers(own.url, pass), [200, 200, 200, 200, 200], "while active");
     assert.deepEqual(await answers(cloudMode.url, pass), [200, 200, 200, 200, 200], "while active, cloud mode");
     assert.deepEqual(printed.splice(0), [test1.id, test1.id]);
     for (const url of [own.url, cloudMode.url])
       assert.equal((await fetch(`${url}/printers/v1/test`, { method: "POST", body: JSON.stringify(test1), headers: { authorization: `Bearer ${waiter}` } })).status, 403,
         "an active waiter without manage_printers prints no test");
     await set(false);
-    assert.deepEqual(await answers(own.url, pass), [401, 401, 401, 401, 401, 401], "switched off");
+    assert.deepEqual(await answers(own.url, pass), [401, 401, 401, 401, 401], "switched off");
     const off = await answers(cloudMode.url, pass);
     assert.deepEqual(off.filter((_, i) => i !== 3), [401, 401, 401, 401], "switched off, cloud mode (the status: the cloud's answer is kept a minute)");
     assert.deepEqual(printed, [], "nothing printed");

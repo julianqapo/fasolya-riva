@@ -11,9 +11,9 @@
 --            again (the shop PC put it on the bill, then lost the internet before telling the cloud) returns the first answer
 --            and adds nothing. Example: Sara's 18,000 is put on table 4; the internet drops before the cloud is told; at the
 --            next look the cloud lists it again, and the bill still shows one 18,000.
-            And for good (0344): the key is deleted after 2 days, so each payment taken is also kept in online_payment_taken,
-            never deleted, with its answer. Example: the internet stays down 3 days after Sara's 18,000 went on the bill; the
-            cloud lists it again, and the bill still shows one 18,000.
+--            And for good (0344): the key is deleted after 2 days, so each payment taken is also kept in online_payment_taken,
+--            never deleted, with its answer. Example: the internet stays down 3 days after Sara's 18,000 went on the bill; the
+--            cloud lists it again, and the bill still shows one 18,000.
 --            When the bill is already closed (0426), it is recorded directly on reservation_transaction as type = 'overpayment'
 --            (payment_method = 'card') so staff see it on Corrections (list_overpaid_bills) and return it locally via
 --            refund_overpayment. If the bill is not found locally, returns applied = false.
@@ -25,7 +25,8 @@
 -- LOCKS:     the business lock (fn_block_on_lockdown) → the request key's row (two takes of one payment wait here, so the
 --            online_payment_taken read after it is never stale) → the bill FOR UPDATE (LOCK BEFORE READ)
 -- CHECKS:    every input given, ids and the amount above 0 and within the number limit (INVALID_VALUE, NEGATIVE_VALUE,
---            NUMBER_TOO_BIG); a known provider (INVALID_VALUE); the bill in this business and open; the currency active in this
+--            NUMBER_TOO_BIG); a known provider (INVALID_VALUE); the bill in this business (open bills take a payment; closed
+--            bills record type = 'overpayment', 0426; missing bills return applied = false); the currency active in this
 --            business (NOT_FOUND, fn_take_payment)
 -- CALLED BY: the local server program (shop-pc/server/src/cloud/online-payments.ts), its own role
 -- ACCESS:    SECURITY DEFINER, granted only to fasolya_local_server, never to logins: it takes the business and the amount

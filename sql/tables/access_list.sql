@@ -14,7 +14,7 @@
 -- FIELDS:        the exact SQL type of each field is in CREATE TABLE below.
 --   id    (bigint) fixed number per permission, the same on every server
 --   -code (varchar(50), NOT NULL, UNIQUE. The fixed name the permission check uses, e.g.
---          'write_off_bill'. The full list is the seed in sql/tables/access_list.sql.)
+--          'corrections'. The full list is the seed in sql/tables/access_list.sql.)
 --     Why a code: the check must not depend on a translated name, and an id can differ
 --     between servers.
 --   -name #json type, because it will contain multiple languages {en, ar, syr, ku}

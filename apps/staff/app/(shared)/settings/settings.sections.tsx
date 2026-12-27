@@ -8,8 +8,8 @@ import { useViewOnly } from "@fasolya/ui/view-only";
 import { AnimatePresence, m } from "motion/react";
 import { duration, easing } from "@fasolya/ui/motion";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, Download, KeyRound, Link2, LocateFixed, MapPin, MessageSquareText, Plus, Server, Trash2,
-  TriangleAlert, Wallet, X, Mail } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Coins, DoorClosed, Download, KeyRound, Link2, LocateFixed, MapPin, Plus, Server, Trash2,
+  TriangleAlert, Wallet, Mail } from "lucide-react";
 import { businessZone } from "@fasolya/services/zone";
 import { photoBar } from "@fasolya/services/shop-pc";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
@@ -240,7 +240,7 @@ export function SettingsWindows({ t, s, touch }: P) {
 }
 
 
-/** Currencies, Business, Notes: the three parts of Settings, as Apple's segmented switch. */
+/** General, Preferences, Currencies, Payments: the four parts of Settings, as Apple's segmented switch. */
 export function PartStrip({ t, s }: Pick<P, "t" | "s">) {
   return <TileStrip label={t("part.label")} data-help="part" tiles={(["general", "preferences", "currencies", "payments"] as const).map((x) => ({ id: x, label: t(`part.${x}`) }))}
     selected={s.part} onPick={(id) => s.setPart(id as Part)} />;

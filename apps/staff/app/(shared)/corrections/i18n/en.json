@@ -110,8 +110,6 @@
   "help.q.debt": "Where do I write off a debt?",
   "help.q.debt.1": "On the Customers page, not here.",
   "help.q.debt.2": "Every correction made here stays in the change history.",
-  "help.retry.summary": "Loads it again after a problem.",
-  "help.retry.step.1": "Check the internet, then tap it.",
   "tab.title": "Off their debt first",
   "tab.owes": "owes {amount}",
   "tab.amount": "How much off their debt",

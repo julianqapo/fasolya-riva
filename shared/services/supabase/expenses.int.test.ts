@@ -21,9 +21,10 @@ const code = (p: Promise<unknown>) => p.then(() => "OK", errorCode);
 let dev: DevServer, owner: ExpensesDb, waiter: ExpensesDb, adam: ExpensesDb, settings: SettingsDb, xex = 0, kind = 0;
 const kindName = `Gas ${Date.now()}`;
 const drawer = async () => (await owner.load()).drawer.find((d) => d.currency.id === xex)!;
+const allCurrencies = async () => (await settings.page({ sort: "code", descending: false, offset: 0 })).rows;
 /** XEX on or off, as the owner sets it in Settings (0250: off only once it holds nothing). */
 const turn = async (isActive: boolean) => {
-  const c = (await settings.currencies()).find((x) => x.code === "XEX")!;
+  const c = (await allCurrencies()).find((x) => x.code === "XEX")!;
   if (c.isActive !== isActive) await settings.updateCurrency(c, { code: c.code, symbol: c.symbol, isActive });
   return c.id;
 };
@@ -35,7 +36,7 @@ before(async () => {
   waiter = supabaseExpenses(await dev.waiter("riva"), () => {});
   adam = supabaseExpenses(await dev.owner(2), () => {});
   settings = supabaseSettings(await dev.owner(1), () => {});
-  if (!(await settings.currencies()).some((x) => x.code === "XEX")) await settings.addCurrency("XEX", "¤");
+  if (!(await allCurrencies()).some((x) => x.code === "XEX")) await settings.addCurrency("XEX", "¤");
   xex = await turn(true);
   await settings.setRate(xex, 1, "base_per_unit");
   // a run that stopped halfway left its kind: the owner removes it

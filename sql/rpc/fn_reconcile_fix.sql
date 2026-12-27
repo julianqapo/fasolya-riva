@@ -13,7 +13,7 @@
 -- LOCKS:     the business lock, then the row FOR UPDATE (a batch: its product first, then the batch)
 -- CHECKS:    the row still differs after the recount under the lock
 -- CALLED BY: run_daily_jobs
--- ACCESS:    internal, never granted. SET search_path = ''. Granted to fasolya_local_server (the local server's job runner).
+-- ACCESS:    internal (called by run_daily_jobs as the database owner; never granted). SET search_path = ''.
 -- ERRORS:    none of its own
 
 CREATE FUNCTION public.fn_reconcile_fix(p_id_business bigint, p_kind text, p_id bigint)

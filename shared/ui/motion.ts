@@ -19,9 +19,6 @@ export const easing = {
   inOut: [0.65, 0, 0.35, 1],    // moving between two places
 } as const;
 
-/** A light spring, used sparingly for toggles and badges. */
-export const spring = { type: "spring", stiffness: 260, damping: 26 } as const;
-
 /** The same tokens as CSS variables, for base.css and the components' CSS Modules. */
 export function motionCss(): string {
   const d = Object.entries(duration).map(([k, v]) => `--dur-${k}:${v}ms;`).join("");

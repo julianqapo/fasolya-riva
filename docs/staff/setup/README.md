@@ -23,7 +23,7 @@ Who uses it: any active staff member (or the owner with their POS login), standi
   "Waiting for the owner", or to "Approved" when the owner was quicker. Why: the PC once took "no answer" for "nobody asked".
   Example: the Wi-Fi dropped for two seconds as Sara asked, Riva approved the PC from home, and it showed the login form and
   refused Sara's every new try until someone restarted it.
-- **Waiting for the owner:** who asked, for which business and when, and where the owner answers (Settings → Business →
+- **Waiting for the owner:** who asked, for which business and when, and where the owner answers (Settings → General →
   Shop PC). The page reads the PC again every 3 seconds (every second while it copies).
 - **Not approved:** the owner said no, or another PC asked after this one. **Ask again** starts over (it is still the same PC).
 - **Approved:** the PC holds its cloud logins. While the business works on the cloud, the PC already serves: tablets open

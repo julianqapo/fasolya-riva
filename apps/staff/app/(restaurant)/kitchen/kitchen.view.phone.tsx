@@ -4,7 +4,7 @@ import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { staffNav } from "../../../business-types/nav.ts";
 import { kitchenHelp } from "./kitchen.help.ts";
-import { AlertButton, AlertWindow, FilterStrip, Flash, Legend, SectionChips, SoundLine, Tickets } from "./kitchen.sections.tsx";
+import { AlertButton, AlertWindow, FilterStrip, Flash, SectionChips, SoundLine, Tickets } from "./kitchen.sections.tsx";
 import styles from "./kitchen.module.css";
 import type { ViewProps } from "./kitchen.view.shared.ts";
 

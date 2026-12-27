@@ -7,9 +7,6 @@ import { LANGUAGES, DEFAULT_LANGUAGE, DEVICE_LANGUAGES, type Language } from "./
 /** Where the device remembers the last appearance and language (this browser only; the account keeps the real one). */
 export const STORAGE = { appearance: "fasolya:appearance", language: "fasolya:language" } as const;
 
-/** The remembered appearance: a theme id, or "automatic". */
-export type SavedAppearance = { theme: string };
-
 /** The script's source. It knows the app's theme ids and the right-to-left languages, and nothing else. A broken or
  *  missing memory falls back to "Automatic" and the device's own language when the app has it, else Arabic (deviceLanguage). `fixed`: the language the page's address names (fasolya.com/en/),
  *  drawn whatever this browser remembers, so a page Google reads in English never flips to Arabic. */

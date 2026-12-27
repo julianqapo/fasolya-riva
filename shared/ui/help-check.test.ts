@@ -1,6 +1,6 @@
 // shared/ui/help-check.test.ts — the help-coverage check (ui-instructions.txt section 7; CLAUDE.md section 7). For every
 // page (a folder with a <page>.help.ts): every button in its view files carries a data-help id that its help explains;
-// every help entry belongs to a button that still exists; a page with collapsible parts or the sidebar lists their
+// every help entry belongs to a button that still exists; a page with the sidebar lists its
 // help too; and every help text exists in all four languages. Finds every page by itself, so a new page is covered
 // without editing this file. A page whose help is questions (help.questions; CLAUDE.md section 7, HELP IS QUESTIONS) keeps
 // only marks for its buttons (no words), and its windows pass help={null}: their buttons are checked as the page's.
@@ -10,7 +10,7 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { findButtons, scan, type FoundTag } from "./help-check.ts";
-import { OBVIOUS, helpKeys, installHelp, panelHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "./help.ts";
+import { OBVIOUS, helpKeys, installHelp, sidebarHelp, signOutHelp, tableHelp, type PageHelp } from "./help.ts";
 import { LANGUAGES } from "./i18n.ts";
 
 const SHARED_WORDS = Object.fromEntries(Object.keys(LANGUAGES).map((l) =>
@@ -32,7 +32,6 @@ const CUSTOMER_PARTS: Record<string, string[]> = {
 function partIds(tags: FoundTag[], view: string): string[] {
   const out: string[] = [];
   const has = (re: RegExp) => tags.some((x) => re.test(x.tag));
-  if (has(/^Panel$/)) out.push(panelHelp.id);
   if (has(/^(Table|SortPicker|PageEnd)$/)) out.push(tableHelp.id);
   if (has(/^(AppShell|StaffShell)$/)) out.push(sidebarHelp.id, installHelp.id);
   if (has(/^StaffShell$/)) out.push(signOutHelp.id);
@@ -123,14 +122,14 @@ test("the check finds buttons however they are written, and refuses one without 
       <Button variant="primary" data-help="send"
         onClick={() => go(x => x)}>Send</Button>
       <button type="button" onClick={close}>×</button>
-      <a href="tel:1" data-help={panelHelp.id}>call</a>
+      <a href="tel:1" data-help={sidebarHelp.id}>call</a>
       <StatusPill label="New" onClick={next} data-help="status" />
       <input type="file" onChange={pick} data-help="photo" />
       <input type="text" onChange={type} />
       <span>not a button</span>
     </div>`);
   assert.deepEqual(found.map((b) => [b.tag, b.help]),
-    [["Button", "send"], ["button", null], ["a", "panel-toggle"], ["StatusPill", "status"], ["input", "photo"]]);
+    [["Button", "send"], ["button", null], ["a", "sidebar-toggle"], ["StatusPill", "status"], ["input", "photo"]]);
 });
 
 // Every window explains itself (owner, 2026-12-08: "one help that explains everything becomes overwhelming"): each <Modal>

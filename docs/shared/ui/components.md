@@ -116,23 +116,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   size, phones included, the shell is exactly the screen's height and the page never scrolls (on the phone the top
   bar, the page and the action bar share it; the action bar slides in and away with the page's actions, never at once); the sidebar scrolls inside itself,
   and its button at the top collapses it to its icons (remembered on the device, `fasolya:sidebar`; a tablet held
-  upright always shows the icons). The phone scrolls as a whole. Pages list `sidebarHelp` with their buttons.
-- `Panel` — every part of a page, edge to edge (no rounded card, no gap; a hairline to the part beside or under it): a
-  slim title bar with its title, an optional total next to it, the content that scrolls
-  inside itself, and an optional footer whose buttons stay in view. The arrow collapses it to its title bar and the
-  other panels grow into the space; remembered per page and panel on the device (`fasolya:panel:<page>/<id>`).
-  Each panel has its own share of the height (`size`, default 1) and scrolls inside itself: what is inside one panel
-  never changes the size or place of another; only collapsing hands its space to the others. A panel never shrinks
-  below its title bar; on a screen too short even for the title bars the page scrolls as a last resort. Pages list `panelHelp` with their buttons.
-  `tone="canvas"` puts a grid of cards (dishes, tickets, tables) on the page's grey, so each white card reads as a card.
+  upright always shows the icons). Pages list `sidebarHelp` with their buttons.
 - Moving between pages (`AppShell`): the active item's highlight slides to the new item; the top bar stays put while
   the old page's content fades and moves 12px away, the new one comes in from 12px, overlapping by 50ms, mirrored in right-to-left. If the page does not
   change (offline), the old page comes back after 1.5s instead of staying faded.
-  Side by side, the parts' row carries `data-panel-row` (base.css, PANEL ROW): no gap, a hairline between the columns;
-  each column takes its share (`--col`),
-  and a column whose parts are all closed shrinks to a 68px strip (the open button on top, the title written down it),
-  so the open parts widen into its space. Stacked, a closed part folds to its title bar. Each part says its state in
-  `data-collapsed`.
 - `Reveal` and `SmoothHeight` (`Reveal.tsx`) — nothing changes size at once: `Reveal` opens and closes a message,
   field or part that comes and goes (its parent's gap included); `SmoothHeight` glides a box to its new height when
   its content changes (the login card when the form switches). Used for every error box, the reason field under a
@@ -182,7 +169,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   screen readers; `touch` makes the row 48px. The help check treats it as a button (it needs a `data-help`). Why shared:
   a page never builds its own input.
 - `TileStrip` / `TileAdd` — a page's sections or filters in its top bar, as Apple's segmented switch: a grey strip, each
-  option a name and its count, the chosen one a white chip that glides from option to option; with more options than room it
+  option a name and its count, the chosen one solid orange (`--accent-primary` with `--on-accent-primary` text) that glides from option to option; with more options than room it
   wraps onto another line, never sliding with an option cut at its edge (owner, 2026-11-30, STRICT SCREEN RULES 14;
   replaced: it slid sideways inside itself), and takes the whole width on a phone. `TileAdd` is the "+" at its end. Both need a `data-help` (the help check treats them as buttons). The Menu's sections use it.
 - `StatusPill` — a status: dot and word on the accent's tint, never color alone; a change cross-fades its colors and
@@ -193,15 +180,13 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `Toast` — `ToastProvider` and `useToast()(text)`: short messages, from the top on large screens and from the bottom
   on phones (above the action bar), 4 seconds with a line showing the time left, tap to close, at most three.
 - `Skeleton` and `Loading` — solid pulsing placeholders the shape of what is coming, then the content fades in.
-- `Tilt` — depth for a card or tile (CLAUDE.md section 6, DEPTH AND SHADOWS): it lifts 2px under the mouse and sinks
-  a little when pressed, by mouse or finger. (Replaced 2026-11-27: a 3D tilt toward the pointer; the name stays.)
 - Shadows (DEPTH AND SHADOWS): four heights in `base.css` (`--elev-1` resting, `--elev-2` lifted, `--elev-3`
   floating, `--elev-4` modals), made from each theme's `shadow` token, stronger in dark themes. Kept soft and thin: the
   hairline does most of the work. Button, Modal, Toast, the segmented switch and the cards use them; a component never
   writes its own shadow.
 - Clear headers (CLAUDE.md section 6, CLEAR HEADERS): `AppShell` takes a required `subtitle` and draws the page's
   top bar (title, subtitle, tools, help; the page's icon is the one lit in the side menu); `Modal` takes a required `icon` and `context` (and
-  `tone="danger"`, `back`) and draws its header band and footer band; `Panel` draws a line under an open part's title.
+  `tone="danger"`, `back`) and draws its header band and footer band.
 - `AmountPad` — the number pad of every money window (CLAUDE.md rule 16): the amount big with its currency, keys 1–9,
   ".", 0 and erase, the same for every currency; never more than 3 decimals (MONEY IS A NUMBER RULE: 1.5 is 1.5). With several
   currencies, the codes beside the amount switch between them. The amount shows with thousands marks as it is typed (15000 as
@@ -216,8 +201,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
 - `view-only.ts` (`ViewOnlyProvider`, `useViewOnly`) — a view-only screen (CLAUDE.md section 2: a hybrid business on its
   cloud address, whose data is written on its shop computer and whose cloud copy refuses writes). The staff shell turns it
   on and shows "View only: changes are made at the shop, on <slug>.local.fasolya.com" under the top bar; the shared
-  `Button` and `Switch` then disable themselves, unless a button is marked `viewOnlyOk` (only the business location, and
-  later Pay); the help window says it too. The person's own look, language and Log out keep working. A page's own plain
+  `Button` and `Switch` then disable themselves, unless a button is marked `viewOnlyOk` (the cloud-only owner settings —
+  business location, search listing, online payments, shop PC controls, owner POS password reset — and later Pay); the help window says it too. The person's own look, language and Log out keep working. A page's own plain
   button that writes reads `useViewOnly()` itself (`shared/ui/view-only.test.ts` checks the ones that do). Why built once:
   a page added later cannot forget a button.
 - `record.ts` (`useRecord`, `ownAnswer`) — the one way a page reads one record's part (a customer's debts, a supplier's
@@ -250,8 +235,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   A quiet read again keeps the next 50 a scroll joined while it ran, after it (`keepJoined`; Inventory first, 2026-12-11).
   Why: a save's read again and a scroll at the same moment put rows 51-100 on screen, then the read again put back only
   the 50 it was asked for, and the list jumped back under the person's finger.
-- `Modal` — every modal, sheet and confirm dialog (its `help` prop: the window's own help for its `?`, `{ of: X.windows.name, t }`;
-  `null` only for the help windows): 440px wide with 16px corners (`wide`: up to 760px on a large screen,
+- `Modal` — every modal, sheet and confirm dialog (its `help` prop: the window's own help for its `?`, `{ of: X.windows.name, t }`,
+  for shared windows; `null` for help windows and for pages whose help is questions): 440px wide with 16px corners (`wide`: up to 760px on a large screen,
   for a window with a list beside its form, such as a payment's choices beside its pad), sized as designed in
   parked/apple-design/studio.css (.win): a 34px icon, a 16px title with a 12px line under it, a plain 32x30 Close, a grey
   footer band, 22px corners on the phone's sheet with its 39px buttons, and a 28% dark veil behind it. Why the design's
@@ -301,7 +286,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   handled by a page or has a shared message, and every code a page handles has its words in all four languages.
 - The help check (`help-check.ts`, `help-check.test.ts`): reads each page's view files with the TypeScript parser and
   fails the commit when a button (or a file input, which opens the photo picker) has no `data-help`, its id is not in the page's help, a help entry has no button
-  left, a page using `Panel` or `AppShell` does not list `panelHelp` / `sidebarHelp` / `installHelp` (`help.ts`), or a help text is
+  left, a page using `AppShell` does not list `sidebarHelp` / `installHelp` (`help.ts`), or a help text is
   missing in a language.
 
 ## Checked
@@ -310,8 +295,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   loading placeholders; the device's reduce motion setting on and off; desktop, tablet portrait
   and phone; Arabic and English; no console errors.
 - `npm run check`: types, and the tests of `theme.ts`, `boot.ts`, `layout-class.ts`, `monogram.ts`, `savedMode` and `choiceFor`.
-- In the browser (the design page, below), 2026-11-26: desktop, tablet portrait and phone; Arabic right to left and
-  English left to right; the three themes and Automatic; the modal's light opening from its button, a modal on top,
+- In the browser (the design preview page, removed 2026-12-13), 2026-11-26: desktop, tablet portrait and phone; Arabic right to left and
+  English left to right; Light, Dark and Automatic; the modal's light opening from its button, a modal on top,
   Escape closing the top one first; the help modal and its sub-modals; the phone menu sheet; no console errors.
 - `to-webp.ts` (`canvasToWebp`, `fitSize`): makes a photo the person edited at most 1280px on its long side and WebP,
   lowering its quality until it is under 300 KB (IMAGE SYNC RULE), before it is uploaded: `canvasToWebp` takes the photo

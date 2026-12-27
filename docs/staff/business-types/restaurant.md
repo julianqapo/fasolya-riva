@@ -4,9 +4,8 @@ The only place that decides what a restaurant sees in the staff app (CLAUDE.md s
 page and its menu of pages. A page joins the menu here when it is built; the planned ones are in docs/INDEX.md.
 
 - Home page: `/dashboard/`, today as cards (owner's decision, 2026-11-27); the Floor is one tap away, second in the menu.
-- Menu: Dashboard, Floor, Kitchen, Online orders, Bookings, Menu, Customers, Corrections, Reservation History, Suppliers, Inventory, Expenses, Staff, Reports, Change history, Printers, Settings (more join as they are built). The Bill opens from the Floor.
-- `business-types/nav.ts` builds the side menu from it for every page, marking the open one. While the design is
-  reviewed, the Design and Motion previews are added at the end (a `shortcut:` comment; removed before launch).
+- Menu: Dashboard, Floor, Kitchen, Online orders, Bookings, Menu, Customers, Corrections, Reservation History, Suppliers, Inventory, Expenses, Staff, Reports, Insights, Change history, Printers, Settings. The Bill opens from the Floor.
+- `business-types/nav.ts` builds the side menu from it for every page, marking the open one.
 - Installed app: named "Fasolya Restaurant" (`appName`), the same name as its manifest. Its manifest and icons are in
   `apps/staff/public/types/restaurant/`, made from the restaurant logo by `shared/ui/brand/make.py`
   (docs/shared/ui/brand.md); the page always asks for `/manifest.webmanifest`, `/apple-touch-icon.png` and

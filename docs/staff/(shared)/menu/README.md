@@ -9,8 +9,7 @@ first job after sign-up: nothing can be sold until a product has a price.
 - Data: `shared/services/menu.ts` ([Menu service](../../../shared/services/menu.md)): reads `menu`, `product`,
   `product_price`, `product_prep` and the base `currency`; writes only through `create_menu`, `update_menu`,
   `create_product`, `update_product`, `set_product_price`, `set_product_prep_cost` (RPC ONLY RULE).
-- Status: built; its service is tested on real rows (`shared/services/supabase/menu.int.test.ts`). The screen was last
-  checked on pretend data (2026-11-27), which no longer exists: its next check runs on the development database.
+- Status: built; its service is tested on real rows (`shared/services/supabase/menu.int.test.ts`).
 
 ## What the owner sees and does
 As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).

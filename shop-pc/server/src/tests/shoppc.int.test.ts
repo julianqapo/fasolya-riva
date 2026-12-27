@@ -68,7 +68,6 @@ const logMaxId = async () => Number((await source.query("SELECT COALESCE(max(id)
 const sent: { queue_id: number; table_name: string }[][] = [];
 const reports: { p_copied: number | null; p_to_copy: number | null; p_unsent: number | null }[] = [];
 const pushedErrors: { id: number; error_code: string }[] = [];
-const checksumAsked: string[] = [];
 const cloudState = { failOn: null as number | null, replaced: false, position: 0, steps: [] as string[],
   syncType: "hybrid", switchTo: null as string | null, switchAt: null as string | null,
   posReset: null as { hash: string; requested_at: string } | null, confirmed: [] as string[],
@@ -129,8 +128,6 @@ const fakeCloud: Cloud = {
       if (cloudState.posReset?.requested_at === body.p_requested_at) cloudState.posReset = null;
       return { cleared: true } as T;
     }
-    // the count is gone (owner, 2026-12-19): a call is only noted, so a test can say none was made
-    if (name === "get_sync_checksum") { checksumAsked.push(String(body.p_table)); return { checksum: "" } as T; }
     if (name === "apply_sync_batch") {
       const rows = body.p_rows as { queue_id: number; table_name: string }[];
       if (cloudState.failOn !== null && rows.some((r) => r.queue_id === cloudState.failOn)) {
@@ -426,7 +423,6 @@ test("the log worker sends this PC's error rows to the cloud, oldest first, and 
 test("no count: with the queue empty, day after day, the worker never asks the cloud to count a table", { skip }, async () => {
   cloudState.replaced = false; cloudState.failOn = null;
   await shop.query("UPDATE public.business_sync SET is_replaced = false, last_compared_day = NULL WHERE id_business = 1");
-  checksumAsked.length = 0;
   const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, log: () => undefined,
     sleepMs: 100, reportMs: 0 });
   const waiting = async () => (await shop.query("SELECT count(*) AS n FROM public.sync_queue WHERE status <> 'completed'")).rows[0].n;
@@ -434,7 +430,6 @@ test("no count: with the queue empty, day after day, the worker never asks the c
   await new Promise((r) => setTimeout(r, 500));   // a few quiet rounds after it, where the daily comparison used to run
   await sync.stop();
   assert.equal(await waiting(), "0", "everything was sent: the row refused before went first");
-  assert.deepEqual(checksumAsked, [], "no table counted on the cloud: an empty queue already says the cloud has everything");
   assert.equal((await shop.query("SELECT last_compared_day AS d FROM public.business_sync WHERE id_business = 1")).rows[0].d, null,
     "and no daily comparison marked done here");
 });
@@ -882,7 +877,7 @@ test("moving back to the cloud: sent, locked, then the cloud takes over; no tabl
   Object.assign(cloudState, { switchTo: "cloud", switchAt: new Date().toISOString() });
   assert.equal((await shop.query("SELECT public.sync_barrier_lock(1, $1::timestamptz) ->> 'state' AS s", [cloudState.switchAt])).rows[0].s, "locked");
   await shop.query("SELECT public.sync_barrier_end(1, false, ARRAY['reservation'], $1::timestamptz)", [cloudState.switchAt]);
-  reports.length = 0; checksumAsked.length = 0; sent.length = 0;
+  reports.length = 0; sent.length = 0;
   const said: string[] = [];
   let moved = false, ordersWaiting = false, asked = 0;
   const sync = startSync({ db, dbUrl: shopUrl, cloud: fakeCloud, idBusiness: 1, onReplaced: () => undefined, onMoved: () => { moved = true; },
@@ -922,7 +917,6 @@ test("moving back to the cloud: sent, locked, then the cloud takes over; no tabl
   assert.equal(moved, true, "moved");
   assert.equal(sync.move()?.stage, "moved");
   assert.deepEqual(cloudState.steps.slice(-1), ["finish_to_cloud"], "the cloud took over first");
-  assert.deepEqual(checksumAsked, [], "no table was counted on the cloud");
   const ids = sent.flat().map((r) => r.queue_id);
   assert.ok(ids.length > 0 && new Set(ids).size === ids.length, "every change sent once, none sent again for a repair");
   assert.ok(reports.some((r) => r.p_to_copy !== null && r.p_copied !== null), "the owner's card was told how far the move was");

@@ -10,7 +10,7 @@
 -- LOCKS:     the business lock
 -- CHECKS:    none
 -- CALLED BY: run_daily_jobs
--- ACCESS:    internal, never granted. SET search_path = ''. Granted to fasolya_local_server.
+-- ACCESS:    internal (called by run_daily_jobs as the database owner; never granted). SET search_path = ''.
 -- ERRORS:    none
 
 CREATE FUNCTION public.make_monthly_snapshots(p_id_business bigint)

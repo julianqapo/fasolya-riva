@@ -15,8 +15,8 @@ removed without touching a page (CLAUDE.md section 6, Themes; ui-instructions.tx
   Today the restaurant has one look in two themes: `light` (default) and `dark` (default dark), the owner's choice of
   2026-11-27 ("Apple-like + Blanc menu", from `parked/apple-design/`). Why only one look: the owner chose it over every
   other look tried. (Replaced: `violet`, `violet-night`, `stone`, `charcoal`, `macbook-light`, `macbook-space-gray`
-  and `macbook-amber`; anyone who had chosen one gets "Automatic".) The customer app and the website get their own
-  `themes/` folder when they are built.
+  and `macbook-amber`; anyone who had chosen one gets "Automatic".) The customer app (`apps/customer/themes/`), website
+  (`apps/website/themes/`) and admin app (`apps/admin/themes/`) each keep their own `themes/` folder.
 - **Add a theme:** copy a theme file, give it a new id (= its file name), change the colors, add one line to
   `index.ts`. **Remove one:** delete its file and its line. Anyone who had chosen it gets "Automatic".
 - **Which theme is shown** (`resolveTheme`): the choice remembered on the device; on signing in, the account's

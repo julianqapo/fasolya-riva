@@ -33,7 +33,6 @@ INSERT INTO gate (fn, g) VALUES
   ('cancel_expenditure','cancel_expense'),
   ('record_add_take_money','cash_drawer'), ('cancel_add_take_money','cancel_cash_drawer'),
   ('find_or_create_business_customer','manage_customers'), ('update_business_customer','manage_customers'),
-  ('find_or_create_app_business_customer','manage_customers'),
   ('set_staff_permission','grant_permissions'),
   ('set_order_status','online_orders'), ('cancel_online_order','online_orders'), ('approve_online_order_cloud','online_orders'),
   ('write_off_debt','corrections'), ('refund_bill','corrections'), ('return_items','corrections'), ('correct_transaction','corrections'),
@@ -69,7 +68,7 @@ INSERT INTO gate (fn, g) VALUES
   ('list_my_debt_requests','customer'), ('answer_debt_request','customer'), ('add_favourite_business','customer'), ('remove_favourite_business','customer'),
   ('register_business','signup'),
   ('apply_sync_batch','sync'),
-  ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_joins','server'), ('read_bill_debts','server'), ('list_bill_debts_server','server'), ('ask_debt_server','server'), ('remove_debt_request_server','server'), ('list_deleted_customers','server'),
+  ('push_system_errors','server'), ('set_pending_order_status','server'), ('read_bill_debts','server'), ('list_bill_debts_server','server'), ('ask_debt_server','server'), ('remove_debt_request_server','server'), ('list_deleted_customers','server'),
   ('switch_step','server'), ('mark_lines_printed_cloud','server'), ('get_sync_position','server'), ('download_rows','server'), ('report_local_server','server'), ('report_server_version','server'),
   ('admin_sign_in','admin'), ('admin_list_admins','admin'), ('admin_add_admin','admin'), ('admin_disable_admin','admin'), ('admin_delete_admin','admin'), ('admin_list_alert_emails','admin'),   -- 0379: no business login is an admin
   ('admin_add_alert_email','admin'), ('admin_remove_alert_email','admin'), ('admin_save_push_subscription','admin'), ('admin_remove_push_subscription','admin'),
@@ -79,7 +78,7 @@ INSERT INTO gate (fn, g) VALUES
   ('admin_list_backups','admin'),   -- 0383
   ('admin_business_detail','admin'), ('admin_list_errors','admin'), ('admin_error_rows','admin'), ('admin_list_actions','admin'),   -- 0384
   ('admin_list_alerts','admin'), ('admin_mark_alerts_seen','admin'),
-  ('get_sync_checksum','server'), ('confirm_owner_pos_password','server'), ('list_print_jobs_cloud','server'), ('server_dns_name','server'), ('list_orphan_product_images','server'), ('save_push_subscription_server','server'), ('remove_push_subscription_server','server'), ('list_bill_requests','server'), ('mark_bill_requests_sent','server'), ('list_print_problems','any_staff'),
+  ('confirm_owner_pos_password','server'), ('list_print_jobs_cloud','server'), ('server_dns_name','server'), ('list_orphan_product_images','server'), ('save_push_subscription_server','server'), ('remove_push_subscription_server','server'), ('list_bill_requests','server'), ('mark_bill_requests_sent','server'), ('list_print_problems','any_staff'),
   ('list_bill_prints_cloud','server'), ('mark_bill_printed_cloud','server'), ('print_bill_again','any_staff'),   -- BILL PRINT RULE (0241)
   ('fn_rls_staff_business','rls'), ('fn_rls_staff_business_with','rls'), ('fn_rls_server_business','rls'),
   ('fn_rls_customer_since','rls'), ('fn_rls_customer_order_current','rls');

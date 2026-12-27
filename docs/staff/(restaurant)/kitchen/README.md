@@ -39,7 +39,7 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
 - **Tablet:** the side menu is hidden so four tickets fit across (three upright); the top bar's menu button shows it.
 - **Tap a dish** when it is ready: its tick fills green, it leaves the ticket, and the bill shows it Ready at once. **All ready** marks the
   whole ticket. Each dish is its own request; one that fails stays on the ticket and the reason shows.
-- No windows: nothing is added or changed here except "ready" (ADD AND CHANGE IN A WINDOW does not apply).
+- One window for this device's new-order alert settings (sound and flash, opened from the top bar's alert button); nothing is added or changed in the database here except marking dishes ready.
 
 ## Each device
 Large screen: many ticket columns across the width; tablet: two or three; phone: one under another. Each dish is a

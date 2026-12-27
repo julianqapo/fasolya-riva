@@ -4,7 +4,7 @@
 // The session sets it once at login (setBusinessZone); until then, and on the login page, the device's zone is used.
 
 /** The device's own time zone: only for choosing a business's zone at sign-up, and before anyone is signed in. */
-export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 let zone: string | null = null;
 /** Called by the session when someone signs in (and with null when they sign out). */

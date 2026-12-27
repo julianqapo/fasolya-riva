@@ -1,10 +1,12 @@
 # Settings (`apps/staff/app/(shared)/settings/`)
 
-What it is for: the currencies the business takes and their rates to the base currency, where the business is (customers
-find it by it), the owner's own username and password login, the saved order notes, and closing the business for good. Every business type uses it; owner only (the database refuses others).
+What it is for: the business's General settings (location, your link and search listing, the owner's POS login, the shop
+PC and updates, closing the business), Preferences (theme, language, notifications), Currencies (currencies taken and
+their exchange rates), and Payments (the business's own ZainCash, FastPay or Qi Card accounts). Saved order notes moved
+to the Menu page. Every business type uses it; owner only (the database refuses others).
 
 - Data: `shared/services/settings.ts` (`page`: list_currencies, sorted, counted and paged by the database, TABLE READ RULE;
-  `currencies`, `addCurrency`, `updateCurrency`, `deleteCurrency`, `setRate`,
+  `addCurrency`, `updateCurrency`, `deleteCurrency`, `setRate`,
   `closeBusiness`): reads `currency`, `exchange_rate`; writes only through add_currency, update_currency, delete_currency,
   set_exchange_rate, close_business.
 
@@ -138,7 +140,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     RULE point 11, 0307). Why: a payment finishing in the middle of a move reached no bill. Example: Sara is on ZainCash's page
     when Riva taps Move back to the cloud; her 18,000 lands on table 4's bill first, then the shop locks.
     On a business working on its shop PC, **Move back to the cloud** opens its window (red: from then
-    on the shop needs the internet to take orders): the PC sends every change still waiting, then both copies are checked; orders pause for a few minutes at the end;
+    on the shop needs the internet to take orders): the PC sends every change still waiting; orders pause for a few minutes at the end;
     then staff log in again at the same address and the PC keeps printing (request_mode_switch('cloud'), the owner's email
     login; SYNC BARRIER, AFTER THE MOVE). It stays open
     on the view-only cloud address: the owner can ask only there. Example: Riva stops using her shop PC at 23:00; her last
@@ -181,9 +183,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   one line that payments are set on the cloud address.
 
 ## Each device
-Large screen: the table, its legend and closing the business beside the currency picked (340px column). Tablet: the
-currencies as one list with its sort picker. Phone: the list and closing the business, then the currency with Back.
-Measured with no page scroll at 390×844, 820×1180 and 1180×820, on each of the three parts.
+Large screen: four tabs (General, Preferences, Currencies, Payments); Currencies shows the table and its legend beside
+the currency picked (340px column), while General holds location, your link, owner POS login, Shop PC, and closing the
+business. Tablet: Currencies as one list with its sort picker. Phone: Currencies as the list, then the currency with
+Back, and General / Preferences / Payments as single-column cards.
+Measured with no page scroll at 390×844, 820×1180 and 1180×820, across every tab.
 
 ## Answers
 INVALID_VALUE, NOT_FOUND, CURRENCY_LOCKED, BASE_CURRENCY_DELETE, CURRENCY_IN_USE, CURRENCY_HAS_MONEY, EMAIL_LOGIN_NEEDED, LOGIN_AGAIN, and the

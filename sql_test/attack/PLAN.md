@@ -33,7 +33,7 @@ The prompt's actors and features that this design does not have are listed in 6.
 | sync account (`login_kind = sync`) | token from pairing, given for the PC's secret (SHOP PC SECRET RULE) | `apply_sync_batch` only. |
 | local server (`login_kind = server`) | device token | `fn_server_login`: refused unless `id_local_server` = the active one. |
 | replaced server | old device token | `SERVER_REPLACED`. |
-| `fasolya_local_server` (local DB role) | the server program itself | `mark_lines_printed`, `approve_online_order`, `cleanup_sync_queue`, `requeue_after_cloud_restore`, `erase_customer_delivery_data`, `fn_sync_checksum`, and the nightly job's parts; every one runs with its own rights (Q12, 0128). The nightly job itself runs as the database owner. Not a login. |
+| `fasolya_local_server` (local DB role) | the server program itself | `mark_lines_printed`, `approve_online_order`, `cleanup_sync_queue`, `requeue_after_cloud_restore`, `erase_customer_delivery_data`, and the sync/print/photo/online-payment helpers; every one runs with its own rights (Q12, 0128). The nightly job and its helpers run as the database owner only (0442). Not a login. |
 | platform admin, supplier, manager, location-limited staff | **do not exist** | See 6.3. |
 
 ## 2. Action inventory and permission matrix
@@ -90,7 +90,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | cancel a payment | cancel_transaction | cancel_payment | once; change goes with its payment | REVERSAL RULE |
 | | correct a payment | correct_transaction [K] | corrections (its write-off too, 0261) | | CORRECTIONS |
 | | return items / refund closed bill | return_items [K], refund_bill [K] | corrections | MONEY BACK order; an open bill's return gives no money back | MONEY BACK, OPEN BILL RULE |
-| Customer debt | find / create / update customer | find_or_create_business_customer, find_or_create_app_business_customer (cloud), update_business_customer | manage_customers | app customer only from a join; remove only without debt | DEBT RULE |
+| Customer debt | find / create / update customer | find_or_create_business_customer, update_business_customer | manage_customers | app customers link through confirmed debt requests (fn_close_debt); remove only without debt | DEBT RULE |
 | | pay back | record_debt_payment [K] | take_payment | ≤ open debt of that bill; cash change < money handed over (0258) | BILL DEBT RULE, CHANGE GIVEN BACK RULE |
 | | forgive | write_off_debt [K] | corrections | ≤ open debt of that bill | |
 | Online order | approve | approve_online_order_cloud (cloud) | online_orders | every line still pending; gift has a gifter | WHO MAY CALL IT |
@@ -131,7 +131,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | mode-switch steps | switch_step | server, active |
 | online order status (hybrid) | set_pending_order_status | server, active, business hybrid (0078, Q10) |
 | print marks (cloud mode) | mark_lines_printed_cloud | server, active |
-| debt check | read_bill_debts (read_bill_joins for older PCs) | server, active |
+| debt check | read_bill_debts | server, active |
 | debt requests for a tablet | list_bill_debts_server, ask_debt_server, remove_debt_request_server | server, active (the PC checked take_payment) |
 | account-deletion list | list_deleted_customers | server, own business |
 | error log push | push_system_errors | server, active |
@@ -179,7 +179,7 @@ test to fail against the current migrations (a real gap; it stays a pgTAP TODO u
 |---|---|---|---|---|---|
 | R2-A1 | A | staff 901 | read `reservation` joined to `reservation_order`, `reservation_transaction`, `booking` (what PostgREST embedding runs) | only 901 rows in every joined table | High |
 | R2-A2 | A | staff 901 | every function that takes an id, called with an id that exists only in 902 vs an id that exists nowhere | same code AND same message text (generated from the catalog, all functions) | Med |
-| R2-A3 | A | staff 901 (manage_customers) | find_or_create_app_business_customer with 902's join id | NOT_FOUND, nothing saved | High |
+| R2-A3 | A | staff 901 (take_payment) | `ask_debt` with 902's join id (supersedes dropped `find_or_create_app_business_customer`, 0440) | NOT_FOUND, nothing saved | High |
 | R2-A4 | A | customer | get_menu(902) | only name, price, section, photos, available flag: no cost, no item_left, no supplier | Med |
 | R2-B1 | B | customer who left | get_my_bill after leave_table; rejoin with the old token | NULL; rejoin works while the bill is open (by design, see G8) | Low |
 | R2-B2 | B | customer | read customer_order_tracking, order_status of another customer | 0 rows | High |
@@ -204,7 +204,7 @@ test to fail against the current migrations (a real gap; it stays a pgTAP TODO u
 | R2-N2 | N | — | customer deletes account after a debt was put on them by join | decide (G5): today business_customer keeps the account's real name | Med |
 | R2-N3 | N | — | every fn_raise message for a customer function contains no phone, address or email | none | Med |
 | R2-O1 | O | staff 901, waiter without manage_menu, anon, customer (dev project only) | upload to `products/902/...`, upload as waiter, list/download as anon, read as customer | refused, refused, refused, allowed | Med |
-| R2-race | M | two sessions | request_chat and block_customer between the same two people; two find_or_create_app_business_customer for one join | no chat after the block; one business_customer (today: second gets a raw unique error, G5) | Med |
+| R2-race | M | two sessions | request_chat and block_customer between the same two people; two concurrent confirmed-debt closes for one guest (`fn_close_debt`; legacy `find_or_create_app_business_customer` dropped in 0440) | no chat after the block; one business_customer | Med |
 
 Every refused test also checks that no row changed (`atk.refused` fingerprints the whole database), and each
 gets its allowed twin (the right login succeeds), as in round 1.
@@ -253,7 +253,7 @@ rights. Proposal: save the owner's user id at sign-up and match on it. Needs you
 **G5. Privacy (needs your decision, nothing is against a written rule except the first point).**
 - DECIDED 2026-11-22, not a bug (owner): the name is kept on purpose so the business always knows who owes it,
   even if the account is deleted before paying (CUSTOMER ACCOUNT DELETION RULE point 4, test L07).
-  - find_or_create_app_business_customer copies the app account's **real name** into `business_customer.name`.
+  - `fn_close_debt` (and formerly `find_or_create_app_business_customer`, dropped in 0440) copies the app account's **real name** into `business_customer.name`.
   The CUSTOMER ACCOUNT DELETION RULE keeps business_customer rows because they hold "a name and phone the
   staff typed themselves", which is not true for this copy, so a deleted customer's real name stays at the
   business forever. Two tablets at the same second also get a raw unique error instead of the same row.

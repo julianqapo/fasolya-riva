@@ -4,8 +4,8 @@
 //                       bucket, each runtime piece (Node.js, PostgreSQL for Windows) the bucket does not hold yet, and the
 //                       installers (Setup.exe, the .debs: what a shop downloads to set up a new PC), then adds the version to
 //                       releases.json and signs it with RELEASE_SIGNING_KEY;
-//   withdraw <version>  marks that version withdrawn in releases.json and signs it again: every shop PC on it goes back to
-//                       the version before by itself (updates.ts).
+//   withdraw <version>  marks that version withdrawn in releases.json and signs it again: every shop PC on it downloads
+//                       the version before and shows a warning so the owner goes back with Update now (updates.ts).
 // Every version is kept: nothing is ever deleted from the bucket. The same version is never published twice (a shop PC that
 // has it would never take the new files). The list is uploaded after the packages, so it never names a file not there yet.
 // Needs: FASOLYA_CLOUD_URL (the Supabase project), SUPABASE_SERVICE_ROLE_KEY (the project's own key, a workflow secret, the

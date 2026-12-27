@@ -35,7 +35,7 @@ export function HelpButton({ help, t, rtl, className, inWindow = false }: { help
   const [seen, setSeen] = useStored(`fasolya:help-seen:${help.page}`, "0");
   const [showButtons, setShowButtons] = useState(false);
   const [entry, setEntry] = useState<{ e: HelpEntry; from: DOMRect } | null>(null);
-  const listed = help.buttons.filter((b): b is HelpEntry => !!b.title && !b.unlisted);   // a mark (HelpMark) has no words to list   // a button that opens a window, or is plain, is not listed
+  const listed = help.buttons.filter((b): b is HelpEntry => !!b.title);   // a mark (HelpMark) has no words to list
   const Next = rtl ? ChevronLeft : ChevronRight;   // points the reading direction
   const viewOnly = useViewOnly();   // a view-only screen says, in its help too, where changes are made
 

@@ -12,14 +12,14 @@ export type Settings = Record<string, string>;
 export type SaveAsk = { action: "save"; provider: ProviderName; testMode: boolean; settings: Settings; secret: string | null };
 export type TestAsk = { action: "test"; provider: ProviderName };
 /** A customer's "Pay online" (0296): the place, the choice, the amount only for "custom", the tap's key and the language of
- *  ZainCash's page. */
+ *  the provider's page. */
 export type StartAsk = { action: "start"; idBusiness: number; choice: "full" | "mine" | "custom"; amount: number | null; requestKey: string;
   language: "en" | "ar" | "ku"; provider: ProviderName };
 /** A customer pays a debt a place put on their account online (0319, ONLINE PAYMENT GATEWAY RULE point 12): the place, the
  *  debt (list_my_debts' id), the amount (null: all of it), the tap's key, the language of the provider's page. */
 export type StartDebtAsk = { action: "start_debt"; idBusiness: number; idDebt: number; amount: number | null; requestKey: string;
   language: "en" | "ar" | "ku"; provider: ProviderName };
-/** Back from ZainCash's page: which try to confirm. */
+/** Back from the provider's page: which try to confirm. */
 export type ConfirmAsk = { action: "confirm"; idBusiness: number; id: number };
 export type Ask = SaveAsk | TestAsk | StartAsk | StartDebtAsk | ConfirmAsk;
 export type Check = "ok" | "refused" | "unreachable";
@@ -76,9 +76,8 @@ export function readAsk(body: unknown): Ask | null {
     let amount: number | null = null;
     if (b.choice === "custom") { amount = id(b.amount); if (!amount) return null; }
     const language = b.language === "ar" || b.language === "syr" ? "ar" : b.language === "ku" ? "ku" : "en";   // no provider's page has Syriac
-    const provider = b.provider === undefined ? "zaincash" : b.provider;   // an app from before FastPay sends none
-    if (!isProvider(provider)) return null;
-    return { action: "start", idBusiness, choice: b.choice, amount, requestKey: b.requestKey, language, provider };
+    if (!isProvider(b.provider)) return null;
+    return { action: "start", idBusiness, choice: b.choice, amount, requestKey: b.requestKey, language, provider: b.provider };
   }
   if (b.action === "start_debt") {
     const idBusiness = id(b.idBusiness), idDebt = id(b.idDebt);
@@ -86,9 +85,8 @@ export function readAsk(body: unknown): Ask | null {
     const amount = b.amount === null || b.amount === undefined ? null : id(b.amount);
     if (b.amount !== null && b.amount !== undefined && !amount) return null;
     const language = b.language === "ar" || b.language === "syr" ? "ar" : b.language === "ku" ? "ku" : "en";
-    const provider = b.provider === undefined ? "zaincash" : b.provider;
-    if (!isProvider(provider)) return null;
-    return { action: "start_debt", idBusiness, idDebt, amount, requestKey: b.requestKey, language, provider };
+    if (!isProvider(b.provider)) return null;
+    return { action: "start_debt", idBusiness, idDebt, amount, requestKey: b.requestKey, language, provider: b.provider };
   }
   if (b.action === "confirm") {
     const idBusiness = id(b.idBusiness), pay = id(b.id);
@@ -98,9 +96,8 @@ export function readAsk(body: unknown): Ask | null {
   const provider = b.provider;
   if (b.action === "test") return { action: "test", provider };
   if (b.action !== "save" || typeof b.testMode !== "boolean") return null;
-  // the settings: exactly this provider's keys; ZainCash's may still come as clientId (an app from before FastPay)
-  const given = (b.settings && typeof b.settings === "object" && !Array.isArray(b.settings) ? b.settings
-    : provider === "zaincash" && typeof b.clientId === "string" ? { client_id: b.clientId } : null) as Record<string, unknown> | null;
+  // the settings: exactly this provider's keys
+  const given = (b.settings && typeof b.settings === "object" && !Array.isArray(b.settings) ? b.settings : null) as Record<string, unknown> | null;
   if (!given) return null;
   const want = SETTINGS[provider];
   if (Object.keys(given).sort().join() !== Object.keys(want).sort().join()) return null;

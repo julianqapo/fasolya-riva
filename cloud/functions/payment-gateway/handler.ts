@@ -34,7 +34,7 @@ const SITE = "https://go.fasolya.com";
  *  QICARD_LIVE_URL), and whether it takes test payments (testPaymentsAllowed). */
 export type Project = { db: Db; url: string; anon: string; live: LiveUrls; testPayments: boolean };
 
-type Owner = { id_business: number; id_staff: number; secret_id: string | null; is_test_mode: boolean | null };
+type Owner = { id_business: number; id_staff: number; secret_id: string | null };
 
 export function paymentGateway({ db, url, anon, live, testPayments }: Project): (req: Request) => Promise<Response> {
   // a business's account with one provider now, with its secret (account.ts; never sent anywhere but to that provider): for

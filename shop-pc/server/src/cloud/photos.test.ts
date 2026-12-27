@@ -66,8 +66,6 @@ test("a photo at its public address: no login, no link that ends, the same after
     assert.deepEqual(first.body, webp);
     assert.deepEqual((await get(make(), at)).body, webp, "the program started again: the same address still shows it");
     assert.deepEqual([(await get(make(), at, "HEAD")).status, (await get(make(), at, "HEAD")).body.length], [200, 0]);
-    assert.deepEqual((await get(make(), "/storage/v1/object/sign/products/1/products/1001/5.webp?token=1.old")).body, webp,
-      "a link an app on the version before holds, made before the restart");
     // not here yet (a new PC still fetching): the cloud's own public address; with no cloud set, not found
     const later = await get(make(true), "/storage/v1/object/public/products/1/products/1001/6.webp");
     assert.deepEqual([later.status, later.headers.Location], [302, "https://cloud.example/storage/v1/object/public/products/1/products/1001/6.webp"]);

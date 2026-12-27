@@ -8,7 +8,7 @@
 -- LOCKS:     none (old rows nobody uses)
 -- CHECKS:    none
 -- CALLED BY: run_daily_jobs
--- ACCESS:    internal, never granted. SET search_path = ''. Granted to fasolya_local_server.
+-- ACCESS:    internal (called by run_daily_jobs as the database owner; never granted). SET search_path = ''.
 -- ERRORS:    none
 
 CREATE FUNCTION public.cleanup_request_keys()

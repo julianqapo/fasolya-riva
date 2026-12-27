@@ -14,7 +14,7 @@
 --            a choice (INVALID_VALUE); a saved account (NOT_FOUND); switching on, a passed check (GATEWAY_NOT_TESTED)
 -- RECORD:    no Log row (the cloud's Log of a hybrid business is read-only, SYNC LOCK GUARD): the row keeps who set it
 --            (id_staff) and when (updated_at)
--- CALLED BY: the owner's Settings → Business page, Online payments card (staff app, on <type>.fasolya.com)
+-- CALLED BY: the owner's Settings → Payments page (staff app, on <type>.fasolya.com)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and staff from the
 --            login, never from inputs (RPC ONLY RULE).
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, LOGIN_AGAIN, BUSINESS_CLOSED, INVALID_VALUE, NOT_FOUND, GATEWAY_NOT_TESTED

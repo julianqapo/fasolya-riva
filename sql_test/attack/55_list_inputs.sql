@@ -89,7 +89,7 @@ INSERT INTO list_checked VALUES
   ('set_pending_order_status', 'the shop PC''s login only, each line only if still waiting: 42_shop_pc_online_orders'),
   ('mark_bill_requests_sent', 'the shop PC''s login only: 52_hybrid_push_and_bill_requests'),
   ('mark_online_payments_taken', 'the shop PC''s login only: 95_pay_online_shop_pc'),
-  ('mark_lines_printed_cloud', 'the shop PC''s login only: 49_printing'), ('get_sync_checksum', 'the shop PC''s login only: 46_sync_checksum'),
+  ('mark_lines_printed_cloud', 'the shop PC''s login only: 49_printing'),
   ('list_bill_history', 'a read of this business only: another business''s bill never matches; at most 5,000: 100_bill_history BH05, BH06'),
   ('list_bill_guests', 'a read of this business only; at most 50: 100_bill_history BH05, BH06'),
   ('list_bill_guests_server', 'the shop PC''s login only, at most 50: 100_bill_history BH07'),

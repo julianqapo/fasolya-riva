@@ -33,32 +33,34 @@ SELECT ok(cardinality(:'lines'::bigint[]) > 0, 'Q12 setup: lines wait to be mark
 SELECT is(atk.run(:'pc', format('SELECT public.mark_lines_printed(902, %L::bigint[])', :'lines')), 'ok', 'Q12 the shop PC marks its printed lines');
 SELECT is((SELECT count(*) FROM public.reservation_order WHERE id_business = 902 AND NOT is_printed), 0::bigint, 'Q12 and they are printed');
 
--- Q12 the other three reach their tables (they answer with their own result or code, never permission denied)
+-- Q12 the other two reach their tables (they answer with their own result or code, never permission denied)
 SELECT is(atk.run(:'pc', 'SELECT public.erase_customer_delivery_data(902, gen_random_uuid())'), 'ok', 'Q12 the shop PC erases a deleted customer''s details');
-SELECT is(atk.run(:'pc', $$SELECT public.fn_sync_checksum('product', 902, '{id,name}')$$), 'ok', 'Q12 the shop PC computes the daily checksum');
 SELECT is(atk.run(:'pc', $$SELECT public.approve_online_order(902, 5001, '[]', 'takeaway', NULL, NULL, NULL, NULL, NULL)$$), 'NO_PERMISSION',
   'Q12 the shop PC''s approval runs its own checks (the waiter has no online_orders permission)');
 
 -- Q12 the nightly job runs as the database owner only, not as this role
 SELECT is(atk.run(:'pc', 'CALL public.run_daily_jobs()'), '42501', 'Q12 the shop PC role cannot start the nightly job');
 \else
-SELECT skip('this database does not let the test switch to fasolya_local_server (hosted Supabase); the shop PC uses it only on its own database', 8);
+SELECT skip('this database does not let the test switch to fasolya_local_server (hosted Supabase); the shop PC uses it only on its own database', 7);
 \endif
 
 -- Q12 guard: every function this role may call runs with its own rights, so a new one can never be refused like the four
 SELECT is((SELECT coalesce(string_agg(p.oid::regprocedure::text, ', '), '') FROM pg_proc p
             WHERE p.pronamespace = 'public'::regnamespace AND has_function_privilege('fasolya_local_server', p.oid, 'EXECUTE')
               AND NOT p.prosecdef), '', 'Q12 guard: no function granted to fasolya_local_server runs with the caller''s rights');
--- and the nightly job is not granted to it (it runs as the database owner): checked in the catalog, so also where the
--- calls above are skipped
+-- and the nightly job and its helpers are not granted to it (they run as the database owner only, 0442): checked in the
+-- catalog, so also where the calls above are skipped
 SELECT is(has_function_privilege('fasolya_local_server', 'public.run_daily_jobs()', 'EXECUTE'), false,
   'Q12 guard: the nightly job is not granted to fasolya_local_server');
--- and no login can call the four
+SELECT is((SELECT count(*) FROM unnest(ARRAY['public.fn_reconcile_find(bigint,text)', 'public.fn_reconcile_fix(bigint,text,bigint)',
+                             'public.make_monthly_snapshots(bigint)', 'public.cleanup_request_keys()', 'public.cleanup_login_attempts()']) f
+            WHERE has_function_privilege('fasolya_local_server', f::regprocedure, 'EXECUTE')), 0::bigint,
+  'Q12 guard: nightly-job helpers are not granted to fasolya_local_server (0442)');
+-- and no login can call the three
 SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing', 'fasolya_payments']) r,
                 unnest(ARRAY['public.mark_lines_printed(bigint,bigint[])', 'public.erase_customer_delivery_data(bigint,uuid)',
-                             'public.fn_sync_checksum(text,bigint,text[])',
                              'public.approve_online_order(bigint,bigint,jsonb,public.order_type,uuid,bigint,text,text,bigint)']) f
-            WHERE has_function_privilege(r, f::regprocedure, 'EXECUTE')), 0::bigint, 'Q12 no login can call the four');
+            WHERE has_function_privilege(r, f::regprocedure, 'EXECUTE')), 0::bigint, 'Q12 no login can call the three');
 
 SELECT * FROM finish();
 ROLLBACK;

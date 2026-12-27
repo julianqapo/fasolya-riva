@@ -104,4 +104,3 @@ export function useApproved(t: T, active: boolean) {
     wasted, setWasted, cancel, busy, problem,
   };
 }
-export type ApprovedState = ReturnType<typeof useApproved>;

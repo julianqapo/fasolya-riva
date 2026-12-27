@@ -74,5 +74,5 @@ ALREADY_A_REVERSAL, CURRENCY_INACTIVE (a cancel that would put money back into a
 ones; anything else UNKNOWN.
 
 ## Known limits
-The receiver is a name; picking a staff member as the receiver (p_id_staff_receiver) waits for the Staff page. Dates show
+The receiver is typed as a name (picking a staff member as `p_id_staff_receiver` is not wired into the form yet). Dates show
 in the business's own time zone (`shared/services/zone.ts`), wherever the device is.

@@ -1,7 +1,6 @@
 {
   "title": "ܒܝܬ ܒܘܫܠܐ",
   "subtitle": "ܡܐܟܘܠܬ̈ܐ ܠܡܒܫܠܘ، ܥܬܝܩܬܐ ܠܘܩܕܡ",
-  "tickets": "ܠܡܒܫܠܘ",
   "filter.label": "ܚܘܐ",
   "filter.all": "ܟܠ",
   "filter.tables": "ܦܬܘ̈ܪܐ",
@@ -9,7 +8,6 @@
   "table": "ܦܬܘܪܐ {n}",
   "takeaway": "ܠܡܫܩܠ {n}",
   "minutes": "{n} ܩ",
-  "late": "ܡܘܚܪܐ",
   "all_ready": "ܟܠ ܡܛܝܒܐ",
   "retry": "ܢܣܝ ܬܘܒ",
   "empty": "ܡܕܡ ܠܝܬ ܠܡܒܫܠܘ ܗܫܐ.",

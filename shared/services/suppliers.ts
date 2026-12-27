@@ -3,7 +3,7 @@
 // a supplier's page through list_supplier_invoices), the stock
 // received on an invoice (product_finish) with what was returned from it (product_finish_movement) and the money paid on it
 // (invoice_transaction), and the functions that change
-// them (create_supplier, update_supplier, create_invoice, create_invoice_with_stock, set_invoice_due_date, receive_stock,
+// them (create_supplier, update_supplier, create_invoice_with_stock, set_invoice_due_date,
 // receive_stock_lines, record_invoice_payment,
 // cancel_invoice_transaction, set_discount, remove_discount). Money is a plain number in its currency (MONEY IS A NUMBER RULE). The page knows
 // only this interface; services.container.ts gives it the Supabase one.
@@ -66,7 +66,7 @@ export type InvoiceLine = {
   quantity: number; total: number; expiry: string | null; barcode: string | null;
 };
 
-export type SuppliersData = { base: Currency; currencies: Currency[]; suppliers: Supplier[] };
+export type SuppliersData = { base: Currency; currencies: Currency[] };
 
 /** The Suppliers table's choices (list_suppliers, TABLE READ RULE). */
 export type SupplierSort = "name" | "email" | "invoices" | "due";
@@ -77,10 +77,8 @@ export type SupplierRow = Supplier & { invoices: number | null };
 export type SupplierPage = { rows: SupplierRow[]; total: number; due: number | null; moneySeen: boolean };
 
 export interface SuppliersDb {
-  /** The suppliers still in use (removed ones left out), those owed money first, and the currencies. */
-  load(): Promise<SuppliersData>;
   /** The base currency and the currencies in use, without the suppliers: the Suppliers page's windows. */
-  currencies(): Promise<Pick<SuppliersData, "base" | "currencies">>;
+  currencies(): Promise<SuppliersData>;
   /** One page of the Suppliers table, sorted, searched and counted by the database (list_suppliers, TABLE READ RULE).
    *  Errors: NO_PERMISSION (sort by invoices or what is owed without a money permission), INVALID_VALUE. */
   page(q: SupplierQuery): Promise<SupplierPage>;
@@ -97,16 +95,11 @@ export interface SuppliersDb {
   /** Sets, moves or clears an invoice's due day ("YYYY-MM-DD" or null). Errors: NOT_FOUND, INVALID_VALUE (a day outside 2000
    *  to 2199), SUPPLIER_REMOVED, NO_PERMISSION. */
   setDueDate(idInvoice: number, dueDate: string | null): Promise<void>;
-  /** The supplier's invoices, newest first. */
-  invoices(idSupplier: number): Promise<Invoice[]>;
   /** One invoice with its discount, its lines (each with its returns and whether anything ever left it) and its money. Its
    *  lines are corrected, returned or deleted with the stock functions (InventoryDb: correct, loss "returned_to_supplier",
    *  removeBatch, cancelMovement), from the invoice on the supplier's page (owner, 2026-12-19). */
   invoice(id: number): Promise<InvoiceDetail>;
   stockProducts(): Promise<StockProduct[]>;
-  /** Opens an invoice in one currency, at today's rate, with its due day ("YYYY-MM-DD") or none. Errors: NOT_FOUND (an
-   *  inactive supplier), RATE_MISSING, INVALID_VALUE (a day outside 2000 to 2199). */
-  addInvoice(requestKey: string, idSupplier: number, idCurrency: number, dueDate?: string | null): Promise<number>;
   /** A supplier's whole paper in one go: the invoice and every line on it, all or nothing (create_invoice_with_stock).
    *  Returns the invoice. Errors: NOT_FOUND (an inactive supplier, a product or section gone), RATE_MISSING, INVALID_VALUE,
    *  NEGATIVE_VALUE, NAME_REQUIRED, NO_PERMISSION (a new product without the menu permission), PRODUCT_IS_PREPARED,
@@ -115,9 +108,6 @@ export interface SuppliersDb {
   /** More lines on an invoice already open, all or nothing (receive_stock_lines); returns each line's product (a new one too)
    *  and batch, in the order sent. Errors: those of addInvoiceWithStock, SUPPLIER_REMOVED (a removed supplier's invoice). */
   receiveLines(requestKey: string, idInvoice: number, lines: InvoiceLine[]): Promise<{ idProduct: number; idProductFinish: number }[]>;
-  /** One batch on the invoice: the total from the supplier's paper (MINIMUM INPUT RULE: only the user knows it).
-   *  Errors: PRODUCT_IS_PREPARED, NEGATIVE_VALUE, NOT_FOUND, INVALID_VALUE, SUPPLIER_REMOVED (a removed supplier's invoice). */
-  receive(requestKey: string, idInvoice: number, idProduct: number, quantity: number, totalCost: number, expiry: string | null): Promise<void>;
   /** Errors: NEGATIVE_VALUE, INVALID_VALUE (a method for a write-off, none for money), OVERPAY, REFUND_TOO_BIG,
    *  INSUFFICIENT_FUNDS (not enough cash in the drawer), RATE_MISSING, SUPPLIER_REMOVED (a removed supplier's invoice). */
   pay(requestKey: string, idInvoice: number, type: InvoiceMoneyType, amount: number, idCurrency: number, method: PaymentMethod | null,

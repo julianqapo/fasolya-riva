@@ -10,7 +10,7 @@ Tick each line for the page you changed. A line that fails is a bug, not a note.
 ## 1. Runs by itself before every commit (`npm run check`, the git hook)
 - [ ] Every theme fills every colour, and every text pair passes contrast (4.5:1 text, 3:1 input borders).
 - [ ] Every translation folder has en, ar, syr and ku with the same keys, none empty.
-- [ ] Every button, link and tappable thing has help, explained in all four languages; no help left for a gone button.
+- [ ] Every button, link and tappable thing has a `data-help` mark (explained in the page's "How do I …?" questions or marked `obvious`), in all four languages; no help left for a gone button.
 - [ ] Every page has a subtitle and every window an icon and a "where you are" line (the type check refuses otherwise).
 - [ ] Style files use only tokens (no raw colors or shadows), logical sides, no `transition: all`; no on-screen text over 140 characters outside
       help; every page folder
@@ -45,7 +45,6 @@ computer 1280×800, 1440×900, 1920×1080; a short screen 1366×600.
 - [ ] Every size, phones included: the page itself never scrolls (measure: the page's scroll height equals the
       screen's height); each part scrolls inside itself; adding rows to one part
       never moves another.
-- [ ] Every part collapses to its title and opens again; the others take the space; the choice is remembered.
 - [ ] The sidebar collapses to icons and back; it starts open (a sideways tablet too); upright a tablet always shows icons.
 - [ ] Phone: the main actions sit in the bottom bar or the sheet's footer, reachable with the thumb.
 - [ ] Touch targets at least 48px on phone and tablet.
@@ -92,9 +91,9 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Keyboard only: Tab reaches every control in a sensible order, each with a visible focus ring.
 - [ ] Escape closes only the top window; focus returns to the button that opened it; Tab stays inside a window.
 - [ ] Screen reader (VoiceOver on iPhone and Mac, TalkBack on Android): every icon button says what it does
-      ("Collapse: Waiting", "Call 0750…"); a window is announced with its title; toasts are read; statuses are words.
+      ("Collapse the sidebar", "Call 0750…"); a window is announced with its title; toasts are read; statuses are words.
 - [ ] Browser zoom 200% and the device's large text: nothing overlaps or is cut off.
-- [ ] The help ("?") explains the page and every button; buttons that cannot be undone carry a red warning.
+- [ ] The help ("?") opens the page's "How do I …?" questions in `HelpPanel` (CLAUDE.md section 7, HELP IS QUESTIONS); steps that cannot be undone carry a red warning.
 
 ## 7. Failures (CLAUDE.md section 9)
 - [ ] Offline (DevTools > Network > Offline): a clear message with Try again; it recovers by itself when back.

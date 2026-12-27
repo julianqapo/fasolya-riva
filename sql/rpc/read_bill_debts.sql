@@ -3,8 +3,8 @@
 -- RUNS ON:   cloud only
 -- PURPOSE:   DEBT CONFIRMED FIRST RULE, hybrid (0235): the shop PC reads the debt requests of one of its bills, read only,
 --            when closing it on a debt the customer confirmed: its database answered DEBT_NEEDS_INTERNET, and the call runs
---            once more with this answer in app.bill_debts (rpc/fn_debt_request_read_local.sql). Replaces read_bill_joins
---            for this (kept for shop PCs on an older version).
+--            once more with this answer in app.bill_debts (rpc/fn_debt_request_read_local.sql). Replaced legacy read_bill_joins
+--            (dropped in 0440).
 -- INPUTS:    the bill
 -- OUTPUT:    [{"id", "status", "id_customer", "name", "phone", "amount"}]; name and phone only on a confirmed request
 -- TABLES:    debt_request, join_table (read)

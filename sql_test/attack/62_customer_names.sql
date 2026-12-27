@@ -27,19 +27,36 @@ SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.update_business_custome
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.update_business_customer(%s, 'ahmed karim', NULL, NULL, false, true)$$, :karim), 'N35 setup: Ahmed Karim is removed');
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.find_or_create_business_customer('Ahmed Karim', NULL)$$, 'N35 the name of a removed customer can be given again');
 
--- an app customer linked from a join: the account's name, unless taken; then staff type the full name
+-- an app customer linked from a confirmed debt request: the account's name, unless taken; then staff type the full name
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.find_or_create_business_customer('customer C1', NULL)$$, 'N35 setup: a customer by hand with c1''s account name');
-SELECT atk.refused(atk.staff(901, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c1')), 'CUSTOMER_NAME_TAKEN', 'N35 an app customer whose account name is in use');
-SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.find_or_create_app_business_customer(%s, 'Ahmed')$$, atk.ctx('join_c1')), 'CUSTOMER_NAME_TAKEN', 'N35 an app customer given a typed name in use');
-SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.find_or_create_app_business_customer(%s, %L)$$, atk.ctx('join_c1'), repeat('x', 201)), 'INVALID_VALUE', 'N35 a typed name of 201 letters');
-SELECT atk.val(atk.staff(901, 5003), format($$SELECT public.find_or_create_app_business_customer(%s, '  Customer C1 Saleh ')$$, atk.ctx('join_c1'))) ->> 'id' AS c1 \gset
+SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.ask_debt(%s, 1500)', atk.ctx('join_c1'))) ->> 'id')::bigint AS req1 \gset
+SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true, 5001)', :req1), 'N35 setup: c1 confirms 1,500 debt');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'debt', p_id_debt_request => %s)$$, :req1), 'CUSTOMER_NAME_TAKEN', 'N35 an app customer whose account name is in use');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'debt', p_id_debt_request => %s, p_name => 'Ahmed')$$, :req1), 'CUSTOMER_NAME_TAKEN', 'N35 an app customer given a typed name in use');
+SELECT atk.refused(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'debt', p_id_debt_request => %s, p_name => %L)$$, :req1, repeat('x', 201)), 'INVALID_VALUE', 'N35 a typed name of 201 letters');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5000, 'debt', p_id_debt_request => %s, p_name => '  Customer C1 Saleh ')$$, :req1), 'N35 the app customer is linked under the full name staff typed');
+SELECT id AS c1 FROM public.business_customer WHERE id_business = 901 AND id_customer = atk.c(1) AND NOT is_deleted \gset
 SELECT is((SELECT name || '|' || id_customer FROM public.business_customer WHERE id_business = 901 AND id = :c1),
-          'Customer C1 Saleh|' || atk.c(1), 'N35 the app customer is linked under the full name staff typed');
--- found again by the account, whatever name is typed the second time
-SELECT is((atk.val(atk.staff(901, 5003), format($$SELECT public.find_or_create_app_business_customer(%s, 'Ahmed')$$, atk.ctx('join_c1'))) ->> 'id')::bigint, :c1::bigint,
-          'N35 the linked app customer is found again, not refused');
-SELECT is((atk.val(atk.staff(901, 5003), format('SELECT public.find_or_create_app_business_customer(%s)', atk.ctx('join_c2'))) ->> 'id') IS NOT NULL, true,
+          'Customer C1 Saleh|' || atk.c(1), 'N35 linked row saved under the typed full name');
+-- found again by the account on a later visit, whatever name is typed the second time
+SELECT (atk.val(atk.staff(901, 5003), $$SELECT public.open_bill(gen_random_uuid(), 5000, 'on_site')$$) ->> 'id_reservation')::bigint AS b1b \gset
+SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.send_order(gen_random_uuid(), %s, ''[{"id_product":5000,"quantity":1}]'')', :b1b), 'N35 setup: second bill for c1');
+SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.join_reservation(901, %s, %L)', :b1b, (SELECT join_token FROM public.reservation WHERE id_business = 901 AND id = :b1b)), 'N35 setup: c1 joins second bill');
+SELECT id AS j1b FROM public.join_table WHERE id_business = 901 AND id_reservation = :b1b AND id_customer = atk.c(1) AND NOT is_discharged \gset
+SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.ask_debt(%s, 1500)', :j1b)) ->> 'id')::bigint AS req1b \gset
+SELECT atk.allowed(atk.cust(atk.c(1)), format('SELECT public.answer_debt_request(901, %s, true, 5001)', :req1b), 'N35 setup: c1 confirms second debt');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), %s, 'debt', p_id_debt_request => %s, p_name => 'Ahmed')$$, :b1b, :req1b),
+          'N35 the linked app customer is found again on a later debt, not refused');
+SELECT is((SELECT count(*) FROM public.business_customer WHERE id_business = 901 AND id_customer = atk.c(1) AND NOT is_deleted), 1::bigint,
+          'N35 still one business_customer row for c1');
+-- an app customer whose account name is free keeps it
+SELECT (atk.val(atk.cust(atk.c(2)), $$SELECT public.add_contact('07733333333')$$) ->> 'id')::bigint AS ph2 \gset
+SELECT (atk.val(atk.staff(901, 5003), format('SELECT public.ask_debt(%s, 1500)', atk.ctx('join_c2'))) ->> 'id')::bigint AS req2 \gset
+SELECT atk.allowed(atk.cust(atk.c(2)), format('SELECT public.answer_debt_request(901, %s, true, %s)', :req2, :ph2), 'N35 setup: c2 confirms debt');
+SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5001, 'debt', p_id_debt_request => %s)$$, :req2),
           'N35 an app customer whose account name is free keeps it');
+SELECT is((SELECT name FROM public.business_customer WHERE id_business = 901 AND id_customer = atk.c(2) AND NOT is_deleted), 'Customer c2',
+          'N35 c2 kept their account name');
 
 -- the table itself refuses a look-alike, past every function (DATABASE IS THE GATE RULE)
 SELECT throws_ok(format('INSERT INTO public.business_customer (id_business, name) VALUES (901, %L)', n), '23505', NULL, 'N35 table: ' || why)

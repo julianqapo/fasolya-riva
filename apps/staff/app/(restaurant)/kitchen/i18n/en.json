@@ -1,7 +1,6 @@
 {
   "title": "Kitchen",
   "subtitle": "Dishes to cook, oldest first",
-  "tickets": "To cook",
   "filter.label": "Show",
   "filter.all": "All",
   "filter.tables": "Tables",
@@ -9,7 +8,6 @@
   "table": "Table {n}",
   "takeaway": "Takeaway {n}",
   "minutes": "{n} min",
-  "late": "late",
   "all_ready": "All ready",
   "retry": "Try again",
   "empty": "Nothing to cook right now.",

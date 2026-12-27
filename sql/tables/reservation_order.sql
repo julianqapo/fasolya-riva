@@ -48,10 +48,9 @@
 --      An item to go on an on-site bill carries the note "to go".)
 --     Type: bigint.
 --   id_product                    (bigint) the product; never changes
---   -quantity (NUMERIC(14,3), > 0, in Product.unit. Decimal because a line can be
---              sold by weight or volume, e.g. 0.5 kg, and a fraction is also allowed for
---              piece, portion and tray (owner, 2026-11-24, product.unit). It must match
---              the decimal movement quantities it takes from stock.)
+--   -quantity (NUMERIC(14,3), > 0, in Product.unit. Whole numbers for 'piece' (0366, UNIT RULE;
+--              trg_reservation_order_quantity_whole); decimals allowed for 'kg' and 'litre', e.g. 0.5 kg.
+--              It must match the movement quantities it takes from stock.)
 --   -price_buy  (numeric(22,6) (UNIT COST RULE, 0349), NOT NULL, BASE currency, per unit. What one unit cost us. Set ONLY by fn_place_order_line
 --               (LINE PRICE RULE): the batch's cost_base, or product_prep.cost for a prepared product.
 --               correct_batch changes it to the corrected batch's new cost_base (BATCH CORRECTION RULE);

@@ -24,10 +24,10 @@ Built:
 - [Dashboard](staff/(restaurant)/dashboard/README.md) — today at a glance as cards (sales, owed to suppliers, owed by customers, floor, kitchen, online orders, latest changes), each opening its page (the restaurant's home)
 - [Kitchen](staff/(restaurant)/kitchen/README.md) — every dish still to cook, a ticket per table, oldest first; tap a dish or All ready
 - [Floor](staff/(restaurant)/floor/README.md) (Wants bill, Reserved, Move) — every table and takeaway bill as a card; tap to open or continue a bill; add or change a table in a window
-- [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live; follow approved ones to delivered or cancel them (dev database)
+- [Online orders](staff/(shared)/online-orders/README.md) — approve or reject app orders, leave items out with a reason, live; follow approved ones to delivered or cancel them
 - [Bookings](staff/(restaurant)/bookings/README.md) — a day's bookings as a sorted table beside the one picked; deposits, arrival, cancel (windows)
 - [Staff](staff/(shared)/staff/README.md) — the team beside the chosen person; Can log in and each permission a switch saved at once
-- [Settings](staff/(shared)/settings/README.md) — Currencies (a sorted table beside the one picked, rates), Business (where it is, the owner's POS login, online payments with the business's own ZainCash account, the shop PC: approve it, switch to it; closing it), Notes (saved order notes)
+- [Settings](staff/(shared)/settings/README.md) — four tabs: General (where it is, your link & search listing, the owner's POS login, the shop PC: approve it, switch to it, updates; closing the business), Preferences (theme, language, notifications), Currencies (a sorted table beside the one picked, rates), Payments (the business's own ZainCash, FastPay or Qi Card accounts); saved order notes live on Menu
 - [Change history](staff/(shared)/logs/README.md) — who changed what and when, as a sorted table 50 at a time; by period and person; each change field by field
 - [Printers](staff/(shared)/printers/README.md) — which printer prints which section, as a sorted table beside the printer picked; the sections no printer prints; the one that prints bills and receipts; the one "Print cancelled dishes" switch
 - [Reports](staff/(shared)/reports/README.md) — four cards (sales of a period, cash, what you owe and are owed) over the month-end table (reads only)
@@ -41,8 +41,7 @@ Built:
 - [Reservation History](staff/(shared)/history/README.md) — every closed bill as a sorted table filtered by paid / unpaid, a name, days, total, dish or a customer's scanned QR code, beside the one picked: who joined, items, payments and debts (read only)
 - [Menu](staff/(shared)/menu/README.md) — sections as chips, every product in a table sorted by any column and loaded 50 at a time, prices, kitchen costs, on sale, photos (up to 3, turned, cropped square and coloured in the photo editor first)
 
-**Planned: the restaurant (owner's list, 2026-11-26; the restaurant is built first, CLAUDE.md Build order).**
-Each line becomes a link to its README when the page is built.
+Built for restaurants (all pages above); hotel, clinic and retailer pages come later (CLAUDE.md Build order, pending-issues.md).
 
 ## Customer app pages (`apps/customer/`)
 
@@ -95,7 +94,7 @@ Add one line per component: `- [Name](shared/ui/<component>.md) — what it does
 - [Motion tokens and base styles](shared/ui/motion.md) — every duration and easing, the font, page colors and the 0.25s theme change
 - [Languages and direction](shared/ui/i18n.md) — the four languages, right to left, the translate function with type words, money and dates, the key check
 - [Test checklist](shared/ui/test-checklist.md) — what every screen must pass: automatic checks, themes, layouts, languages, motion, accessibility, failures; and its last run
-- [Components and providers](shared/ui/components.md) — the shell (Blanc side menu, Apple top bar, phone tab bar, Install app), the install guide and banner, the offline screen and New version ready, Tile strip (segmented switch), the user card's look window, Modal (light opening, modals on top), Notifications (the bell's cards), Table (sorts by its headings, 50 rows at a time, loaded of total, pages joined once each by joinPage), Help button, Help panel (the movable "How do I…?" help, docked beside an open window by help-dock), Button, Back link, Search field, Checkbox, Section title, Icon, Monogram badge, Panel (scrolls inside, collapses), Input, Password rules (the ticking password checklist), Progress bar (percentage and time left), StatusPill, AnimatedNumber, ListRow, Toast, Skeleton, Tilt; Photo editor (crop, turn, looks: the Menu's photos and the customer's own) and its maths (photo-edit.ts); appearance, language, reduce-animations and screen-size providers
+- [Components and providers](shared/ui/components.md) — the shell (Blanc side menu, Apple top bar, phone tab bar, Install app), the install guide and banner, the offline screen and New version ready, Tile strip (segmented switch), the user card's look window, Modal (light opening, modals on top), Notifications (the bell's cards), Table (sorts by its headings, 50 rows at a time, loaded of total, pages joined once each by joinPage), Help button, Help panel (the movable "How do I…?" help, docked beside an open window by help-dock), Button, Back link, Search field, Checkbox, Section title, Icon, Monogram badge, Input, Password rules (the ticking password checklist), Progress bar (percentage and time left), StatusPill, AnimatedNumber, ListRow, Toast, Skeleton; Photo editor (crop, turn, looks: the Menu's photos and the customer's own) and its maths (photo-edit.ts); appearance, language, reduced-motion (`prefers-reduced-motion`) and screen-size providers
 
 ## Services (`shared/services/`)
 
@@ -121,11 +120,11 @@ Add one line per service interface: `- [Name](shared/services/<service>.md) — 
 - [Menu](shared/services/menu.md) — sections, products, prices, kitchen costs, what is on sale and why not; Supabase version, tested on real rows
 - [Shop PC](shared/services/shop-pc.md) — the owner's Shop PC card (approve, reject, switch, go back to the cloud during a switch, move back to the cloud) and the shop PC's setup page; Supabase version, tested on real rows
 - [Push](shared/services/push.md) — notifications on this device: on, off, following whoever signs in; Supabase version, tested on real rows
-- [Admin](shared/services/admin.md) — the admin app's login (email code, a fresh code for a change) and one call per `admin_*` function; Supabase only, its tests skipped until the functions are on the development database
+- [Admin](shared/services/admin.md) — the admin app's login (email code, a fresh code for a change) and one call per `admin_*` function; Supabase only, tested on `fasolya_dev_cloud` (`supabase/admin.int.test.ts`)
 
 ## Cloud functions (`cloud/functions/`)
 
-- [Cloud functions](../cloud/functions/README.md) — `staff-login`, the signing function for staff logins; `customer-api`; `customer-signup`, a customer account made with Face ID and no email; `push-sender`, the push notifications; `payment-gateway`, a business's own ZainCash, FastPay or Qi Card account, checked with the provider and its secret kept in the Vault; `payment-sweep`, every minute asks the provider about online payments whose customer never came back
+- [Cloud functions](../cloud/functions/README.md) — `staff-login`, the signing function for staff logins; `customer-api`; `customer-signup`, a customer account made with Face ID and no email; `push-sender`, the push notifications; `shop-pc-dns`, the shop PC's DNS records and Let's Encrypt challenge; `payment-gateway`, a business's own ZainCash, FastPay or Qi Card account, checked with the provider and its secret kept in the Vault; `payment-sweep`, every minute asks the provider about online payments whose customer never came back; `admin-alert-sender`, emails and pushes admin alerts
 - [Email templates](../cloud/email-templates/README.md) — the 6-digit code emails, each in the person's own language, and the code that adds an email to a Face ID account
 
 ## Shop PC (`shop-pc/`)

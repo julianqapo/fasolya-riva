@@ -1,11 +1,11 @@
 -- set_online_payment_ref(p_id_business bigint, p_id bigint, p_ref text) RETURNS void
 --
 -- RUNS ON:   cloud only
--- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 6: ZainCash accepted the start of a try and gave its own id for it; the
+-- PURPOSE:   ONLINE PAYMENT GATEWAY RULE point 6: the payment provider (ZainCash, FastPay or Qi Card) accepted the start of a try and gave its own id for it; the
 --            payment-gateway cloud function keeps it on the try, so the try can later be asked about (and a confirmation
 --            that comes twice is the same payment: UNIQUE (id_business_payment_gateway, provider_ref)).
 -- INPUTS:    p_id_business, p_id   the try (from start_online_payment's answer)
---            p_ref                 ZainCash's transaction id
+--            p_ref                 the provider's transaction id
 -- OUTPUT:    none
 -- TABLES:    customer_online_payment (update)
 -- LOCKS:     the business lock (pg_advisory_xact_lock, 0435), then the try (FOR UPDATE), then its bill (FOR UPDATE, 0361;
@@ -34,7 +34,7 @@ AS $$
 DECLARE p record;
 BEGIN
   IF p_ref IS NULL OR pg_catalog.char_length(p_ref) NOT BETWEEN 1 AND 100 THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'ZainCash''s id is 1 to 100 characters', 'customer_online_payment', p_id);
+    PERFORM public.fn_raise('INVALID_VALUE', 'the provider''s id is 1 to 100 characters', 'customer_online_payment', p_id);
   END IF;
   -- business lock first (0435): matches finish_online_payment (0407), bill writers and switch_step
   PERFORM pg_catalog.pg_advisory_xact_lock(p_id_business);
@@ -43,7 +43,7 @@ BEGIN
     PERFORM public.fn_raise('NOT_FOUND', 'no such online payment', 'customer_online_payment', p_id);
   END IF;
   IF p.status <> 'pending' OR p.provider_ref IS NOT NULL THEN
-    PERFORM public.fn_raise('INVALID_VALUE', 'this try already has ZainCash''s id or is finished', 'customer_online_payment', p_id);
+    PERFORM public.fn_raise('INVALID_VALUE', 'this try already has the provider''s id or is finished', 'customer_online_payment', p_id);
   END IF;
   -- the bill, after the try (0361): the table's guard counts its money under this lock
   PERFORM 1 FROM public.reservation WHERE id_business = p_id_business AND id = p.id_reservation FOR UPDATE;

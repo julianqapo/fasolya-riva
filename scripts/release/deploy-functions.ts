@@ -1,8 +1,8 @@
 // scripts/release/deploy-functions.ts — uploads every cloud function in cloud/functions/ to a Supabase project (CLAUDE.md
 // section 2, Releases and updates): run by the release workflow right after that project's migrations, first on the
-// development project, then on production; and on the development project by every push to main that changes a function
-// or a migration (.github/workflows/dev-database.yml, when its "dev" environment holds SUPABASE_ACCESS_TOKEN). Why: the cloud runs its own uploaded copy of each function, and a push to main
-// never changes it; uploaded by hand, a fixed function stayed old on the cloud. Example: staff-login kept refusing
+// development project, then on production; and on the development project by every push to dev that changes a function
+// or a migration (.github/workflows/dev-database.yml, when its "dev" environment holds SUPABASE_ACCESS_TOKEN). Why: the cloud runs its own uploaded copy of each function, and a push to dev
+// never changes it on its own; uploaded by hand, a fixed function stayed old on the cloud. Example: staff-login kept refusing
 // restaurant.localhost after its fix was committed, because nobody uploaded it.
 // Each function is sent with every file it imports, also from another function's folder (customer-signup uses
 // customer-api/api.ts), named from cloud/functions/, through Supabase's Management API.
@@ -78,7 +78,6 @@ if (process.argv[1]?.endsWith("deploy-functions.ts")) {
   const which = process.argv[2];
   const token = process.env.SUPABASE_ACCESS_TOKEN;
   const ref = which === "dev" ? DEV_REF : which === "production" ? process.env.FASOLYA_PROD_PROJECT_REF : undefined;
-  if (which === "production" && !ref) { console.log("No production project yet (before launch): skipped."); process.exit(0); }
   if (!ref || !token) { console.error("usage: node scripts/release/deploy-functions.ts <dev|production>, with SUPABASE_ACCESS_TOKEN set"); process.exit(2); }
   if (which === "production" && ref === DEV_REF) { console.error("refusing: FASOLYA_PROD_PROJECT_REF is the development project"); process.exit(2); }
   deployAll(ref, token).then((d) => console.log(`${which}: uploaded ${d.join(", ")}`), (e) => { console.error((e as Error).message); process.exit(1); });

@@ -22,9 +22,9 @@ import { supabasePush } from "./push.ts";
 import { browserKeyStore, lock, myKeys, open as openMessage, publicText, safetyCode, type KeyStore } from "../chat-lock.ts";
 
 /** Runs one customer write through the cloud API, as the signed-in customer. */
-export type Api = <R = Record<string, unknown>>(fn: string, args?: Record<string, unknown>) => Promise<R>;
+type Api = <R = Record<string, unknown>>(fn: string, args?: Record<string, unknown>) => Promise<R>;
 
-export function customerApi(client: SupabaseClient, functionsUrl: string, publishableKey: string): Api {
+function customerApi(client: SupabaseClient, functionsUrl: string, publishableKey: string): Api {
   return async (fn, args = {}) => {
     const token = (await deviceLogin(client))?.access_token;
     if (!token) throw new DbError("LOGIN_AGAIN");
@@ -41,7 +41,7 @@ export function customerApi(client: SupabaseClient, functionsUrl: string, publis
 }
 
 /** The customer's account as the database gives it (get_my_profile), or null before the name step. */
-export function profileFrom(row: Record<string, unknown> | null): Profile | null {
+function profileFrom(row: Record<string, unknown> | null): Profile | null {
   if (!row || !row.id) return null;
   const mode = row.color_mode === "light" || row.color_mode === "dark" ? row.color_mode : "system";
   const language = ["en", "ar", "syr", "ku"].includes(row.language as string) ? row.language as Profile["language"] : null;
@@ -274,7 +274,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       return ((await call<Record<string, unknown>[]>("list_my_debts")) ?? []).map((d) => ({ id: Number(d.id), idBusiness: Number(d.id_business),
         placeName: String(d.business_name ?? ""), amount: Number(d.amount ?? 0), stillOwed: Number(d.still_owed ?? 0),
         currency: currencyFrom(d.currency as Record<string, unknown>), status: d.status as "pending", createdAt: String(d.created_at),
-        payMethods: Array.isArray(d.pay_methods) ? (d.pay_methods as PayMethod[]) : [] }));   // before 0319: only at the place
+        payMethods: (d.pay_methods as PayMethod[]) ?? [] }));
     },
     async answerDebt(d, confirm) { await api("answer_debt", { p_id_business: d.idBusiness, p_id_debt_confirmation: d.id, p_confirm: confirm }); },
     async payDebt(d, amount, requestKey, language, method) {
@@ -335,12 +335,11 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       const r = await call<Record<string, unknown> | null>("get_my_bill", { p_id_business: idBusiness });
       return r ? { idReservation: Number(r.id_reservation), joinToken: String(r.join_token), table: (r.place as string | null) ?? null, since: String(r.since),
         askedAt: (r.bill_requested_at as string | null) ?? null, total: Number(r.final_total ?? r.total ?? 0), paid: Number(r.paid ?? 0),
-        myTotal: Number(r.my_total ?? 0),   // before 0292 runs on this database: 0, and no line is mine
+        myTotal: Number(r.my_total ?? 0),
         lines: ((r.lines as Record<string, unknown>[]) ?? []).map((l) => ({ idProduct: Number(l.id_product), quantity: Number(l.quantity),
           price: Number(l.price ?? 0), mine: l.mine === true })),
-        payOnline: r.pay_online === true,   // before 0296 runs on this database: no Pay online
-        // before 0299: only ZainCash existed, so Pay online meant ZainCash
-        payMethods: Array.isArray(r.pay_methods) ? (r.pay_methods as PayMethod[]) : r.pay_online === true ? ["zaincash"] : [],
+        payOnline: r.pay_online === true,
+        payMethods: Array.isArray(r.pay_methods) ? (r.pay_methods as PayMethod[]) : [],
         online: ((r.online as Record<string, unknown>[]) ?? []).map((o) => ({ id: Number(o.id), amount: Number(o.amount),
           status: String(o.status) as OnlinePayment["status"], at: String(o.paid_at ?? o.created_at) })),
         payAmounts: amounts(r.pay_amounts) } : null;
@@ -408,12 +407,12 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
 
 const words = (v: unknown) => (v ?? null) as Line["product"];
 
-export function placeRefFrom(b: Record<string, unknown>): PlaceRef {
+function placeRefFrom(b: Record<string, unknown>): PlaceRef {
   return { id: Number(b.id), slug: String(b.slug), name: String(b.name), currency: currencyFrom(b.currency as Record<string, unknown>) };
 }
 
 /** list_my_orders: the waiting lines grouped per checkout (order_group), the approved orders, and the places. */
-export function myOrdersFrom(r: Record<string, unknown> | null): MyOrders {
+function myOrdersFrom(r: Record<string, unknown> | null): MyOrders {
   const groups = new Map<string, MyOrders["waiting"][number]>();
   for (const w of ((r?.waiting as Record<string, unknown>[]) ?? [])) {
     const key = String(w.order_group);
@@ -435,23 +434,23 @@ export function myOrdersFrom(r: Record<string, unknown> | null): MyOrders {
   };
 }
 
-export function visitFrom(v: Record<string, unknown>): Visit {
+function visitFrom(v: Record<string, unknown>): Visit {
   return { place: placeRefFrom({ id: v.id_business, slug: v.slug, name: v.name, currency: v.currency }), idReservation: Number(v.id_reservation),
     closedAt: String(v.closed_at), type: v.order_type as "on_site", table: (v.place as string | null) ?? null, total: Number(v.final_total ?? 0),
     lines: ((v.lines as Record<string, unknown>[]) ?? []).map((l) => ({ product: words(l.product), quantity: Number(l.quantity), price: Number(l.price ?? 0) })),
     myDebt: Number(v.my_debt ?? 0), myOwed: Number(v.my_owed ?? 0) };
 }
 
-export function chatFrom(c: Record<string, unknown>): Chat {
+function chatFrom(c: Record<string, unknown>): Chat {
   return { id: Number(c.id), status: c.status as "requested", askedByMe: !!c.asked_by_me, idJoin: Number(c.id_join_table), nickname: String(c.nickname),
     table: c.table_number == null ? null : String(c.table_number) };
 }
 
-export function currencyFrom(c: Record<string, unknown> | null | undefined): Currency {
+function currencyFrom(c: Record<string, unknown> | null | undefined): Currency {
   return { code: String(c?.code ?? ""), symbol: String(c?.symbol ?? "") };
 }
 
-export function placeInfoFrom(slug: string, r: Record<string, unknown>): PlaceInfo {
+function placeInfoFrom(slug: string, r: Record<string, unknown>): PlaceInfo {
   const city = (r.location as { city?: Record<string, string> } | null)?.city;
   return { id: Number(r.id), slug, name: String(r.name), type: String(r.type), isClosed: !!r.is_closed, takesOrders: !!r.takes_orders,
     city: city ? { en: city.name_en, ar: city.name_ar, syr: city.name_syr, ku: city.name_ku } : null,
@@ -477,21 +476,21 @@ export async function readSearchListings(url: string, publishableKey: string, ms
   return ((data ?? []) as { slug: string; updated_at: string }[]).map((r) => ({ slug: r.slug, updatedAt: r.updated_at }));
 }
 
-export function dishFrom(d: Record<string, unknown>): Dish {
+function dishFrom(d: Record<string, unknown>): Dish {
   return { id: Number(d.id), idSection: Number(d.id_menu), section: d.section as Dish["section"], name: d.name as Dish["name"],
     description: (d.description as Dish["description"]) ?? null, price: Number(d.price ?? 0), available: d.available !== false,
     photos: (d.photos as string[] | null) ?? [] };
 }
 
 /** A place as search_businesses gives it. */
-export function placeFrom(r: Record<string, unknown>): Place {
+function placeFrom(r: Record<string, unknown>): Place {
   const city = (r.location as { city?: Record<string, string> } | null)?.city;
   return { id: Number(r.id), slug: String(r.slug), name: String(r.name), type: String(r.type), takesOrders: !!r.takes_orders,
     pinned: !!r.is_favourite, distanceKm: r.distance_km == null ? null : Number(r.distance_km),
     city: city ? { en: city.name_en, ar: city.name_ar, syr: city.name_syr, ku: city.name_ku } : null };
 }
 
-/** get_my_bill's pay_amounts (0339): what each Pay online choice charges, as the database counts it; null before 0339. */
+/** get_my_bill's pay_amounts (0339): what each Pay online choice charges, as the database counts it. */
 function amounts(v: unknown): { pending: number; left: number; mine: number } | null {
   if (!v || typeof v !== "object") return null;
   const a = v as Record<string, unknown>;

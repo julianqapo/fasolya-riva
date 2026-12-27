@@ -31,7 +31,7 @@
 import { openClient } from "../database/db.ts";
 import type { Cloud } from "../cloud/cloud.ts";
 
-/** How far the copy is: rows copied of all it brings (total: from the cloud's list, null from a cloud older than 0162),
+/** How far the copy is: rows copied of all it brings (total: summed per table via download_rows p_count: true, 0329),
  *  and the tables done, for the setup page's percentage. */
 export type Progress = { table: string; tablesDone: number; tables: number; rows: number; total: number | null };
 const PAGE = 1000;   // download_rows answers at most 1000 rows a page

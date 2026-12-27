@@ -70,7 +70,7 @@ const ALLOWED: Record<string, string> = {
 };
 
 test("the reads that take a record's id are found in the service interfaces", () => {
-  for (const r of ["debts", "invoices", "invoice", "product", "photos", "bill", "allowed", "messages"]) assert.ok(READS.has(r), r);
+  for (const r of ["debts", "supplier", "invoice", "product", "photos", "bill", "allowed", "messages"]) assert.ok(READS.has(r), r);
   assert.ok(!READS.has("setDiscount") && !READS.has("printBill"), "saves are not reads");
 });
 

@@ -1,5 +1,5 @@
 // apps/customer/app/sitemap.ts — go.fasolya.com/sitemap.xml: the places whose owners let search engines show them (SEARCH
-// LISTING RULE, Settings → Business on the staff app), read as a visitor (list_search_listings). Never every place: the list
+// LISTING RULE, Settings → General on the staff app), read as a visitor (list_search_listings). Never every place: the list
 // of businesses is for signed-in customers (sql/RULES.md, BUSINESS DIRECTORY RULE). Built again at most every hour.
 // A read that fails answers an error (500), never an empty list, so search engines keep the last sitemap they read.
 import type { MetadataRoute } from "next";

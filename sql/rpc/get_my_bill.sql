@@ -41,7 +41,7 @@ BEGIN
   RETURN (SELECT pg_catalog.jsonb_build_object('id_reservation', r.id, 'join_token', r.join_token, 'total', r.total, 'final_total', r.final_total,
            'paid', r.paid, 'place', (SELECT COALESCE(pl.characters, '') || pl.number FROM public.place pl WHERE pl.id_business = r.id_business AND pl.id = r.id_place),
            'since', v_since, 'bill_requested_at', r.bill_requested_at,
-           -- ONLINE PAYMENT GATEWAY RULE (0296): whether "Pay online" is offered (ZainCash switched on, the base currency the
+           -- ONLINE PAYMENT GATEWAY RULE (0296, 0299): whether "Pay online" is offered (any provider switched on, the base currency the
            -- Iraqi dinar), and my own online payments on this bill, newest first
            'pay_online', EXISTS (SELECT 1 FROM public.business_payment_gateway g WHERE g.id_business = r.id_business AND g.provider IN ('zaincash', 'fastpay', 'qicard') AND g.is_enabled)
              AND EXISTS (SELECT 1 FROM public.currency c WHERE c.id_business = r.id_business AND c.is_base AND c.code = 'IQD'),

@@ -83,8 +83,6 @@ export function Table({ t, language, columns, sort, onSort, paging, children, em
   );
 }
 
-/** The sort of a list of cards (a table on the phone and tablet, which has no headings to tap): the column, and the
- *  arrow that turns the order around, as a heading's arrow does. */
 /** A choice as a small grey chip with its chevron ("Everyone ▾"), as the studio draws a filter in the top bar: the chosen
  *  word only, as wide as it. Built here beside the sort picker, which looks the same. */
 export function ChipSelect({ label, value, options, onChange, "data-help": help }: { label: string; value: string; options: { value: string; label: string }[];
@@ -97,6 +95,8 @@ export function ChipSelect({ label, value, options, onChange, "data-help": help 
   );
 }
 
+/** The sort of a list of cards (a table on the phone and tablet, which has no headings to tap): the column, and the
+ *  arrow that turns the order around, as a heading's arrow does. */
 export function SortPicker({ t, columns, sort, onSort }: { t: T; columns: Column[]; sort: Sort; onSort: (next: Sort) => void }) {
   return (
     <span className={styles.picker}>

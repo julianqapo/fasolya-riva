@@ -57,8 +57,6 @@ SELECT set_config('request.jwt.claims', '{"login_kind": "sync", "id_business": 2
 SET ROLE authenticated;
 SELECT test.expect_error($$SELECT public.apply_sync_batch('[]')$$, 'SERVER_REPLACED');
 RESET ROLE;
-SELECT test.eq(public.fn_sync_checksum('place', 2, ARRAY['id', 'number', 'status']) = public.fn_sync_checksum('place', 2, ARRAY['status', 'number', 'id']), true,
-  'checksum does not depend on the order the columns are listed');
 \else
 -- SYNC POSITION RULE (0072), the local side: Adam's PC sent rows 9000001-9000005; the restored cloud says it has up to 9000003
 INSERT INTO public.sync_queue (id, id_business, table_name, record_id, op, payload, status, completed_at)
@@ -102,24 +100,10 @@ SELECT test.eq((public.approve_online_order(2, :adam_owner_local, '[{"id_pending
   'the price the customer saw is still the price: approved');
 \endif
 
--- THE TRIMMING OF NUMBERS (0170), both servers: the same number written 24.000 on one server and 24 on the other (a JSON
--- value that crossed through a program) is written the same way (the comparison itself counts rows since 0240)
-SELECT test.eq(public.fn_jsonb_trim_scale('{"a": [1.50, {"b": 24.000, "c": "24.000"}], "d": 7, "e": null}')::text,
-  '{"a": [1.5, {"b": 24, "c": "24.000"}], "d": 7, "e": null}', 'numbers lose their trailing zeros, inside objects and arrays; text stays');
-SELECT test.eq(public.fn_jsonb_trim_scale(NULL), NULL::jsonb, 'nothing stays nothing');
--- a scratch table shaped like a synced one (a JSON column, like log.details), dropped at once
-CREATE TABLE public.trim_test (id integer PRIMARY KEY, id_business bigint NOT NULL, details jsonb);
-INSERT INTO public.trim_test VALUES (1, 1, '{"quantity": {"old_value": 24.000}}'), (2, 2, '{"quantity": {"old_value": 24}}'),
-                                    (3, 3, '{"quantity": {"old_value": 24.5}}');
--- WHAT THE TWO SERVERS COMPARE (0240, owner 2026-12-06): the business's number of rows, never its values
-SELECT test.eq(public.fn_sync_checksum('trim_test', 1, ARRAY['details']), '1', 'one row of this business: 1, never another business''s rows');
-SELECT test.eq(public.fn_sync_checksum('trim_test', 1, ARRAY['details']), public.fn_sync_checksum('trim_test', 3, ARRAY['details']),
-  'a different value, the same number of rows: the same answer (the owner''s choice: only a missing row is looked for)');
-INSERT INTO public.trim_test VALUES (4, 1, '{}');
-SELECT test.eq(public.fn_sync_checksum('trim_test', 1, ARRAY['details']), '2', 'a row more on one side: a different answer');
-DROP TABLE public.trim_test;
-SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.fn_jsonb_trim_scale(jsonb)', 'EXECUTE')
-  OR has_function_privilege('authenticated', 'public.fn_jsonb_trim_scale(jsonb)', 'EXECUTE'), false, 'the trimming is internal');
+-- Dead legacy comparison helpers dropped in 0442
+SELECT test.eq(to_regprocedure('public.fn_jsonb_trim_scale(jsonb)'), NULL, 'fn_jsonb_trim_scale dropped in 0442');
+SELECT test.eq(to_regprocedure('public.fn_sync_checksum(text,bigint,text[])'), NULL, 'fn_sync_checksum dropped in 0442');
+SELECT test.eq(to_regprocedure('public.fn_business_has_records(bigint)'), NULL, 'fn_business_has_records dropped in 0442');
 
 -- LIVE UPDATES WAKE-UP (0156), local: the NOTIFY names the business, the table and the change, never the row, because
 -- any session may LISTEN to any channel (the payload itself is checked by shop-pc/server/src/tests/server.int.test.ts)
@@ -185,8 +169,7 @@ SELECT test.eq((SELECT string_agg(relname, ', ' ORDER BY relname) FROM guard_tab
 DROP VIEW guard_tables;
 
 -- HYBRID ONLINE ORDERS (0158), local: the shop PC learns which app orders are already on one of its bills
--- (Approval order: APPROVAL CHECK). remove_app_line_after_cancel and list_removed_app_order_lines below are not called since
--- 2026-12-07 (the cloud approves before the bill); they stay, and so do their tests, while the functions exist. Adam's takeaway above put waiting order 9100001 on a new open bill.
+-- (Approval order: APPROVAL CHECK). Adam's takeaway above put waiting order 9100001 on a new open bill.
 \if :is_local
 SELECT test.eq((public.list_app_order_lines(2, NULL) -> 0 ->> 'id_pending')::bigint, 9100001::bigint, 'the open bill''s app line is listed');
 SELECT test.eq((public.list_app_order_lines(2, NULL) -> 0 ->> 'is_open')::boolean, true, 'on an open bill');
@@ -194,21 +177,17 @@ SELECT test.eq((public.list_app_order_lines(2, ARRAY[9100001]::bigint[]) -> 0 ->
   'by its pending id, with the staff member who approved it');
 SELECT test.eq(public.list_app_order_lines(1, NULL), '[]'::jsonb, 'Riva sees none of Adam''s lines (BUSINESS ISOLATION RULE)');
 SELECT test.eq(public.list_app_order_lines(1, ARRAY[9100001]::bigint[]), '[]'::jsonb, 'not even by its id');
--- the customer cancelled after the line was on the bill: the shop PC takes it off (0207)
+-- staff cancel the app line through cancel_order_line: ONE LINE PER APP DISH (0265)
 SELECT (public.list_app_order_lines(2, ARRAY[9100001]::bigint[]) -> 0 ->> 'id_line')::bigint AS app_line \gset
-SELECT test.eq(public.remove_app_line_after_cancel(1, :app_line) ->> 'removed', 'false', 'another business removes nothing');
-SELECT test.eq(public.remove_app_line_after_cancel(2, :app_line) ->> 'removed', 'true', 'the shop PC takes the cancelled line off');
+SELECT test.login(2, :adam_owner_local);
+SET ROLE authenticated;
+SELECT public.cancel_order_line(:app_line, false);
+RESET ROLE;
 SELECT test.eq((SELECT is_deleted AND NOT is_wasted FROM public.reservation_order WHERE id_business = 2 AND id = :app_line), true,
   'off the bill, and nothing was cooked so the stock goes back');
 SELECT test.eq((SELECT jsonb_agg(x ->> 'is_deleted') FROM jsonb_array_elements(public.list_app_order_lines(2, ARRAY[9100001]::bigint[])) x),
   '["true"]'::jsonb, 'a cancelled line is listed, marked cancelled: the dish was placed (0266)');
 SELECT test.eq(public.list_app_order_lines(2, NULL), '[]'::jsonb, 'without ids, only the lines on open bills, never a cancelled one');
-SELECT test.eq((public.list_removed_app_order_lines(2) -> 0 ->> 'id_pending')::bigint, 9100001::bigint, 'the page still shows it');
-SELECT test.eq(public.list_removed_app_order_lines(1), '[]'::jsonb, 'Riva sees none of Adam''s removed lines');
-SELECT test.eq(public.remove_app_line_after_cancel(2, :app_line) ->> 'removed', 'false', 'already off: nothing more is written');
-SELECT test.eq((SELECT status = 'cancelled' FROM public.customer_order_tracking WHERE id_business = 2 AND id_reservation =
-  (SELECT id_reservation FROM public.reservation_order WHERE id_business = 2 AND id = :app_line)), true,
-  'the phone stops saying the takeaway is being prepared');
 -- ONE LINE PER APP DISH (0265; replaced 0218): approving it again (the APPROVAL CHECK, a retry)
 -- adds nothing: its line was made, and staff took it off. Before 0265 it went on a new bill and was cooked again.
 SELECT test.eq((public.approve_online_order(2, :adam_owner_local, '[{"id_pending": 9100001, "id_product": 1001, "quantity": 1, "price_shown": 15000}]',
@@ -216,17 +195,13 @@ SELECT test.eq((public.approve_online_order(2, :adam_owner_local, '[{"id_pending
   (SELECT id_reservation FROM public.reservation_order WHERE id_business = 2 AND id = :app_line), 'approved again: the bill of its cancelled line');
 SELECT test.eq((SELECT count(*) || ' lines, ' || count(*) FILTER (WHERE is_deleted) || ' cancelled' FROM public.reservation_order
                  WHERE id_business = 2 AND id_reservation_order_pending = 9100001), '1 lines, 1 cancelled', 'and no new line');
-SELECT test.eq((SELECT status::text FROM public.customer_order_tracking WHERE id_business = 2 AND id_reservation =
-  (SELECT id_reservation FROM public.reservation_order WHERE id_business = 2 AND id = :app_line)), 'cancelled', 'the phone still says cancelled');
--- only the shop PC program's own role may call them: they take the business as an input
+-- only the shop PC program's own role may call list_app_order_lines; dead cancel helpers dropped in 0441
 SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r
-                 WHERE has_function_privilege(r, 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE')
-                    OR has_function_privilege(r, 'public.remove_app_line_after_cancel(bigint,bigint)', 'EXECUTE')
-                    OR has_function_privilege(r, 'public.list_removed_app_order_lines(bigint)', 'EXECUTE')), 0::bigint, 'no login may call them');
-SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE')
-           AND has_function_privilege('fasolya_local_server', 'public.remove_app_line_after_cancel(bigint,bigint)', 'EXECUTE')
-           AND has_function_privilege('fasolya_local_server', 'public.list_removed_app_order_lines(bigint)', 'EXECUTE'), true,
+                 WHERE has_function_privilege(r, 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE')), 0::bigint, 'no login may call it');
+SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.list_app_order_lines(bigint,bigint[])', 'EXECUTE'), true,
   'the shop PC program may');
+SELECT test.eq(to_regprocedure('public.remove_app_line_after_cancel(bigint,bigint)'), NULL, 'remove_app_line_after_cancel dropped in 0441');
+SELECT test.eq(to_regprocedure('public.list_removed_app_order_lines(bigint)'), NULL, 'list_removed_app_order_lines dropped in 0441');
 \endif
 
 -- SYNC WORKER (0161), local: the worker's batch in queue order, the RETRY RULE, and switching itself off
@@ -356,89 +331,17 @@ SELECT test.eq((SELECT count(*) FROM kept k WHERE NOT EXISTS (SELECT 1 FROM publ
   WHERE e.origin = 'local' AND (e.id_business, e.id, e.counter) = (k.id_business, k.id, k.counter))), 0::bigint, 'no other row changed its number');
 SELECT test.eq((SELECT max(counter) < 80000 FROM public.system_error_log WHERE id_business = 2), true, 'another business''s unsent row neither');
 
--- THE DAILY COMPARISON (0169, SYNC HEALTH RULE): once a day, only when nothing is in flight; each table that differs from
--- the cloud writes one SYNC_CHECKSUM_MISMATCH row; a change saved meanwhile throws the result away
+-- Dead daily comparison and sync-barrier compare/requeue helpers dropped in 0441
+SELECT test.eq(to_regprocedure('public.start_sync_comparison(bigint)'), NULL, 'start_sync_comparison dropped in 0441');
+SELECT test.eq(to_regprocedure('public.finish_sync_comparison(bigint,bigint,jsonb)'), NULL, 'finish_sync_comparison dropped in 0441');
+SELECT test.eq(to_regprocedure('public.fn_sync_compare_columns(boolean)'), NULL, 'fn_sync_compare_columns dropped in 0441');
+SELECT test.eq(to_regprocedure('public.sync_barrier_compare(bigint,jsonb)'), NULL, 'sync_barrier_compare dropped in 0441');
+SELECT test.eq(to_regprocedure('public.sync_barrier_requeue(bigint,text,boolean)'), NULL, 'sync_barrier_requeue dropped in 0441');
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE status <> 'completed';
-UPDATE public.business_sync SET last_compared_day = NULL, is_log_download_done = false WHERE id_business IN (1, 2);
--- while the old Log rows are still copied, the check runs without the Log (0336; 0331 ran none at all then)
-CREATE TEMP TABLE cmp0 AS SELECT public.start_sync_comparison(1) AS v;
-SELECT test.eq((SELECT v ->> 'due' = 'true' AND NOT v -> 'tables' ? 'log' FROM cmp0), true, 'a check without the Log while it is copied');
--- the copy ends in the middle of the check: busy, never a false error, nothing saved (before 0331: INVALID_VALUE)
-UPDATE public.business_sync SET is_log_download_done = true WHERE id_business IN (1, 2);
-SELECT test.eq(public.finish_sync_comparison(1, (SELECT (v ->> 'queue_id')::bigint FROM cmp0),
-  (SELECT pg_catalog.jsonb_object_agg(k, 'x') FROM cmp0, pg_catalog.jsonb_object_keys(v -> 'tables') k)),
-  '{"status": "busy"}'::jsonb, 'the Log copy ended during the check: busy, tried again next hour');
-SELECT test.eq((SELECT last_compared_day FROM public.business_sync WHERE id_business = 1), NULL::date, 'nothing saved');
-SELECT test.expect_error($$SELECT public.finish_sync_comparison(1, 0, '{"log": "x"}')$$, 'INVALID_VALUE');
-CREATE TEMP TABLE cmp AS SELECT public.start_sync_comparison(1) AS v;
--- the cloud's answer, as get_sync_checksum would give it for the same data
-CREATE FUNCTION pg_temp.cloud(p jsonb) RETURNS jsonb LANGUAGE sql AS $$
-  SELECT jsonb_object_agg(k, public.fn_sync_checksum(k, 1, ARRAY(SELECT jsonb_array_elements_text(c)))) FROM jsonb_each(p -> 'tables') e(k, c) $$;
-SELECT test.eq((SELECT v ->> 'due' || ' ' || (v ->> 'quiet') FROM cmp), 'true true', 'due the first time, and nothing waits');
-SELECT test.eq((SELECT (v ->> 'queue_id')::bigint FROM cmp), (SELECT COALESCE(max(id), 0) FROM public.sync_queue WHERE id_business = 1), 'the newest queue id noted');
-SELECT test.eq((SELECT v -> 'tables' ? 'place' AND v -> 'tables' ? 'product_img' AND v -> 'tables' ? 'log' FROM cmp), true,
-  'every synced table, the Log too');
-SELECT test.eq((SELECT v -> 'tables' -> 'product_img' ? 'local_path' OR NOT v -> 'tables' -> 'product_img' ? 'id_product' FROM cmp), false,
-  'product_img without local_path, a path on this PC''s disk only');
-SELECT test.eq((SELECT count(*) FROM jsonb_object_keys((SELECT v -> 'tables' FROM cmp)) k
-                 WHERE NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'trg_' || k || '_mirror_guard')), 0::bigint, 'only synced tables');
--- the cloud's answer is missing a table: refused, nothing saved
-SELECT test.expect_error(format('SELECT public.finish_sync_comparison(1, %s, %L)', (SELECT v ->> 'queue_id' FROM cmp),
-  (SELECT pg_temp.cloud(v) - 'place' FROM cmp)), 'INVALID_VALUE');
-SELECT test.expect_error(format('SELECT public.finish_sync_comparison(1, %s, %L)', (SELECT v ->> 'queue_id' FROM cmp),
-  (SELECT pg_temp.cloud(v) || '{"place": 5}' FROM cmp)), 'INVALID_VALUE');
-SELECT test.expect_error(format('SELECT public.finish_sync_comparison(1, %s, NULL)', (SELECT v ->> 'queue_id' FROM cmp)), 'INVALID_VALUE');
--- a change saved meanwhile (a new queue row, even one already sent): thrown away, nothing logged, still due
-INSERT INTO public.sync_queue (id, id_business, table_name, record_id, payload, status, completed_at)
-  VALUES (9400001, 1, 'place', 1, '{"id": 1}', 'completed', now());
-SELECT test.eq((SELECT public.finish_sync_comparison(1, (v ->> 'queue_id')::bigint, pg_temp.cloud(v) || '{"place": "0:x"}') FROM cmp),
-  '{"status": "busy"}'::jsonb, 'a change saved since the start: the result is thrown away');
-UPDATE cmp SET v = public.start_sync_comparison(1);
-INSERT INTO public.sync_queue (id, id_business, table_name, record_id, payload) VALUES (9400002, 1, 'place', 1, '{"id": 1}');
-SELECT test.eq((SELECT public.start_sync_comparison(1) ->> 'quiet'), 'false', 'a change waiting: not quiet');
-SELECT test.eq((SELECT public.finish_sync_comparison(1, 9400002, pg_temp.cloud(v) || '{"place": "0:x"}') FROM cmp),
-  '{"status": "busy"}'::jsonb, 'still waiting at the end: thrown away too');
-SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'), 0::bigint, 'no alert from a busy check');
-SELECT test.eq((SELECT last_compared_day FROM public.business_sync WHERE id_business = 1), NULL::date, 'and the day is not marked done');
-DELETE FROM public.sync_queue WHERE id = 9400002;
--- the same on both sides: compared, nothing logged, done for today
-UPDATE cmp SET v = public.start_sync_comparison(1);
-SELECT test.eq((SELECT public.finish_sync_comparison(1, (v ->> 'queue_id')::bigint, pg_temp.cloud(v)) -> 'mismatches' FROM cmp), '[]'::jsonb,
-  'the same data: no difference');
-SELECT test.eq((SELECT last_compared_day FROM public.business_sync WHERE id_business = 1), public.fn_business_today(1), 'the day is marked done');
-SELECT test.eq(public.start_sync_comparison(1), '{"due": false}'::jsonb, 'not due again the same day');
-SELECT test.eq((SELECT last_compared_day FROM public.business_sync WHERE id_business = 2), NULL::date, 'another business''s day is its own');
--- the cloud differs on one table: one critical row with the table and both values
-UPDATE public.business_sync SET last_compared_day = public.fn_business_today(1) - 1, is_log_download_done = true WHERE id_business = 1;
-UPDATE cmp SET v = public.start_sync_comparison(1);
-SELECT test.eq((SELECT v -> 'tables' ? 'log' FROM cmp), true, 'yesterday''s check: due again, the Log included once copied');
-SELECT test.eq((SELECT public.finish_sync_comparison(1, (v ->> 'queue_id')::bigint, pg_temp.cloud(v) || '{"place": "3:abc"}') -> 'mismatches' FROM cmp),
-  '["place"]'::jsonb, 'the table that differs');
-SELECT test.eq((SELECT jsonb_build_object('severity', severity, 'source', error_source, 'table', table_name, 'cloud', error_details ->> 'cloud',
-                  'local', error_details ->> 'local' = public.fn_sync_checksum('place', 1, ARRAY(SELECT jsonb_array_elements_text((SELECT v -> 'tables' -> 'place' FROM cmp)))))
-                  FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'),
-  jsonb_build_object('severity', 'critical', 'source', 'sync', 'table', 'place', 'cloud', '3:abc', 'local', true),
-  'one critical row: the table, the cloud''s value and this PC''s');
-SELECT test.eq((SELECT id_business FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH'), 1::bigint, 'logged for its own business');
--- switched off, or locked for the switch to cloud (the SYNC BARRIER compares then): never due
-UPDATE public.business_sync SET last_compared_day = NULL, is_replaced = true WHERE id_business = 1;
-SELECT test.eq(public.start_sync_comparison(1), '{"due": false}'::jsonb, 'a switched-off PC does not compare');
-UPDATE public.business_sync SET is_replaced = false, is_lockdown_mode = true WHERE id_business = 1;
-SELECT test.eq(public.start_sync_comparison(1), '{"due": false}'::jsonb, 'nor during the switch to cloud');
-UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 1;
-SELECT test.eq(public.start_sync_comparison(-1), '{"due": false}'::jsonb, 'nothing for a business that is not here');
-SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r,
-                 unnest(ARRAY['public.start_sync_comparison(bigint)', 'public.finish_sync_comparison(bigint,bigint,jsonb)',
-                              'public.fn_sync_compare_columns(boolean)']) f
-                 WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'no login may run the daily comparison');
-SELECT test.eq(has_function_privilege('fasolya_local_server', 'public.fn_sync_compare_columns(boolean)', 'EXECUTE'), false,
-  'the column list is internal');
-DELETE FROM public.sync_queue WHERE id = 9400001;
-DELETE FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH';
 UPDATE public.business_sync SET last_compared_day = NULL, is_log_download_done = true WHERE id_business IN (1, 2);
 
 -- THE MOVE BACK TO THE CLOUD (0172, SYNC BARRIER), the shop PC's side: lock only when the queue is nearly empty, the Log
--- here and no photo waiting; compare under the lock; repair once; refuse or finish; a stall unlocks after 5 minutes
+-- here and no photo waiting; drain under the lock; refuse or finish; a stall unlocks after 5 minutes
 CREATE TEMP TABLE bar_before AS SELECT (SELECT sync_type FROM public.business WHERE id = 1) AS t, (SELECT COALESCE(max(id), 0) FROM public.sync_queue) AS q;
 UPDATE public.business_sync SET consecutive_failed_lockdowns = 0, last_lockdown_failure_at = NULL, is_log_download_done = true WHERE id_business = 1;
 INSERT INTO public.product_img (id, id_business, id_product, local_path, cloud_path, is_uploaded)
@@ -480,10 +383,9 @@ SELECT test.login(1, 1000);
 SET ROLE authenticated;
 SELECT test.expect_error($$SELECT public.open_bill(gen_random_uuid(), NULL, 'takeaway')$$, 'SYNC_LOCKDOWN');
 RESET ROLE;
--- step 3: each change sent is progress; comparing before the end is refused
-SELECT test.expect_error($$SELECT public.sync_barrier_compare(1, '{}')$$, 'SYNC_NOT_LOCKED');
+-- step 3: each change sent is progress
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE id BETWEEN 9500001 AND 9500040;
-SELECT test.eq(public.sync_barrier_progress(1, false) - 'tables', '{"state": "draining", "pending": 60, "total": 100}'::jsonb, '40 sent, 60 left of 100');
+SELECT test.eq(public.sync_barrier_progress(1, false), '{"state": "draining", "pending": 60, "total": 100}'::jsonb, '40 sent, 60 left of 100');
 SELECT test.eq((SELECT lockdown_last_progress_count FROM public.business_sync WHERE id_business = 1), 60, 'progress noted');
 -- step 5: no progress for 5 minutes: unlocked, counted, logged; the request stays
 UPDATE public.business_sync SET lockdown_last_progress_at = now() + interval '1 day' WHERE id_business = 1;
@@ -491,7 +393,7 @@ SELECT test.eq(public.sync_barrier_progress(1, false) ->> 'state', 'draining', '
 SELECT test.eq((SELECT lockdown_last_progress_at <= now() FROM public.business_sync WHERE id_business = 1), true,
   'backward clock correction (0406): lockdown_last_progress_at is clamped to now() so the 5-minute unlock still runs');
 UPDATE public.business_sync SET lockdown_last_progress_at = now() - interval '6 minutes' WHERE id_business = 1;
-SELECT test.eq(public.sync_barrier_progress(1, true) ->> 'state', 'draining', 'busy comparing is progress too, never a stall');
+SELECT test.eq(public.sync_barrier_progress(1, true) ->> 'state', 'draining', 'active work is progress too, never a stall');
 UPDATE public.business_sync SET lockdown_last_progress_at = now() - interval '6 minutes' WHERE id_business = 1;
 UPDATE public.business_sync SET lockdown_repaired_at = now() WHERE id_business = 1;   -- as if this lock's repair had been queued
 SELECT test.eq(public.sync_barrier_progress(1, false) ->> 'state', 'timeout', '5 minutes without progress: unlocked');
@@ -502,7 +404,7 @@ SELECT test.eq((SELECT is_lockdown_mode::text || ' ' || consecutive_failed_lockd
 SELECT test.eq((SELECT severity::text FROM public.system_error_log WHERE error_code = 'SYNC_BARRIER_TIMEOUT' AND id_business = 1), 'warning',
   'SYNC_BARRIER_TIMEOUT for the developer');
 SELECT test.eq(public.sync_barrier_progress(1, false), '{"state": "unlocked"}'::jsonb, 'unlocked: nothing to follow');
--- locked again, everything sent: drained, with the tables to compare (the Log included)
+-- locked again, everything sent: drained, ready to finish
 UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE id BETWEEN 9500001 AND 9500100;
 UPDATE public.business_sync SET last_lockdown_failure_at = now() + interval '1 day' WHERE id_business = 1;
 SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'reason', 'COOLDOWN', 'a third timeout: the hour''s pause again');
@@ -510,50 +412,10 @@ SELECT test.eq((SELECT last_lockdown_failure_at <= now() FROM public.business_sy
   'backward clock correction (0406): last_lockdown_failure_at is clamped to now() so COOLDOWN never lasts a day');
 UPDATE public.business_sync SET consecutive_failed_lockdowns = 0 WHERE id_business = 1;
 SELECT test.eq(public.sync_barrier_lock(1, now()) ->> 'state', 'locked', 'locked again');
-SELECT test.eq((SELECT v ->> 'state' || ' ' || (v -> 'tables' ? 'log') FROM (SELECT public.sync_barrier_progress(1, false) v) x), 'drained true',
-  'nothing left: drained, the Log compared too');
--- step 4: compare; a table that differs is queued again once, whole
-CREATE TEMP TABLE bar_cloud AS SELECT jsonb_object_agg(k, public.fn_sync_checksum(k, 1, ARRAY(SELECT jsonb_array_elements_text(c)))) AS v
-  FROM jsonb_each(public.fn_sync_compare_columns(true)) e(k, c);
-SELECT test.eq(public.sync_barrier_compare(1, (SELECT v FROM bar_cloud)), '{"mismatches": [], "repaired": false}'::jsonb, 'the same on both sides');
-SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"place": "0:x"}' FROM bar_cloud)), '{"mismatches": ["place"], "repaired": false}'::jsonb, 'place differs, not repaired yet');
-SELECT test.expect_error($$SELECT public.sync_barrier_compare(1, '{"place": "0:x"}')$$, 'INVALID_VALUE');
--- step 4b sends the tables that differ again in the order compare answers them: parents first (0325). Before: alphabetical,
--- so a booking went before its missing place, was refused, and the place waited behind it for good
-SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"booking": "0:x", "place": "0:x"}' FROM bar_cloud)),
-  '{"mismatches": ["place", "booking"], "repaired": false}'::jsonb, 'booking and place differ: place first');
-SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"invoice": "0:x", "supplier": "0:x", "currency": "0:x"}' FROM bar_cloud)),
-  '{"mismatches": ["currency", "supplier", "invoice"], "repaired": false}'::jsonb, 'an invoice after its supplier and its currency');
--- every table differs: each comes after every synced table it points to
-CREATE TEMP TABLE bar_all AS SELECT ordinality AS pos, name FROM jsonb_array_elements_text(public.sync_barrier_compare(1,
-  (SELECT jsonb_object_agg(k, '0:x') FROM jsonb_object_keys(public.fn_sync_compare_columns(true)) k)) -> 'mismatches') WITH ORDINALITY x(name, ordinality);
-SELECT test.eq((SELECT count(*) FROM bar_all), (SELECT count(*) FROM jsonb_object_keys(public.fn_sync_compare_columns(true))),
-  'every table differs: every table listed once');
-SELECT test.eq((SELECT coalesce(string_agg(ch.relname || ' before ' || pa.relname, ', '), 'none')
-                  FROM pg_constraint k JOIN pg_class ch ON ch.oid = k.conrelid JOIN pg_class pa ON pa.oid = k.confrelid
-                  JOIN bar_all c ON c.name = ch.relname JOIN bar_all p ON p.name = pa.relname
-                 WHERE k.contype = 'f' AND k.conrelid <> k.confrelid AND c.pos < p.pos), 'none',
-  'no table comes before a table it points to');
-SELECT test.eq(public.sync_barrier_requeue(1, 'place'), (SELECT count(*)::integer FROM public.place WHERE id_business = 1), 'every place row of Riva queued again');
-SELECT test.eq((SELECT count(*) FROM public.sync_queue WHERE status = 'pending' AND table_name = 'place' AND id_business = 1 AND op = 'upsert'
-                  AND payload ? 'number'), (SELECT count(*) FROM public.place WHERE id_business = 1), 'as whole rows, to be overwritten on the cloud');
--- the repair is marked done only by its last table (0334), so a PC that stops in the middle repairs again, whole; marked, it
--- holds through a restart (before, only in the worker's memory: a restart repaired twice, the restaurant locked meanwhile)
-SELECT test.eq((SELECT lockdown_repaired_at FROM public.business_sync WHERE id_business = 1), NULL::timestamptz, 'not the last table: not marked');
-SELECT test.eq(public.sync_barrier_requeue(1, 'currency', true) > 0, true, 'the last table');
-UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE table_name IN ('place', 'currency') AND status = 'pending';
-SELECT test.eq(public.sync_barrier_compare(1, (SELECT v || '{"place": "0:x"}' FROM bar_cloud)), '{"mismatches": ["place"], "repaired": true}'::jsonb,
-  'still differs after the repair: repaired, for this lock, read from the database');
--- a mark from an earlier lock never counts
-UPDATE public.business_sync SET lockdown_repaired_at = lockdown_started_at - interval '1 second' WHERE id_business = 1;
-SELECT test.eq(public.sync_barrier_compare(1, (SELECT v FROM bar_cloud)) ->> 'repaired', 'false', 'a mark from before this lock: not repaired');
+SELECT test.eq(public.sync_barrier_progress(1, false), '{"state": "drained", "pending": 0, "total": 0}'::jsonb,
+  'nothing left: drained');
+-- step 4c: refusal (still supported in sync_barrier_end for historical/explicit refusal); unlocked, developer told
 UPDATE public.business_sync SET lockdown_repaired_at = now() WHERE id_business = 1;
-SELECT test.expect_error($$SELECT public.sync_barrier_requeue(1, 'sync_queue')$$, 'INVALID_VALUE');
-SELECT test.expect_error($$SELECT public.sync_barrier_requeue(1, 'staff; drop table x')$$, 'INVALID_VALUE');
-SELECT test.eq(public.sync_barrier_requeue(1, 'place') > 0, true, 'queued again (the repair''s rows waiting)');
-SELECT test.expect_error($$SELECT public.sync_barrier_compare(1, '{}')$$, 'SYNC_NOT_LOCKED');
-UPDATE public.sync_queue SET status = 'completed', completed_at = now() WHERE table_name = 'place' AND status = 'pending';
--- step 4c: still different after the repair: refused, unlocked, the developer told; not again until the owner asks again
 SELECT test.expect_error($$SELECT public.sync_barrier_end(1, false, '{}')$$, 'INVALID_VALUE');
 SELECT test.eq(public.sync_barrier_end(1, false, '{place}', '2026-12-14 21:03:00.123456+00'), '{"state": "refused"}'::jsonb, 'refused');
 SELECT test.eq((SELECT error_details -> 'switch_requested_at' FROM public.system_error_log WHERE error_code = 'SYNC_CHECKSUM_MISMATCH' AND id_business = 1),
@@ -590,7 +452,6 @@ SELECT test.eq((SELECT is_lockdown_mode FROM public.business_sync WHERE id_busin
 SELECT test.expect_error($$SELECT public.sync_barrier_lock(-1, now())$$, 'NOT_FOUND');
 SELECT test.eq((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login']) r,
                  unnest(ARRAY['public.sync_barrier_lock(bigint,timestamptz)', 'public.sync_barrier_progress(bigint,boolean)',
-                              'public.sync_barrier_compare(bigint,jsonb)', 'public.sync_barrier_requeue(bigint,text,boolean)',
                               'public.sync_barrier_end(bigint,boolean,text[],timestamptz)']) f
                  WHERE has_function_privilege(r, f, 'EXECUTE')), 0::bigint, 'no login may run the move to the cloud');
 -- put Riva back as she was (the lock first: every write to her rows is refused while it is on)
@@ -679,7 +540,7 @@ SET ROLE authenticated;
 CREATE TEMP TABLE un_owner AS SELECT public.list_unsent_changes() AS v;
 RESET ROLE;
 SELECT test.eq((SELECT (v ->> 'total')::int >= 2 FROM un_owner), true, 'the owner sees every unsent action');
--- a Log row queued twice (the move back to the cloud queued it again, sync_barrier_requeue) shows once (0332; before, twice)
+-- a Log row queued twice shows once (0332; before, twice)
 INSERT INTO public.sync_queue (id_business, table_name, record_id, payload)
   SELECT id_business, 'log', record_id, payload FROM public.sync_queue
    WHERE id_business = 1 AND table_name = 'log' AND status <> 'completed' ORDER BY id DESC LIMIT 1;

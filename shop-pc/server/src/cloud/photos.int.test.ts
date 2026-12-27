@@ -74,10 +74,11 @@ test("a photo added on a tablet: kept here, its file arrived, shown at its publi
   assert.equal(shown.status, 200);
   assert.equal(shown.headers.get("content-type"), "image/webp");
   assert.deepEqual(Buffer.from(await shown.arrayBuffer()), file, "the tablet sees it, no internet needed");
-  // an app still on the version before asks for links: it gets the same public address, for its own business's files only
-  const links = await tablet(owner).createSignedUrls([p.cloud_path, "2/products/1001/1.webp"], 3600);
-  assert.equal(links.data?.[1].signedUrl, null, "none for Adam's folder");
-  assert.deepEqual(Buffer.from(await (await fetch(links.data![0].signedUrl!)).arrayBuffer()), file, "the old app's link shows it");
+  // legacy signed-link route was removed: public URLs are used instead
+  assert.equal((await fetch(`${base}/storage/v1/object/sign/products`, {
+    method: "POST", headers: { authorization: `Bearer ${owner}`, "content-type": "application/json" },
+    body: JSON.stringify({ expiresIn: 3600, paths: [p.cloud_path] }),
+  })).status, 404, "legacy signed-link route is removed");
   await admin.query("DELETE FROM public.product_img WHERE id_business = 1 AND id = $1", [p.id]);
 });
 

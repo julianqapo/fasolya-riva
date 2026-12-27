@@ -134,10 +134,9 @@
 --   CHECK taken_at only on a payment that was confirmed (0300): the shop PC takes only paid payments.
 --   FOREIGN KEY (id_business, id_business_customer) → business_customer (0319, NOT VALID: no row had it before): a debt's
 --     payment names a customer of the same business.
---   CHECK a payment given back ('refunded') is on no bill (0303, NOT VALID: no row was refunded before): only money that
---     reached no bill is given back this way; one on a bill is given back from the bill (Corrections, Money back). Why: a
---     payment both on the bill and given back would count twice. Example: Sara's 18,000 on table 4's bill is marked
---     given back; the bill still says paid, and the drawer loses 18,000 the day's sales never see.
+--   CHECK a historical pre-0424 refunded row ('refunded') has no bill row (0303, NOT VALID; retained for historical
+--     data compatibility only — since 0424/0425/0426/0438 all late online payments create reservation_transaction rows
+--     with type = 'overpayment' and are returned via refund_overpayment).
 --   Never deleted: a failed or abandoned try keeps its row, as the customer's and the business's record.
 --   INDEX customer_online_payment_waiting_idx (created_at) WHERE status = 'pending' (0302): the payment sweep's every-minute
 --     look at the tries still waiting stays quick however many payments the cloud keeps.

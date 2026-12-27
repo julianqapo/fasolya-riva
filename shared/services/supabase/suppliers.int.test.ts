@@ -28,7 +28,7 @@ let base = 0, section = 0, oil = 0, supplier = 0, invoice = 0;
 /** What the owner does with a test supplier at the end: cancels the money still counted, takes the discount off, removes
  *  the batches nothing was taken from, writes off what the others still cost, then removes the supplier. */
 async function clearSupplier(id: number) {
-  for (const inv of await owner.invoices(id)) {
+  for (const inv of (await owner.invoicePage({ idSupplier: id, filter: "all", sort: "date", descending: true, offset: 0 })).rows) {
     const d = await owner.invoice(inv.id);
     for (const m of d.money.filter((x) => !x.isReversal && !x.cancelled)) await owner.cancelMoney(newRequestKey(), m.id, "test day ends");
     if (d.discount) await owner.removeDiscount(newRequestKey(), inv.id);
@@ -41,7 +41,7 @@ async function clearSupplier(id: number) {
     const left = invoiceLeft((await owner.invoice(inv.id)).invoice);
     if (left > 0) await owner.pay(newRequestKey(), inv.id, "write_off", left, d.invoice.currency.id, null, "test day ends");
   }
-  const s = (await owner.load()).suppliers.find((x) => x.id === id)!;
+  const s = await owner.supplier(id);
   await owner.updateSupplier(s, { name: s.name, email: s.email, isActive: s.isActive, removed: true });
 }
 async function clearSection(idMenu: number) {
@@ -62,7 +62,7 @@ before(async () => {
   waiter = supabaseSuppliers(await dev.waiter("riva"), () => {});
   adam = supabaseSuppliers(await dev.owner(2), () => {});
   // a run that stopped halfway left its supplier and its section
-  for (const s of (await owner.load()).suppliers.filter((x) => /^Olive House \d+$/.test(x.name))) await clearSupplier(s.id);
+  for (const s of (await owner.page({ search: "Olive House ", sort: "name", descending: false, offset: 0 })).rows.filter((x) => /^Olive House \d+$/.test(x.name))) await clearSupplier(s.id);
   for (const s of (await menu.load()).sections.filter((x) => /^Supply test \d+$/.test(x.name.en ?? ""))) await clearSection(s.id);
   base = (await owner.currencies()).base.id;
   section = await menu.addSection(newRequestKey(), { en: `Supply test ${stamp}` });
@@ -82,20 +82,20 @@ test("a supplier: a name 1 to 200 characters, added once per key, the owner's; A
   const key = newRequestKey();
   supplier = await owner.addSupplier(key, supplierName, "orders@olive.example");
   assert.equal(await owner.addSupplier(key, supplierName, "orders@olive.example"), supplier, "a Try again saves nothing twice");
-  const s = (await owner.load()).suppliers.find((x) => x.id === supplier)!;
+  const s = await owner.supplier(supplier);
   assert.deepEqual([s.email, s.isActive, s.due], ["orders@olive.example", true, 0]);
-  assert.equal((await adam.load()).suppliers.some((x) => x.id === supplier), false);
+  assert.equal((await adam.page({ search: supplierName, sort: "name", descending: false, offset: 0 })).rows.some((x) => x.id === supplier), false);
 });
 
 test("an invoice grows with each batch received from the paper; kitchen dishes and bad amounts are refused", { skip }, async () => {
-  assert.equal(await code(owner.addInvoice(newRequestKey(), 999999999, base)), "NOT_FOUND");
-  invoice = await owner.addInvoice(newRequestKey(), supplier, base);
+  const firstLine = [{ product: { id: oil }, quantity: 10, total: 15000, expiry: "2027-06-30", barcode: null }];
+  assert.equal(await code(owner.addInvoiceWithStock(newRequestKey(), 999999999, base, null, firstLine)), "NOT_FOUND");
   const key = newRequestKey();
-  await owner.receive(key, invoice, oil, 10, 15000, "2027-06-30");
-  await owner.receive(key, invoice, oil, 10, 15000, "2027-06-30");   // a Try again
+  invoice = await owner.addInvoiceWithStock(key, supplier, base, null, firstLine);
+  assert.equal(await owner.addInvoiceWithStock(key, supplier, base, null, firstLine), invoice);   // a Try again
   const dish = (await menu.load()).products.find((p) => p.isPrepared)!;
-  assert.equal(await code(owner.receive(newRequestKey(), invoice, dish.id, 1, 100, null)), "PRODUCT_IS_PREPARED");
-  assert.equal(await code(owner.receive(newRequestKey(), invoice, oil, 0, 100, null)), "NEGATIVE_VALUE");
+  assert.equal(await code(owner.receiveLines(newRequestKey(), invoice, [{ product: { id: dish.id }, quantity: 1, total: 100, expiry: null, barcode: null }])), "PRODUCT_IS_PREPARED");
+  assert.equal(await code(owner.receiveLines(newRequestKey(), invoice, [{ product: { id: oil }, quantity: 0, total: 100, expiry: null, barcode: null }])), "NEGATIVE_VALUE");
   assert.ok((await owner.stockProducts()).some((p) => p.id === oil));
   const d = await owner.invoice(invoice);
   assert.deepEqual([d.invoice.total, d.invoice.finalTotal, d.invoice.paid, d.invoice.isPaid], [15000, 15000, 0, false]);
@@ -103,7 +103,7 @@ test("an invoice grows with each batch received from the paper; kitchen dishes a
   // the Inventory page shows the batch with its invoice number and supplier
   const b = (await stock.product(oil)).batches[0];
   assert.deepEqual([b.idInvoice, b.invoiceNumber, b.supplier, b.left, b.costBase], [invoice, d.invoice.number, supplierName, 10, 1500]);
-  assert.equal((await owner.load()).suppliers.find((x) => x.id === supplier)!.due, 15000);
+  assert.equal((await owner.supplier(supplier)).due, 15000);
 });
 
 test("a whole paper in one go: a known product with its expiry and barcode, and a new one; all or nothing (0323)", { skip }, async () => {
@@ -115,10 +115,10 @@ test("a whole paper in one go: a known product with its expiry and barcode, and 
   // its own supplier, so the later tests' totals stay as they expect; removed at the end (or by the next run's start)
   const paperSupplier = await owner.addSupplier(newRequestKey(), `Olive House ${stamp + 1}`, null);
   const dish = (await menu.load()).products.find((p) => p.isPrepared)!;
-  const before = (await owner.invoices(paperSupplier)).length;
+  const before = (await owner.invoicePage({ idSupplier: paperSupplier, filter: "all", sort: "date", descending: true, offset: 0 })).total;
   assert.equal(await code(owner.addInvoiceWithStock(newRequestKey(), paperSupplier, base, null, [...lines, { product: { id: dish.id }, quantity: 1, total: 1, expiry: null, barcode: null }])),
     "PRODUCT_IS_PREPARED");
-  assert.equal((await owner.invoices(paperSupplier)).length, before, "no invoice");
+  assert.equal((await owner.invoicePage({ idSupplier: paperSupplier, filter: "all", sort: "date", descending: true, offset: 0 })).total, before, "no invoice");
   assert.equal((await owner.stockProducts()).some((p) => p.name.en === `Saffron ${stamp}`), false, "no new product");
   assert.equal(await code(waiter.addInvoiceWithStock(newRequestKey(), paperSupplier, base, null, lines)), "NO_PERMISSION");
   const key = newRequestKey();
@@ -144,9 +144,10 @@ test("an invoice's line: returned, its return cancelled, corrected; never delete
   // its own supplier, so the other tests' totals and counts stay theirs
   const lineSupplier = await owner.addSupplier(newRequestKey(), `Olive House ${stamp + 2}`, null);
   try {
-    const inv = await owner.addInvoice(newRequestKey(), lineSupplier, base);
-    await owner.receive(newRequestKey(), inv, oil, 10, 15000, null);
-    await owner.receive(newRequestKey(), inv, oil, 2, 3000, null);
+    const inv = await owner.addInvoiceWithStock(newRequestKey(), lineSupplier, base, null, [
+      { product: { id: oil }, quantity: 10, total: 15000, expiry: null, barcode: null },
+      { product: { id: oil }, quantity: 2, total: 3000, expiry: null, barcode: null },
+    ]);
     const line = async () => (await owner.invoice(inv)).batches;
     let [bottles, spare] = await line();
     assert.deepEqual([bottles.used, bottles.returns, spare.used], [false, [], false], "nothing left them yet: both may be deleted");
@@ -197,7 +198,7 @@ test("money: never above the invoice, never a refund above what was paid; a writ
   const d = await owner.invoice(invoice);
   assert.equal(d.invoice.isPaid, true);
   assert.deepEqual(d.money.map((m) => [m.type, m.method, m.amount]), [["payment", "transfer", 14800], ["write_off", null, 200]]);
-  assert.equal((await owner.load()).suppliers.find((x) => x.id === supplier)!.due, 0);
+  assert.equal((await owner.supplier(supplier)).due, 0);
   const cancelKey = newRequestKey();
   await owner.cancelMoney(cancelKey, d.money[0].id, "typed twice");
   // "Try again" with the same key after a lost reply: the first result, never "Already cancelled", nothing saved again (0248)
@@ -237,18 +238,18 @@ test("the table: searched, sorted and counted by the database; what is owed only
 // base. Example: Riva paid Abu Ali $1,000, then stopped taking dollars; his invoice showed 1,000 IQD. XTS is the ISO code for
 // tests, so Riva's own dollars are never turned off; it is left off at the end, as a real owner leaves it.
 test("money in a currency turned off later still shows in that currency; only the ones still on are offered", { skip }, async () => {
+  const allCur = async () => (await settings.page({ sort: "code", descending: false, offset: 0 })).rows;
   const turn = async (isActive: boolean) => {
-    const c = (await settings.currencies()).find((x) => x.code === "XTS")!;
+    const c = (await allCur()).find((x) => x.code === "XTS")!;
     if (c.isActive !== isActive) await settings.updateCurrency(c, { code: c.code, symbol: c.symbol, isActive });
     return c.id;
   };
-  if (!(await settings.currencies()).some((x) => x.code === "XTS")) await settings.addCurrency("XTS", "¤");
+  if (!(await allCur()).some((x) => x.code === "XTS")) await settings.addCurrency("XTS", "¤");
   const xts = await turn(true);
   await settings.setRate(xts, 1000, "base_per_unit");
   const other = await owner.addSupplier(newRequestKey(), `Olive House ${stamp + 1}`, null);
   try {
-    const inv = await owner.addInvoice(newRequestKey(), other, xts);
-    await owner.receive(newRequestKey(), inv, oil, 1, 10, null);
+    const inv = await owner.addInvoiceWithStock(newRequestKey(), other, xts, null, [{ product: { id: oil }, quantity: 1, total: 10, expiry: null, barcode: null }]);
     await owner.pay(newRequestKey(), inv, "payment", 10, xts, "transfer", null);
     await cash.moveCash(newRequestKey(), 5, xts, false, `xts float ${stamp}`);
     await cash.moveCash(newRequestKey(), -5, xts, false, `xts float back ${stamp}`);
@@ -257,7 +258,7 @@ test("money in a currency turned off later still shows in that currency; only th
     const d = await owner.invoice(inv);
     assert.equal(d.invoice.currency.code, "XTS", "the invoice in its own currency, not the base");
     assert.deepEqual(d.money.map((m) => m.currency.code), ["XTS"]);
-    assert.equal((await owner.invoices(other))[0].currency.code, "XTS");
+    assert.equal((await owner.invoicePage({ idSupplier: other, filter: "all", sort: "date", descending: true, offset: 0 })).rows[0].currency.code, "XTS");
     assert.equal((await stock.product(oil)).batches.find((b) => b.idInvoice === inv)!.currency.code, "XTS", "the batch's cost too");
     const e = await cash.load();
     assert.deepEqual(e.moves.filter((m) => m.note?.endsWith(String(stamp))).map((m) => m.currency.code), ["XTS", "XTS"]);

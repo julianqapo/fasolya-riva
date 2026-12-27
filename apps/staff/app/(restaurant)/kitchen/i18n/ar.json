@@ -1,7 +1,6 @@
 {
   "title": "المطبخ",
   "subtitle": "الأطباق المطلوب طبخها، الأقدم أولاً",
-  "tickets": "للطبخ",
   "filter.label": "عرض",
   "filter.all": "الكل",
   "filter.tables": "الطاولات",
@@ -9,7 +8,6 @@
   "table": "طاولة {n}",
   "takeaway": "سفري {n}",
   "minutes": "{n} د",
-  "late": "متأخر",
   "all_ready": "الكل جاهز",
   "retry": "حاول مجدداً",
   "empty": "لا شيء للطبخ الآن.",

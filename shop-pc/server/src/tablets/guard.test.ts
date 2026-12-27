@@ -22,7 +22,7 @@ const b64 = (v: string) => Buffer.from(v).toString("base64url");
 /** Logins no real tablet sends: parts that are empty, not an object, or not even text. */
 const PASSES = ["", ".", "..", "x.y.z", ...["null", "1", '"x"', "[]", "true", "{}", '{"alg":"HS256"}', '{"alg":"ES256","kid":"k"}', '{"alg":null}']
   .flatMap((h) => ["null", "1", "[]", "{}"].map((b) => `${b64(h)}.${b64(b)}.y`))];
-const ADDRESSES = ["//", "///", "http://", "//[", "/%", "/%00", "/rest/v1/%E0%A4%A", "/rest/v1/", "/rest/v1/rpc/", "/storage/v1/object/sign/products/%", "*", "/setup/v1/x", "/functions/v1/staff-login", "/realtime/v1/websocket"];
+const ADDRESSES = ["//", "///", "http://", "//[", "/%", "/%00", "/rest/v1/%E0%A4%A", "/rest/v1/", "/rest/v1/rpc/", "/storage/v1/object/public/products/%", "*", "/setup/v1/x", "/functions/v1/staff-login", "/realtime/v1/websocket"];
 
 const port = async (s: Server) => { await new Promise<void>((r) => s.listen(0, "127.0.0.1", r)); return (s.address() as AddressInfo).port; };
 /** Sends these bytes as they are; what came back, or "" when the PC just closed. */

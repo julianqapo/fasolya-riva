@@ -57,8 +57,7 @@
 -- TRIGGERS:      none (it is written by the enqueue trigger of the synced tables)
 -- FUNCTIONS:     triggers/fn_sync_enqueue.sql (writes), the sync worker (a server job, its own role:
 --                next_sync_batch, finish_sync_rows, fail_sync_row, count_unsent_sync_rows, check_stale_sync_queue,
---                start_sync_comparison and finish_sync_comparison: nothing in flight for the daily comparison;
---                sync_barrier_lock, sync_barrier_progress, sync_barrier_compare (read), sync_barrier_requeue (insert):
+--                sync_barrier_lock, sync_barrier_progress:
 --                the move back to the cloud; list_unsent_changes (read): the UNSENT CHANGES screen),
 --                rpc/requeue_after_cloud_restore.sql, rpc/cleanup_sync_queue.sql
 -- RULES:
