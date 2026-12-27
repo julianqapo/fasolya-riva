@@ -34,7 +34,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_key uuid; v_prev jsonb; v_label text; v_tx bigint; v_res jsonb;
+DECLARE v_key uuid; v_prev jsonb; v_label text; v_tx bigint; v_res jsonb; v_cname text;
 BEGIN
   IF p_id_online_payment IS NULL OR p_id_online_payment <= 0 OR p_id_reservation IS NULL OR p_id_business_customer IS NULL
      OR p_id_currency IS NULL THEN
@@ -64,11 +64,14 @@ BEGIN
     -- debt already paid (0426): record the late online payment directly on the debt's reservation as 'overpayment'
     PERFORM 1 FROM public.reservation WHERE id_business = p_id_business AND id = p_id_reservation FOR UPDATE;
     IF FOUND THEN
-      INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
-        amount, amount_in_base_currency, id_staff, note)
-      VALUES (p_id_business, p_id_reservation, p_id_currency, 1, 'overpayment', 'card', p_amount, 0, NULL,
-        v_label || ' · online payment ' || p_id_online_payment::text)
-      RETURNING id INTO v_tx;
+      SELECT name INTO v_cname FROM public.business_customer WHERE id_business = p_id_business AND id = p_id_business_customer;
+      IF FOUND THEN
+        INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
+          amount, amount_in_base_currency, id_staff, note)
+        VALUES (p_id_business, p_id_reservation, p_id_currency, 1, 'overpayment', 'card', p_amount, 0, NULL,
+          v_label || ' · online payment ' || p_id_online_payment::text || COALESCE(' · ' || v_cname, ''))
+        RETURNING id INTO v_tx;
+      END IF;
     END IF;
   END IF;
   v_res := CASE WHEN v_tx IS NULL

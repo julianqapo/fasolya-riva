@@ -44,7 +44,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE p record; v_mode text; v_take jsonb; v_tx bigint; v_d text; v_note text;
+DECLARE p record; v_mode text; v_take jsonb; v_tx bigint; v_d text; v_note text; v_cname text;
 BEGIN
   IF p_paid IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'say whether the provider took the money', 'customer_online_payment', p_id);
@@ -80,10 +80,14 @@ BEGIN
       IF v_tx IS NULL THEN
         PERFORM 1 FROM public.reservation WHERE id_business = p_id_business AND id = p.id_reservation FOR UPDATE;
         IF FOUND THEN
-          INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
-            amount, amount_in_base_currency, id_staff, note)
-          VALUES (p_id_business, p.id_reservation, p.id_currency, 1, 'overpayment', 'card', p.amount, 0, NULL, v_note)
-          RETURNING id INTO v_tx;
+          SELECT name INTO v_cname FROM public.business_customer WHERE id_business = p_id_business AND id = p.id_business_customer;
+          IF FOUND THEN
+            INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
+              amount, amount_in_base_currency, id_staff, note)
+            VALUES (p_id_business, p.id_reservation, p.id_currency, 1, 'overpayment', 'card', p.amount, 0, NULL,
+              v_note || COALESCE(' · ' || v_cname, ''))
+            RETURNING id INTO v_tx;
+          END IF;
         END IF;
       END IF;
       UPDATE public.customer_online_payment SET id_reservation_transaction = v_tx WHERE id_business = p_id_business AND id = p_id;

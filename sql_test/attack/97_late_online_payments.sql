@@ -66,19 +66,25 @@ SELECT is((SELECT row(status, id_reservation_transaction IS NOT NULL)::text FROM
   row('paid', true)::text, 'LP01 on the bill');
 DROP TRIGGER lp_boom ON public.reservation_transaction;
 
--- ---------------------------------------------------------------- LP02: paid after the bill closed: kept, listed
+-- ---------------------------------------------------------------- LP02: paid after the bill closed: recorded on reservation_transaction as 'overpayment' (0425),
+-- and legacy pre-0424 rows (id_reservation_transaction IS NULL) remain listed by list_late_online_payments
 SELECT pg_temp.try(atk.c(1), 1000, 'zc-lp-1') AS t1 \gset
 SELECT pg_temp.try(atk.c(1), 500, 'zc-lp-2') AS t2 \gset
 SELECT atk.allowed(atk.staff(901, 5003), $$SELECT public.close_bill(gen_random_uuid(), 5000, 'payment', 1500, 5000, 'cash')$$,
   'LP setup: the cashier closes table 5 with 1,500 cash while c1 is still at ZainCash');
 SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, true, %L)', :t1, 'SUCCESS')), 'ok', 'LP02 ZainCash says paid');
 SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, true, %L)', :t2, 'SUCCESS')), 'ok', 'LP02 and the other');
-SELECT is((SELECT string_agg(row(status, id_reservation_transaction IS NULL)::text, ' ' ORDER BY id) FROM public.customer_online_payment WHERE id IN (:t1, :t2)),
-  '(paid,t) (paid,t)', 'LP02 both paid, on no bill');
+SELECT is((SELECT string_agg(t.type::text || ':' || trim_scale(t.amount), ' ' ORDER BY p.id)
+             FROM public.customer_online_payment p
+             JOIN public.reservation_transaction t ON t.id_business = p.id_business AND t.id = p.id_reservation_transaction
+            WHERE p.id IN (:t1, :t2)),
+  'overpayment:1000 overpayment:500', 'LP02 both recorded directly on reservation_transaction as overpayment (0425)');
+-- Simulate legacy pre-0424 floating rows (id_reservation_transaction IS NULL) to keep legacy give_back coverage
+UPDATE public.customer_online_payment SET id_reservation_transaction = NULL WHERE id IN (:t1, :t2);
 SELECT is((pg_temp.late(atk.staff(901, 5003)) -> 1) - 'paid_at', jsonb_build_object('id', :t1, 'amount', 1000.000, 'id_currency', 5000,
   'provider', 'zaincash', 'id_reservation', 5000, 'order_type', (SELECT order_type FROM public.reservation WHERE id_business = 901 AND id = 5000),
   'place_number', 5, 'nickname', (SELECT nickname FROM public.customer WHERE id = atk.c(1)), 'id_business_customer', NULL,
-  'customer_name', NULL), 'LP02 Corrections lists c1''s 1,000 with its table and nickname, a bill''s, no debt''s customer (0321)');
+  'customer_name', NULL), 'LP02 legacy pre-0424 rows still listed by list_late_online_payments');
 SELECT is((SELECT string_agg(e ->> 'id', ' ') FROM jsonb_array_elements(pg_temp.late(atk.staff(901, 5003))) e), :t2 || ' ' || :t1,
   'LP02 newest first; the payment on a bill (LP01) is not listed');
 SELECT is(jsonb_array_length(pg_temp.late(atk.owner(901))), 2, 'LP02 the owner sees them too');
@@ -126,6 +132,7 @@ SELECT atk.refused(atk.staff(901, 5003), pg_temp.give(gen_random_uuid(), :t0, fa
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.close_bill(gen_random_uuid(), 5001, 'payment', %s, 5000, 'card')$$, :rest5001),
   'LP setup: table 6 is closed by card');
 SELECT is(pg_temp.pay(format('SELECT public.finish_online_payment(901, %s, true, %L)', :t3, 'SUCCESS')), 'ok', 'LP06 paid after closing');
+UPDATE public.customer_online_payment SET id_reservation_transaction = NULL WHERE id = :t3;   -- test legacy give_back guards on t3
 -- the drawer holds less than the payment: in cash is refused before anything changes, through the app still works
 SELECT atk.allowed(atk.staff(901, 5003), format('SELECT public.record_add_take_money(gen_random_uuid(), %s, 5000)', -pg_temp.drawer()),
   'LP setup: the drawer is emptied') WHERE pg_temp.drawer() > 0;

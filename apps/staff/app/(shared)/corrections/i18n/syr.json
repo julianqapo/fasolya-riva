@@ -137,6 +137,7 @@
   "overpayment.button": "ܗܦܘܟ ܝܬܝܪܐ",
   "overpayment.window_title": "ܗܦܟܬ ܝܬܝܪܐ — ܦܬܩܐ #{n}",
   "overpayment.hint": "ܥܕܡܐ ܠ{amount} ܝܬܝܪܐ ܐܬܦܪܥ ܥܠ ܦܬܩܐ ܗܢܐ. ܙܘܙ̈ܐ ܡܒܨܪܝܢ ܩܘܦܣܐ؛ ܟܪܛܝܣܐ ܐܘ ܫܘܢܝܐ ܠܐ ܡܫܚܠܦܝܢ ܩܘܦܣܐ.",
+  "overpayment.too_much": "ܗܢܐ ܝܬܝܪ ܗܘ ܡܢ ܦܘܪܥܢܐ ܝܬܝܪܐ ܕܦܫ ܥܠ ܦܬܩܐ ܗܢܐ.",
   "toast.overpayment_back": "ܐܬܗܦܟ ܦܘܪܥܢܐ ܝܬܝܪܐ ܥܠ ܦܬܩܐ #{n}",
   "error.PAYMENT_ALREADY_GIVEN_BACK": "ܐܬܗܦܟ ܡܢ ܩܕܝܡ، ܟܒܪ ܒܡܐܢܐ ܐܚܪܢܐ. ܡܕܡ ܠܐ ܐܫܬܚܠܦ.",
   "error.PAYMENT_NOT_LATE": "ܦܘܪܥܢܐ ܗܢܐ ܡܛܐ ܠܦܬܩܗ. ܠܝܬ ܡܕܡ ܠܡܗܦܟܘ.",

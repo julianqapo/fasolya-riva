@@ -75,5 +75,16 @@ SELECT is((SELECT count(*) FROM jsonb_array_elements(atk.val(atk.owner(901), $$S
             WHERE (elem ->> 'id_reservation')::bigint = :b1), 0::bigint,
   'OP06: foreign-currency return zeroes base overpayment balance cleanly');
 
+-- ── OP07: cancelling an overpayment return keeps the original online payment note in list_overpaid_bills ────────────
+INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
+  amount, amount_in_base_currency, id_staff, note)
+VALUES (901, :b1, 5000, 1, 'overpayment', 'card', 2000, 0, NULL, 'FastPay · online payment 814');
+SELECT (atk.val(atk.owner(901), format($$SELECT public.refund_overpayment(gen_random_uuid(), %s, 2000, 'cash', 'wrong way')$$, :b1)) ->> 'id')::bigint AS ret7 \gset
+SELECT atk.allowed(atk.owner(901), format($$SELECT public.cancel_transaction(%s, 'undo return', gen_random_uuid())$$, :ret7),
+  'OP07: cancelling an overpayment return restores the 2,000 overpayment');
+SELECT is((SELECT elem ->> 'note' FROM jsonb_array_elements(atk.val(atk.owner(901), $$SELECT public.list_overpaid_bills()$$)) elem
+            WHERE (elem ->> 'id_reservation')::bigint = :b1),
+  'FastPay · online payment 814', 'OP07: list_overpaid_bills keeps original payment note, not the cancellation reversal');
+
 SELECT * FROM finish();
 ROLLBACK;

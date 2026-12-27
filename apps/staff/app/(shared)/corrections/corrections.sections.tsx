@@ -351,19 +351,26 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
       <Modal frozen={s.frozen} help={null} open={w?.kind === "overpayment_back"} onClose={s.close}
         title={t("overpayment.window_title", { n: w?.kind === "overpayment_back" ? formatNumber(w.bill, language) : "" })} icon={Wallet}
         context={t("title")} closeLabel={t("close")} origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="overpayment-back-save" onClick={() => void s.saveOverpaymentBack()}>{t("give_back")}</Button>}>
-        {w?.kind === "overpayment_back" && d && (
-          <div className={styles.wrap}><div className={styles.grid2}>
-            <div className={styles.form}>
-              <Method t={t} s={s} touch={touch} label={t("given_back_by")} />
-              <BackCurrency t={t} s={s} touch={touch} d={d} />
-              {why}
-              <p className={styles.hint}>{t("overpayment.hint", { amount: formatMoney(w.overpaid, d.base.code, language) })}</p>
-              <Problem t={t} code={s.problem} />
-            </div>
-            <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("give_back")} currency={d.base.code}
-              eraseLabel={t("erase")} touch={touch} />
-          </div></div>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} disabled={!d || (w?.kind === "overpayment_back" && d.id !== w.bill)}
+          data-help="overpayment-back-save" onClick={() => void s.saveOverpaymentBack()}>{t("give_back")}</Button>}>
+        {w?.kind === "overpayment_back" && (
+          d && d.id === w.bill ? (
+            <div className={styles.wrap}><div className={styles.grid2}>
+              <div className={styles.form}>
+                <Method t={t} s={s} touch={touch} label={t("given_back_by")} />
+                <BackCurrency t={t} s={s} touch={touch} d={d} />
+                {why}
+                <p className={styles.hint}>{t("overpayment.hint", { amount: formatMoney(w.overpaid, d.base.code, language) })}</p>
+                <Problem t={t} code={s.problem} text={s.problem === "REFUND_MORE_THAN_PAID" ? "overpayment.too_much" : undefined} />
+              </div>
+              <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("give_back")} currency={d.base.code}
+                eraseLabel={t("erase")} touch={touch} />
+            </div></div>
+          ) : s.detailError ? (
+            <Failed t={t} text={s.detailError} retry={s.retryDetail} touch={touch} />
+          ) : (
+            <div className={styles.form}>{[0, 1, 2].map((i) => <Skeleton key={i} height={24} radius={8} />)}</div>
+          )
         )}
       </Modal>
 

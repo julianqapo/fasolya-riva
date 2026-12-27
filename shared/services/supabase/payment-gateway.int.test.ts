@@ -514,9 +514,10 @@ test("Sara pays her debt online, from Account: Qi Card's page, then it goes on h
   assert.equal(await finishTry(cloud.functionsDb, ADAM, Number(t2.id), true, "SUCCESS", "api"), "paid");
   assert.equal((await mine()).stillOwed, 0, "paid once: never less than nothing");
   const corrections = supabaseCorrections(await cloud.owner(ADAM), () => {});
-  const late = (await corrections.latePayments()).find((p) => p.id === Number(t2.id))!;
-  assert.deepEqual([late.amount, late.idDebtCustomer, late.debtCustomerName?.startsWith("Sara Ali")], [rest, bc, true],
-    "Corrections lists it as Sara's debt, paid twice");
-  await corrections.giveBack(newRequestKey(), late.id, false);   // back through Qi Card's app: the next run starts the same
+  const ov = (await corrections.overpaidBills()).find((p) => p.idBill === bill)!;
+  assert.ok(ov, "overpayment appears on the debt's reservation (0425)");
+  assert.equal(ov.overpaid, rest);
+  assert.ok(ov.note?.includes("Sara Ali"), "overpayment note names Sara Ali");
+  await corrections.refundOverpayment(newRequestKey(), bill, rest, "card", base, "returned in Qi Card");
   await sara.account.removeContact(phone.id);
 });

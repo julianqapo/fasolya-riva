@@ -96,24 +96,26 @@ test("paid online after the bill closed: Corrections lists it, and each is given
   await bills.close(newRequestKey(), bill, { way: "payment", amount: total, idCurrency: base, method: "cash", change: 0 });
   for (const id of tries) assert.equal((await asPayments("SELECT public.finish_online_payment($1, $2, true, 'SUCCESS') AS r", [RIVA, id])).r.status, "paid");
 
-  const late = (await waiter.latePayments()).filter((p) => tries.includes(p.id));
-  assert.deepEqual(late.map((p) => ({ ...p, paidAt: p.paidAt instanceof Date })), [500, 1000].map((amount, i) => ({ id: tries[1 - i], amount,
-    idCurrency: base, provider: "fastpay", paidAt: true, idBill: bill, orderType: "on_site", placeNumber: 5, nickname: "Sara",
-    idDebtCustomer: null, debtCustomerName: null })), "newest first: a bill's, no debt's customer (0321)");
-  assert.deepEqual((await adam.latePayments()).filter((p) => tries.includes(p.id)), [], "Adam never sees Riva's");
-  assert.equal(await code(adam.giveBack(newRequestKey(), tries[0], true)), "NOT_FOUND");
+  const overpaid = (await waiter.overpaidBills()).find((p) => p.idBill === bill);
+  assert.ok(overpaid, "closed bill appears in overpaidBills (0424)");
+  assert.equal(overpaid.overpaid, 1500);
+  assert.equal(overpaid.idCurrency, base);
+  assert.equal(overpaid.placeNumber, 5);
+  assert.equal((await adam.overpaidBills()).find((p) => p.idBill === bill), undefined, "Adam never sees Riva's");
+  assert.equal(await code(adam.refundOverpayment(newRequestKey(), bill, 1000, "cash", base, "wrong biz")), "NOT_FOUND");
 
-  // the 1,000 in cash: the drawer goes down once, a "Try again" with the same key gives the same answer
+  // return 1,000 in cash: the drawer goes down once, a "Try again" with the same key gives the same answer
   const before_ = await drawer(), key = newRequestKey();
-  await waiter.giveBack(key, tries[0], true);
+  await waiter.refundOverpayment(key, bill, 1000, "cash", base, "returned cash");
   assert.equal(await drawer(), before_ - 1000);
-  await waiter.giveBack(key, tries[0], true);
+  await waiter.refundOverpayment(key, bill, 1000, "cash", base, "returned cash");
   assert.equal(await drawer(), before_ - 1000, "the same tap again: once");
-  assert.equal(await code(waiter.giveBack(newRequestKey(), tries[0], false)), "PAYMENT_ALREADY_GIVEN_BACK", "another tablet's tap");
-  // the 500 through FastPay's own app: nothing leaves the drawer
-  await waiter.giveBack(newRequestKey(), tries[1], false);
+  assert.equal(await code(waiter.refundOverpayment(newRequestKey(), bill, 600, "cash", base, "too much")), "REFUND_MORE_THAN_PAID",
+    "cannot return more than remaining 500");
+  // return remaining 500 via card (FastPay app): nothing leaves the drawer
+  await waiter.refundOverpayment(newRequestKey(), bill, 500, "card", base, "returned in FastPay");
   assert.equal(await drawer(), before_ - 1000);
-  assert.deepEqual((await waiter.latePayments()).filter((p) => tries.includes(p.id)), [], "both gone from Corrections");
-  assert.deepEqual((await cloud.admin.query("SELECT status FROM public.customer_online_payment WHERE id = ANY($1) ORDER BY id", [tries])).rows.map((r) => r.status),
-    ["refunded", "refunded"]);
+  assert.equal((await waiter.overpaidBills()).find((p) => p.idBill === bill), undefined, "bill gone from overpaidBills once returned");
+  assert.deepEqual((await cloud.admin.query("SELECT id_reservation_transaction IS NOT NULL AS linked FROM public.customer_online_payment WHERE id = ANY($1) ORDER BY id", [tries])).rows.map((r) => r.linked),
+    [true, true], "both online payments linked to their reservation_transaction overpayment rows");
 });

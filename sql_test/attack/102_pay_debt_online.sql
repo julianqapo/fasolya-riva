@@ -140,20 +140,23 @@ SELECT is((SELECT debt FROM public.business_customer WHERE id_business = 901 AND
 SELECT atk.val(atk.cust(atk.c(1)), pg_temp.start(901, :d1)) AS t3 \gset
 SELECT is((:'t3'::jsonb ->> 'amount')::numeric, 600::numeric, 'PD08 all of the 600 can be paid again');
 
--- ---------------------------------------------------------------- PD09: the cashier took cash meanwhile: on no row, in Corrections
+-- ---------------------------------------------------------------- PD09: the cashier took cash meanwhile: recorded as 'overpayment' on the debt's bill (0425)
 SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_debt_payment(gen_random_uuid(), %s, 5000, 600, 5000, 'cash')$$, :b1),
   'PD setup: c1 pays the 600 in cash at the counter while on ZainCash''s page');
 SELECT is(pg_temp.answer((:'t3'::jsonb ->> 'id')::bigint, true), 'ok/ok', 'PD09 ZainCash says SUCCESS for the 600 too');
-SELECT is((SELECT row(status, id_reservation_transaction IS NULL)::text FROM public.customer_online_payment WHERE id = (:'t3'::jsonb ->> 'id')::bigint),
-  row('paid', true)::text, 'PD09 paid, on no row');
+SELECT is((SELECT row(t.type, t.payment_method, t.amount, t.id_reservation)::text
+             FROM public.customer_online_payment p
+             JOIN public.reservation_transaction t ON t.id_business = p.id_business AND t.id = p.id_reservation_transaction
+            WHERE p.id = (:'t3'::jsonb ->> 'id')::bigint),
+  row('overpayment', 'card', 600.000, 5000::bigint)::text, 'PD09 recorded on the debt''s reservation as overpayment (0425)');
 SELECT is((SELECT debt FROM public.business_customer WHERE id_business = 901 AND id = :b1), 0.000, 'PD09 c1 owes nothing, never less than nothing');
-SELECT is((SELECT string_agg(e ->> 'id', ' ') FROM jsonb_array_elements(atk.val(atk.staff(901, 5003), 'SELECT public.list_late_online_payments()')) e),
-  :'t3'::jsonb ->> 'id', 'PD09 Corrections lists it for staff to give back');
-SELECT is((SELECT jsonb_build_object('id_business_customer', e -> 'id_business_customer', 'customer_name', e -> 'customer_name')
-             FROM jsonb_array_elements(atk.val(atk.staff(901, 5003), 'SELECT public.list_late_online_payments()')) e
-            WHERE e ->> 'id' = :'t3'::jsonb ->> 'id'),
-  jsonb_build_object('id_business_customer', :b1, 'customer_name', (SELECT name FROM public.business_customer WHERE id_business = 901 AND id = :b1)),
-  'PD09 it names the debt''s customer, so staff see whose debt was paid twice, not the old bill''s table (fails before 0321: empty)');
+SELECT is((SELECT (e ->> 'overpaid')::numeric FROM jsonb_array_elements(atk.val(atk.staff(901, 5003), 'SELECT public.list_overpaid_bills()')) e
+            WHERE (e ->> 'id_reservation')::bigint = 5000),
+  600::numeric, 'PD09 Corrections lists the 600 overpayment on bill 5000');
+SELECT is((SELECT strpos(e ->> 'note', (SELECT name FROM public.business_customer WHERE id_business = 901 AND id = :b1)) > 0
+             FROM jsonb_array_elements(atk.val(atk.staff(901, 5003), 'SELECT public.list_overpaid_bills()')) e
+            WHERE (e ->> 'id_reservation')::bigint = 5000),
+  true, 'PD09 the overpayment note names the debt''s customer');
 SELECT atk.refused(atk.cust(atk.c(1)), pg_temp.start(901, :d1), 'NOTHING_TO_PAY', 'PD09 nothing left to pay');
 
 -- ---------------------------------------------------------------- PD10 (M): a hybrid business: counted until the cloud sees it

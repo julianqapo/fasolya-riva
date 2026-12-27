@@ -138,6 +138,7 @@
   "overpayment.button": "Return overpayment",
   "overpayment.window_title": "Return overpayment — Bill #{n}",
   "overpayment.hint": "Up to {amount} overpaid on this bill. Cash lowers the drawer; card or transfer leaves the drawer unchanged.",
+  "overpayment.too_much": "That is more than the overpayment left on this bill.",
   "toast.overpayment_back": "Overpayment returned on bill #{n}",
   "error.PAYMENT_ALREADY_GIVEN_BACK": "It was already given back, maybe on another device. Nothing changed.",
   "error.PAYMENT_NOT_LATE": "This payment reached its bill after all. There is nothing to give back.",

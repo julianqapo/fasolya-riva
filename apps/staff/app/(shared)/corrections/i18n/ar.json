@@ -142,6 +142,7 @@
   "overpayment.button": "إرجاع الزيادة",
   "overpayment.window_title": "إرجاع الزيادة — فاتورة #{n}",
   "overpayment.hint": "حتى {amount} دُفع زائداً على هذه الفاتورة. النقد يُنقص الصندوق؛ البطاقة أو التحويل لا يمسّان الصندوق.",
+  "overpayment.too_much": "هذا أكثر من الدفع الزائد المتبقي على هذه الفاتورة.",
   "toast.overpayment_back": "أُرجع الدفع الزائد على فاتورة #{n}",
   "error.PAYMENT_ALREADY_GIVEN_BACK": "أُرجع من قبل، ربما على جهاز آخر. لم يتغير شيء.",
   "error.PAYMENT_NOT_LATE": "وصلت هذه الدفعة إلى فاتورتها. لا شيء لإرجاعه.",

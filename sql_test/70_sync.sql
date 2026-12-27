@@ -854,14 +854,18 @@ SELECT test.eq(public.apply_online_payment(1, 813, :op_bill, :op_total - 6000, :
 SELECT test.eq((SELECT final_total - paid FROM public.reservation WHERE id_business = 1 AND id = :op_bill), 0.000, 'nothing left');
 SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :op_bill
                   AND note = 'FastPay · online payment 813' AND payment_method = 'card'), 1::bigint, 'its card payment says FastPay');
--- a closed bill, a bill not here: nothing written, the cloud marks it taken for staff to give back (Corrections, 0303)
+-- a closed bill records an 'overpayment' on reservation_transaction (0426); a bill not here writes nothing
 SELECT test.login(1, 1);
 SET ROLE authenticated;
 SELECT public.close_bill(gen_random_uuid(), :op_bill);
 RESET ROLE;
-SELECT test.eq(public.apply_online_payment(1, 814, :op_bill, 500, :op_cur, 'qicard'), '{"applied": false, "reason": "closed"}'::jsonb, 'a closed bill takes nothing');
+SELECT public.apply_online_payment(1, 814, :op_bill, 500, :op_cur, 'qicard') AS op_814 \gset
+SELECT test.eq(:'op_814'::jsonb ->> 'applied', 'true', 'a closed bill records the late online payment as an overpayment (0426)');
+SELECT test.eq((SELECT row(type, payment_method, amount, note)::text FROM public.reservation_transaction
+                 WHERE id_business = 1 AND id = (:'op_814'::jsonb ->> 'id_reservation_transaction')::bigint),
+               row('overpayment', 'card', 500.000, 'Qi Card · online payment 814')::text, 'closed bill overpayment row saved');
 SELECT test.eq(public.apply_online_payment(1, 815, :op_bill + 100000, 500, :op_cur, 'qicard'), '{"applied": false, "reason": "not_found"}'::jsonb, 'a bill not here: nothing');
-SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND note LIKE '%online payment 81_' AND note LIKE 'Qi Card%'), 0::bigint, 'no row for either');
+SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND note = 'Qi Card · online payment 815'), 0::bigint, 'no row for missing bill');
 -- FOR GOOD (0344, audit #7): the internet stays down more than 2 days after the payments went on the bill, so the nightly
 -- cleanup deletes their request keys; the cloud lists them again, and online_payment_taken answers the first answer again.
 -- Fails on the old code: 812 went on the bill a second time.
@@ -874,7 +878,9 @@ SELECT test.eq(public.apply_online_payment(1, 812, :op_bill, 6000, :op_cur, 'zai
   'taken again 3 days later: the same answer');
 SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND note = 'ZainCash · online payment 812'),
   1::bigint, 'still one payment row for it');
-SELECT test.eq(public.apply_online_payment(1, 814, :op_bill, 500, :op_cur, 'qicard'), '{"applied": false, "reason": "closed"}'::jsonb,
+SELECT test.eq(public.apply_online_payment(1, 814, :op_bill, 500, :op_cur, 'qicard'), :'op_814'::jsonb,
+  'a closed-bill overpayment taken again 3 days later returns the same answer');
+SELECT test.eq(public.apply_online_payment(1, 815, :op_bill + 100000, 500, :op_cur, 'qicard'), '{"applied": false, "reason": "not_found"}'::jsonb,
   'a payment that went on no row is answered the same too');
 SELECT test.eq((SELECT count(*) FROM public.online_payment_taken WHERE id_business = 1 AND id_customer_online_payment IN (812, 813, 814, 815)),
   4::bigint, 'every payment taken is kept, applied or not');
@@ -1014,8 +1020,13 @@ SELECT test.eq(public.apply_online_debt_payment(1, 830, :od_bill, :od_ahmed, :od
 SELECT test.eq((SELECT debt FROM public.business_customer WHERE id_business = 1 AND id = :od_ahmed), 100.000, 'his debt is still 100');
 SELECT test.eq((SELECT count(*) FROM public.reservation_transaction WHERE id_business = 1 AND id_reservation = :od_bill AND type = 'debt_payment'),
   1::bigint, 'still one debt payment');
-SELECT test.eq(public.apply_online_debt_payment(1, 831, :od_bill, :od_ahmed, 101, :op_cur, 'qicard'), '{"applied": false, "reason": "not_owed"}'::jsonb,
-  'more than the 100 still owed: nothing (Corrections lists it on the cloud)');
+SELECT public.apply_online_debt_payment(1, 831, :od_bill, :od_ahmed, 101, :op_cur, 'qicard') AS od_831 \gset
+SELECT test.eq(:'od_831'::jsonb ->> 'applied', 'true',
+  'more than the 100 still owed: recorded as overpayment on the debt''s reservation (0426)');
+SELECT test.eq((SELECT row(type, payment_method, amount, note)::text FROM public.reservation_transaction
+                 WHERE id_business = 1 AND id = (:'od_831'::jsonb ->> 'id_reservation_transaction')::bigint),
+               row('overpayment', 'card', 101.000, 'Qi Card · online payment 831 · Ahmed online')::text,
+               'overpayment row on the reservation names the provider, try, and customer');
 SELECT test.eq(public.apply_online_debt_payment(1, 832, :od_bill, :od_ahmed + 100000, 50, :op_cur, 'qicard') ->> 'applied', 'false', 'a customer not here: nothing');
 SELECT test.eq(public.apply_online_debt_payment(1, 833, :od_bill + 100000, :od_ahmed, 50, :op_cur, 'qicard') ->> 'applied', 'false', 'a bill not here: nothing');
 SELECT test.expect_error(format('SELECT public.apply_online_debt_payment(1, 834, %s, %s, 50, %s, %L)', :od_bill, :od_ahmed, :op_cur, 'paypal'), 'INVALID_VALUE');

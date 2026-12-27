@@ -34,8 +34,8 @@ BEGIN
     FROM (
       SELECT t.id_reservation,
              SUM(t.amount_in_base_currency) AS overpaid,
-             MAX(t.created_at) FILTER (WHERE t.amount > 0) AS paid_at,
-             (ARRAY_AGG(t.note ORDER BY t.id DESC) FILTER (WHERE t.amount > 0))[1] AS note
+             MAX(t.created_at) FILTER (WHERE t.amount > 0 AND t.id_reversed_transaction IS NULL) AS paid_at,
+             (ARRAY_AGG(t.note ORDER BY t.id DESC) FILTER (WHERE t.amount > 0 AND t.id_reversed_transaction IS NULL))[1] AS note
         FROM public.reservation_transaction t
        WHERE t.id_business = l.o_id_business AND t.type = 'overpayment'
        GROUP BY t.id_reservation
