@@ -210,9 +210,10 @@ apart from the bill, from sales and from the business's own cash.
     action. Example: a family has paid its 65,000 bill, then hands the waiter 5,000 more with
     "keep it"; the tip was refused with "Something went wrong" and never recorded.
   - business_summary.tips (one per currency) is the tip money not yet handed to staff: +
-    every tip row, − every tip payout. It can never go below 0
-    (trg_business_summary_no_negative_tips). Handing tips out is an add_take_money take-out
-    with is_tip_payout = true.
+    every tip row, − every tip payout. It can never be lowered below 0
+    (trg_business_summary_no_negative_tips: NEW.tips < 0 AND NEW.tips < OLD.tips, 0422;
+    only the nightly recount app.reconcile = 'on' may write a negative true value). Handing
+    tips out is an add_take_money take-out with is_tip_payout = true.
   - business_summary.balance (the drawer) still counts cash tips and cash payouts, because
     the cash is physically there; a card tip raises tips but not the drawer.
   - A tip may be added to a closed bill: it is not part of the bill's
@@ -2410,7 +2411,24 @@ which never holds the money.
      Why: after 15 minutes the bill asked for the money again. Example: Sara pays 40,000 IQD with Qi Card at table 4 and
      loses signal on Qi Card's page; a minute or two later the bill shows it paid, before the cashier takes 40,000 cash
      from her friend.
-  10. Paid online, not on a bill (owner, 2026-12-13: fix "money that can't go on the bill is hidden"; 0303, 0304): a try paid
+  10. Late online payments & overpayments on the reservation (owner, 2026-12-26; 0423–0426; supersedes the pre-0424
+     add_take_money / two-server give-back flow for all new payments):
+     - Every online payment confirmed after its bill closed (or after a debt was already paid) is recorded directly on
+       that reservation's `reservation_transaction` with `type = 'overpayment'`, `payment_method = 'card'`, positive
+       `amount`, and `customer_online_payment.id_reservation_transaction` set (finish_online_payment on cloud;
+       apply_online_payment and apply_online_debt_payment on local). It does NOT change `reservation.paid`, closed-bill
+       balance checks, or sales reports (`report_period_sales`).
+     - Staff see unreturned overpayments (`SUM(amount_in_base_currency) WHERE type = 'overpayment' > 0`) on Corrections
+       via `list_overpaid_bills` (both cloud and local, works offline on hybrid) and right on the bill's Money list.
+     - Staff return the overpayment directly on that reservation via `refund_overpayment` (inserting a negative
+       `type = 'overpayment'` row on `reservation_transaction`, even when the bill is closed): `'cash'` lowers
+       `business_summary.balance` automatically (subject to `INSUFFICIENT_FUNDS`); `'card'` / `'transfer'` (returned in
+       the provider's app) leaves the cash drawer untouched. `trg_reservation_transaction_refund_cap` refuses returning
+       more than was overpaid (`REFUND_MORE_THAN_PAID`). On hybrid, returning runs 100% locally with no cloud round-trip
+       and syncs up like any other bill transaction.
+     - Legacy pre-0424 online payments with `id_reservation_transaction IS NULL` remain listed by
+       `list_late_online_payments` and settled via `give_back_online_payment` so no old row is stranded.
+     (Pre-0424 history, 0303–0304:) Paid online, not on a bill (owner, 2026-12-13: fix "money that can't go on the bill is hidden"; 0303, 0304): a try paid
      after its bill was closed is in the business's account but on no bill. finish_online_payment keeps it so only for that
      cause (BILL_CLOSED); any other failure is undone, so the try stays waiting, the sweep (point 9) and the customer's
      return ask again, and the developer's system_error_log gets it (owner: "wait and try again"). On a hybrid business,
@@ -2944,7 +2962,10 @@ Three rules to write at the top of the schema
     Postgres ROUND (half away from zero: 65,513.1234 → 65,513.123, 0.0005 → 0.001,
     -0.0005 → -0.001). For reservation_transaction, invoice_transaction, Expenditure and
     add_take_money, a BEFORE INSERT trigger calculates amount_in_base_currency
-    itself; the app never sends it.
+    itself; the app never sends it. A new non-zero entry whose converted base amount
+    (or invoice-currency settlement on invoice_transaction) rounds to 0.000 is refused
+    with INVALID_VALUE (0421), and the tables' base_sign_check constraints are symmetric
+    so any legacy zero-base row can still be reversed cleanly.
 
     CENT STEP RULE (owner, 2026-12-06; 0244, 0417): where the database must find the smallest payment
     that covers a share (keep the change as a tip: fn_take_payment; a cap on what a payment in
@@ -2955,13 +2976,17 @@ Three rules to write at the top of the schema
       Why: no one hands over a tenth of a cent. Example: 1,572.5 IQD is left on a 15,000 bill, 1 USD
       = 1,310 IQD, and $5 is handed over with "keep the change": $1.20 is 1,572 (0.5 short), so the
       payment is $1.21 and $3.79 is the tip; the bill is paid exactly 15,000.
-      Found in one step (0273, 0418): fn_take_payment and fn_refund_money compute
+      Found in one step (0273, 0418, 0420): fn_take_payment and fn_refund_money compute
       ceil(round(target / rate, 8) * 100) / 100 directly (absorbing 15-decimal rate rounding like 1/3
       without subtracting 0.0005 in base units, which shifted weak-currency amounts on strong-base
-      businesses), then verify fn_to_base(amount, rate) >= target.
-      Why: walking one cent at a time took 50,000 rounds for a weak currency, and subtracting 0.0005
+      businesses), verify fn_to_base(amount, rate) >= target, and step down by 0.01 when
+      fn_to_base(amount, rate) > target and fn_to_base(amount - 0.01, rate) >= target (0420: matches
+      fill_base's 3-decimal rounding cap for currencies like CAD or AED without touching weak
+      currencies where fn_to_base already equals target).
+      Why: walking one cent at a time took 50,000 rounds for a weak currency, subtracting 0.0005
       base units underpaid weak-currency refunds and over-tipped staff (e.g. $10 USD at 1,310 IQD gave
-      13,099.35 IQD instead of 13,100 IQD).
+      13,099.35 IQD instead of 13,100 IQD), and unrounded ceiling alone picked 1.64 CAD ($1.197) for
+      $1.19 USD at 1.37 CAD when 1.63 CAD already rounded to $1.190, skipping the rounding cap.
 
 WAITING ORDER TIMEOUT RULE (closed decision, 2026-11-22): an app order that staff have not
 answered (approved or rejected) 30 minutes after the customer sent it expires: the cloud job

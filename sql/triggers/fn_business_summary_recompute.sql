@@ -23,7 +23,7 @@ BEGIN
   IF TG_TABLE_NAME = 'business_supplier_summary' THEN
     d_debt := NEW.total_due - OLD.total_due;
   ELSIF TG_TABLE_NAME = 'reservation_transaction' THEN
-    IF NEW.type IN ('payment', 'refund', 'debt_payment', 'tip') AND NEW.payment_method = 'cash' THEN d_balance := NEW.amount; END IF;
+    IF NEW.type IN ('payment', 'refund', 'debt_payment', 'tip', 'overpayment') AND NEW.payment_method = 'cash' THEN d_balance := NEW.amount; END IF;
     IF NEW.type = 'tip' THEN d_tips := NEW.amount; END IF;
     IF NEW.type = 'debt' THEN d_cdebt := NEW.amount_in_base_currency;
     ELSIF NEW.type IN ('debt_payment', 'debt_write_off') THEN d_cdebt := -NEW.amount_in_base_currency; END IF;

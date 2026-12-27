@@ -6,7 +6,7 @@
 -- ATTACHED: trg_expenditure_fill_base BEFORE INSERT ON expenditure FOR EACH ROW WHEN (NEW.id_reversed_transaction IS NULL)
 -- TABLES:   business (lock), exchange_rate (read)
 -- LOCKS:    the business row FOR KEY SHARE; the rate FOR SHARE
--- ERRORS:   NOT_FOUND, RATE_MISSING, NUMBER_TOO_BIG (an amount above 10^15, NUMBER LIMIT RULE, 0144).
+-- ERRORS:   NOT_FOUND, RATE_MISSING, INVALID_VALUE (amount converts to 0 in base currency, 0421), NUMBER_TOO_BIG (an amount above 10^15, NUMBER LIMIT RULE, 0144).
 
 CREATE FUNCTION public.fn_expenditure_fill_base()
 RETURNS trigger
@@ -19,6 +19,9 @@ BEGIN
   PERFORM public.fn_check_amount(NEW.amount, 'expenditure', NULL);   -- NUMBER LIMIT RULE (0144), before any arithmetic on it
   NEW.exchange_rate := public.fn_current_rate(NEW.id_business, NEW.id_currency);
   NEW.amount_in_base_currency := public.fn_to_base(NEW.amount, NEW.exchange_rate);
+  IF NEW.amount <> 0 AND NEW.amount_in_base_currency = 0 THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'this amount is too small to convert to the base currency', 'expenditure', NULL);
+  END IF;
   RETURN NEW;
 END
 $$;

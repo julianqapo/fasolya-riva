@@ -4,10 +4,11 @@ What it is for: fixing a bill that is already closed: money back for a complaint
 wrong; and giving back an online payment that reached no bill. Every business type uses it. (A customer's debt is written off on the Customers page.)
 
 - Who sees it: staff with `corrections` (list_closed_bills, refund_bill, return_items, correct_transaction,
-  list_late_online_payments and give_back_online_payment refuse others); a payment fixed to a smaller amount writes the gap off, which this page's permission, `corrections`, covers too (ONE WRITE-OFF PERMISSION RULE, 0261).
+  list_overpaid_bills, refund_overpayment, list_late_online_payments and give_back_online_payment refuse others); a payment fixed to a smaller amount writes the gap off, which this page's permission, `corrections`, covers too (ONE WRITE-OFF PERMISSION RULE, 0261).
 - Data: `shared/services/corrections.ts` (`page`: list_closed_bills, sorted, counted and paged by the database, TABLE READ
-  RULE; `refund`, `returnItems`, `fixPayment`; `latePayments`: list_late_online_payments, `giveBack`:
-  give_back_online_payment), `bills.bill` for the bill's items and money rows, and `customers.currencies`
+  RULE; `refund`, `returnItems`, `fixPayment`; `overpaidBills`: list_overpaid_bills, `refundOverpayment`:
+  refund_overpayment (0424: late online payments recorded on reservation_transaction as type = 'overpayment'); legacy
+  `latePayments`: list_late_online_payments, `giveBack`: give_back_online_payment), `bills.bill` for the bill's items and money rows, and `customers.currencies`
   for the base currency the totals are in.
 
 ## What staff see and do

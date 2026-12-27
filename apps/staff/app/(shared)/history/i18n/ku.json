@@ -44,6 +44,8 @@
   "kind.debt_write_off": "قەرز لابرا",
   "kind.refund": "گەڕاندنەوەی پارە",
   "kind.tip": "بەخشیش",
+  "kind.overpayment": "پارەدانی زیادە",
+  "kind.overpayment_back": "گەڕاندنەوەی زیادە",
   "method.cash": "نەقد",
   "method.card": "کارت",
   "method.transfer": "گواستنەوە",

@@ -44,7 +44,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE p record; v_mode text; v_take jsonb; v_tx bigint; v_d text;
+DECLARE p record; v_mode text; v_take jsonb; v_tx bigint; v_d text; v_note text;
 BEGIN
   IF p_paid IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'say whether the provider took the money', 'customer_online_payment', p_id);
@@ -70,28 +70,40 @@ BEGIN
   UPDATE public.customer_online_payment SET status = 'paid', paid_at = pg_catalog.now(), updated_at = pg_catalog.now()
    WHERE id_business = p_id_business AND id = p_id;
   SELECT sync_type INTO v_mode FROM public.business WHERE id = p_id_business;
-  IF v_mode = 'cloud' AND p.id_business_customer IS NOT NULL THEN
-    -- a debt's payment (point 12, 0319): on that debt, or on no row when less is still owed than it paid (Corrections)
-    v_tx := public.fn_take_online_debt_payment(p_id_business, p.id_reservation, p.id_business_customer, p.amount, p.id_currency,
-      (SELECT CASE g.provider WHEN 'zaincash' THEN 'ZainCash' WHEN 'fastpay' THEN 'FastPay' WHEN 'qicard' THEN 'Qi Card' END
-         FROM public.business_payment_gateway g WHERE g.id_business = p_id_business AND g.id = p.id_business_payment_gateway)
-        || ' · online payment ' || p.id);
-    UPDATE public.customer_online_payment SET id_reservation_transaction = v_tx WHERE id_business = p_id_business AND id = p_id;
-  ELSIF v_mode = 'cloud' THEN
-    BEGIN
-      v_take := public.fn_take_payment(p_id_business, NULL, p.id_reservation, p.amount, p.id_currency, 'card', 0, NULL, 0, false,
-        (SELECT CASE g.provider WHEN 'zaincash' THEN 'ZainCash' WHEN 'fastpay' THEN 'FastPay' WHEN 'qicard' THEN 'Qi Card' END
-           FROM public.business_payment_gateway g WHERE g.id_business = p_id_business AND g.id = p.id_business_payment_gateway)
-          || ' · online payment ' || p.id, NULL);
-      v_tx := (v_take ->> 'payment')::bigint;
+  IF v_mode = 'cloud' THEN
+    v_note := (SELECT CASE g.provider WHEN 'zaincash' THEN 'ZainCash' WHEN 'fastpay' THEN 'FastPay' WHEN 'qicard' THEN 'Qi Card' END
+                 FROM public.business_payment_gateway g WHERE g.id_business = p_id_business AND g.id = p.id_business_payment_gateway)
+              || ' · online payment ' || p.id;
+    IF p.id_business_customer IS NOT NULL THEN
+      -- a debt's payment (point 12, 0319): on that debt, or as an 'overpayment' on the debt's bill when less is still owed (0425)
+      v_tx := public.fn_take_online_debt_payment(p_id_business, p.id_reservation, p.id_business_customer, p.amount, p.id_currency, v_note);
+      IF v_tx IS NULL THEN
+        PERFORM 1 FROM public.reservation WHERE id_business = p_id_business AND id = p.id_reservation FOR UPDATE;
+        IF FOUND THEN
+          INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
+            amount, amount_in_base_currency, id_staff, note)
+          VALUES (p_id_business, p.id_reservation, p.id_currency, 1, 'overpayment', 'card', p.amount, 0, NULL, v_note)
+          RETURNING id INTO v_tx;
+        END IF;
+      END IF;
       UPDATE public.customer_online_payment SET id_reservation_transaction = v_tx WHERE id_business = p_id_business AND id = p_id;
-    EXCEPTION WHEN check_violation THEN
-      -- only a closed bill keeps the payment paid with no bill row, for staff to give back (Corrections, 0303); anything
-      -- else undoes the whole call, so the try stays waiting and is asked again
-      GET STACKED DIAGNOSTICS v_d = PG_EXCEPTION_DETAIL;
-      IF COALESCE(CASE WHEN v_d LIKE '{%' THEN v_d::jsonb ->> 'code' END, '') <> 'BILL_CLOSED' THEN RAISE; END IF;
-      v_tx := NULL;
-    END;
+    ELSE
+      BEGIN
+        v_take := public.fn_take_payment(p_id_business, NULL, p.id_reservation, p.amount, p.id_currency, 'card', 0, NULL, 0, false, v_note, NULL);
+        v_tx := (v_take ->> 'payment')::bigint;
+        UPDATE public.customer_online_payment SET id_reservation_transaction = v_tx WHERE id_business = p_id_business AND id = p_id;
+      EXCEPTION WHEN check_violation THEN
+        -- a closed bill records the late online payment directly on reservation_transaction as 'overpayment' (0425), so
+        -- the entire audit trail stays on the reservation and staff return it via refund_overpayment
+        GET STACKED DIAGNOSTICS v_d = PG_EXCEPTION_DETAIL;
+        IF COALESCE(CASE WHEN v_d LIKE '{%' THEN v_d::jsonb ->> 'code' END, '') <> 'BILL_CLOSED' THEN RAISE; END IF;
+        INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
+          amount, amount_in_base_currency, id_staff, note)
+        VALUES (p_id_business, p.id_reservation, p.id_currency, 1, 'overpayment', 'card', p.amount, 0, NULL, v_note)
+        RETURNING id INTO v_tx;
+        UPDATE public.customer_online_payment SET id_reservation_transaction = v_tx WHERE id_business = p_id_business AND id = p_id;
+      END;
+    END IF;
   END IF;
   RETURN pg_catalog.jsonb_build_object('status', 'paid', 'id_reservation_transaction', v_tx);
 END

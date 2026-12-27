@@ -19,7 +19,7 @@
 -- TABLES:   business (lock), exchange_rate, reservation, business_customer, reservation_transaction (read)
 -- LOCKS:    the business row FOR KEY SHARE; the rate FOR SHARE; for a payment the bill FOR UPDATE; for a debt
 --           payment the bill, then the customer FOR UPDATE
--- ERRORS:   NOT_FOUND, RATE_MISSING, NUMBER_TOO_BIG (an amount above 10^15, NUMBER LIMIT RULE, 0144).
+-- ERRORS:   NOT_FOUND, RATE_MISSING, INVALID_VALUE (amount converts to 0 in base currency, 0421), NUMBER_TOO_BIG (an amount above 10^15, NUMBER LIMIT RULE, 0144).
 
 CREATE FUNCTION public.fn_reservation_transaction_fill_base()
 RETURNS trigger
@@ -47,6 +47,9 @@ BEGIN
   -- 1,320; fixed to $11.45, today's rate made it 15,114 and refunded 114 when the guest was really 0.5 short.
   NEW.exchange_rate := COALESCE(v_rate, public.fn_current_rate(NEW.id_business, NEW.id_currency));
   NEW.amount_in_base_currency := public.fn_to_base(NEW.amount, NEW.exchange_rate);
+  IF NEW.amount <> 0 AND NEW.amount_in_base_currency = 0 THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'this amount is too small to convert to the base currency', 'reservation_transaction', NULL);
+  END IF;
   IF NEW.type = 'payment' THEN
     -- the cap aims at what is left plus the change given back with this payment in another currency, which fn_take_payment
     -- sets for this one row (app.payment_change_base, 0229). Why: aimed at what is left alone, a whole-dollar payment was cut
@@ -82,11 +85,12 @@ BEGIN
        AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_owed THEN
       NEW.amount_in_base_currency := v_owed;
     END IF;
-  ELSIF NEW.type = 'refund' AND NOT NEW.is_change AND NEW.id_corrected_transaction IS NULL
+  ELSIF ((NEW.type = 'refund' AND NOT NEW.is_change) OR (NEW.type = 'overpayment' AND NEW.amount < 0))
+        AND NEW.id_corrected_transaction IS NULL
         AND COALESCE(pg_catalog.current_setting('app.refund_base', true), '') <> '' THEN
-    -- REFUND CURRENCY RULE (0276): money handed back in another currency counts exactly what goes back (app.refund_base, set
-    -- by fn_refund_money for this one row) when it is within one cent of it. Example: 5,000 IQD back as $3.82 at 1,310
-    -- (5,004.2) counts 5,000, so the bill ends balanced.
+    -- REFUND CURRENCY RULE (0276, 0424): money handed back in another currency counts exactly what goes back (app.refund_base,
+    -- set by fn_refund_money or refund_overpayment for this one row) when it is within one cent of it. Example: 5,000 IQD back
+    -- as $3.82 at 1,310 (5,004.2) counts 5,000, so the bill (or its overpayment balance) ends exact.
     v_left := NULLIF(pg_catalog.current_setting('app.refund_base', true), '')::numeric;
     IF NEW.exchange_rate <> 1 AND v_left > 0 AND -NEW.amount >= 0.01
        AND public.fn_to_base(-NEW.amount - 0.01, NEW.exchange_rate) < v_left

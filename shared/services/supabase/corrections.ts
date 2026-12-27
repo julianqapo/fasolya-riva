@@ -4,7 +4,7 @@
 // give_back_online_payment (0303; on a hybrid shop PC the PC passes both on: shop-pc/server/src/cloud/online-payments.ts).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OrderType } from "../online-orders.ts";
-import type { CorrectionsDb, LatePayment, TabPart } from "../corrections.ts";
+import type { CorrectionsDb, LatePayment, OverpaidBill, TabPart } from "../corrections.ts";
 import { caller } from "./rpc.ts";
 import { handedOf } from "./bills.ts";
 
@@ -51,6 +51,17 @@ export function supabaseCorrections(client: SupabaseClient, onLoginGone: (code: 
     },
     async giveBack(requestKey, id, fromDrawer) {
       await call("give_back_online_payment", { p_request_key: requestKey, p_id_online_payment: id, p_from_drawer: fromDrawer });
+    },
+    async overpaidBills() {
+      const rows = await call<{ id_reservation: number; overpaid: number | string; id_currency: number; order_type: OrderType;
+        place_number: number | null; paid_at: string; note: string | null }[]>("list_overpaid_bills", {});
+      return rows.map((p): OverpaidBill => ({ idBill: p.id_reservation, overpaid: Number(p.overpaid), idCurrency: p.id_currency,
+        orderType: p.order_type, placeNumber: p.place_number, paidAt: new Date(p.paid_at), note: p.note }));
+    },
+    async refundOverpayment(requestKey, idBill, amount, way, idCurrency, note) {
+      const r = await call<{ refund_money?: unknown }>("refund_overpayment", { p_request_key: requestKey, p_id_reservation: idBill,
+        p_amount: amount, p_refund_way: way, p_note: note.trim(), p_refund_id_currency: idCurrency });
+      return handedOf(r?.refund_money);
     },
   };
 }

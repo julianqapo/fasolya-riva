@@ -149,7 +149,7 @@ CREATE TABLE public.expenditure (
   CONSTRAINT expenditure_amount_sign_check CHECK (
     (id_reversed_transaction IS NULL AND amount > 0) OR (id_reversed_transaction IS NOT NULL AND amount < 0)),
   CONSTRAINT expenditure_base_sign_check CHECK (
-    (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency < 0)),
+    (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency <= 0)),
   CONSTRAINT expenditure_recipient_check CHECK (id_staff_receiver IS NOT NULL OR recipient_name IS NOT NULL),
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
   CONSTRAINT expenditure_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric)

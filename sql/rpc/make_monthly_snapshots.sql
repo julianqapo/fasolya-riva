@@ -32,7 +32,7 @@ BEGIN
         INSERT INTO public.monthly_business_summary_snapshot (id_business, id_currency, balance, debt, customer_debt, tips, period_month)
         VALUES (p_id_business, c.id,
           COALESCE((SELECT SUM(amount) FROM public.reservation_transaction WHERE id_business = p_id_business AND id_currency = c.id AND created_at < v_end
-                     AND type IN ('payment', 'refund', 'debt_payment', 'tip') AND payment_method = 'cash'), 0)
+                     AND type IN ('payment', 'refund', 'debt_payment', 'tip', 'overpayment') AND payment_method = 'cash'), 0)
           + COALESCE((SELECT SUM(amount) FROM public.add_take_money WHERE id_business = p_id_business AND id_currency = c.id AND created_at < v_end), 0)
           - COALESCE((SELECT SUM(amount) FROM public.expenditure WHERE id_business = p_id_business AND id_currency = c.id AND payment_method = 'cash' AND created_at < v_end), 0)
           - COALESCE((SELECT SUM(amount) FROM public.invoice_transaction WHERE id_business = p_id_business AND id_currency = c.id

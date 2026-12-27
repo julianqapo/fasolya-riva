@@ -12,6 +12,8 @@ const marks: HelpMark[] = [
   { id: "items-back", needs: ["corrections"] },
   { id: "back" },
   { id: "late-give-back", needs: ["corrections"] },
+  { id: "overpayment-back", needs: ["corrections"] },
+  { id: "overpayment-back-save", needs: ["corrections"] },
   { id: "table-sort" },
   { id: "install-app" },
   { id: "sidebar-toggle" },

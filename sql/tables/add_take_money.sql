@@ -111,7 +111,7 @@ CREATE TABLE public.add_take_money (
   CONSTRAINT add_take_money_rate_check CHECK (exchange_rate > 0),
   CONSTRAINT add_take_money_amount_check CHECK (amount <> 0),
   CONSTRAINT add_take_money_base_sign_check CHECK (
-    (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency < 0)),
+    (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency <= 0)),
   CONSTRAINT add_take_money_tip_check CHECK (NOT is_tip_payout OR amount < 0 OR id_reversed_transaction IS NOT NULL),
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
   CONSTRAINT add_take_money_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric)

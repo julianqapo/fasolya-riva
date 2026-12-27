@@ -273,7 +273,7 @@ CREATE TABLE public.invoice_transaction (
     OR (type = 'refund' AND amount < 0)
     OR (type <> 'refund' AND amount > 0)),
   CONSTRAINT invoice_transaction_base_sign_check CHECK (
-    (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency < 0)),
+    (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency <= 0)),
   CONSTRAINT invoice_transaction_settles_sign_check CHECK (
     amount_in_invoice_currency = 0 OR sign(amount_in_invoice_currency) = sign(amount)),
   CONSTRAINT invoice_transaction_method_check CHECK ((type = 'write_off') = (payment_method IS NULL)),

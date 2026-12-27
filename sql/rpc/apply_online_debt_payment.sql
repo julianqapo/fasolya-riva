@@ -60,6 +60,17 @@ BEGIN
   IF FOUND THEN RETURN public.fn_request_key_finish(p_id_business, v_key, v_prev); END IF;
   v_tx := public.fn_take_online_debt_payment(p_id_business, p_id_reservation, p_id_business_customer, p_amount, p_id_currency,
     v_label || ' · online payment ' || p_id_online_payment::text);
+  IF v_tx IS NULL THEN
+    -- debt already paid (0426): record the late online payment directly on the debt's reservation as 'overpayment'
+    PERFORM 1 FROM public.reservation WHERE id_business = p_id_business AND id = p_id_reservation FOR UPDATE;
+    IF FOUND THEN
+      INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
+        amount, amount_in_base_currency, id_staff, note)
+      VALUES (p_id_business, p_id_reservation, p_id_currency, 1, 'overpayment', 'card', p_amount, 0, NULL,
+        v_label || ' · online payment ' || p_id_online_payment::text)
+      RETURNING id INTO v_tx;
+    END IF;
+  END IF;
   v_res := CASE WHEN v_tx IS NULL
     THEN pg_catalog.jsonb_build_object('applied', false, 'reason', 'not_owed')
     ELSE pg_catalog.jsonb_build_object('applied', true, 'id_reservation_transaction', v_tx) END;

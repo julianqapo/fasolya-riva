@@ -23,9 +23,10 @@ import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/c
 import { formatDateTime, formatMoney, formatNumber, formatQuantity, isolate, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import type { BillDetail, Currency } from "@fasolya/services/bills";
-import type { ClosedBill, ClosedPeriod, LatePayment } from "@fasolya/services/corrections";
+import type { ClosedBill, ClosedPeriod, LatePayment, OverpaidBill } from "@fasolya/services/corrections";
 import { PAY_NAMES } from "@fasolya/services/settings";
 import { errorKey, fixable, type CorrectionsState } from "./corrections.logic.ts";
+import { canRevalue } from "./corrections.pin.ts";
 import { backStep } from "./corrections.items.ts";
 import styles from "./corrections.module.css";
 import { retryHelps } from "@fasolya/services/errors";
@@ -130,26 +131,49 @@ const lateLine = (t: T, language: Language, p: LatePayment) =>
    p.idDebtCustomer ? (p.debtCustomerName ? t("late.debt", { name: isolate(p.debtCustomerName) }) : t("late.debt_unnamed")) : where(t, language, p),
    !p.idDebtCustomer && p.nickname && isolate(p.nickname), when(p.paidAt, language)].filter(Boolean).join(" · ");
 
-/** The online payments on no bill (0303): the bill had closed while the customer was still paying, so the money reached the
- *  business but no bill. Shown above the closed bills only while there are some; each opens Give back. Example: Sara pays
- *  18,000 IQD with ZainCash while her friend pays table 4 in cash; her 18,000 shows here until the cashier gives it back. */
+const overpaidMoney = (s: CorrectionsState, o: OverpaidBill, language: Language) => {
+  const c = s.currencyOf(o.idCurrency) ?? s.base;
+  return c ? formatMoney(o.overpaid, c.code, language) : formatNumber(o.overpaid, language);
+};
+const overpaidLine = (t: T, language: Language, o: OverpaidBill) =>
+  [t("bill_n", { n: formatNumber(o.idBill, language) }), where(t, language, o), o.note, when(o.paidAt, language)].filter(Boolean).join(" · ");
+
+/** Overpaid reservations on reservation_transaction (0424) and any legacy pre-0424 online payments on no bill (0303). */
 export function LatePayments({ t, language, s, touch }: P) {
   return (
-    <Reveal show={s.late.length > 0}>
-      <section className={styles.late} aria-label={t("late.title")}>
-        <div className={styles.sec}>{t("late.title")}</div>
-        <div className={styles.lateList}>
-          {s.late.map((p) => (
-            <div key={p.id} className={styles.lateRow}>
-              <span className={styles.rowText}><b className={`numeric ${styles.cellName}`}>{lateMoney(s, p, language)}</b>
-                <span className={styles.subCell}>{lateLine(t, language, p)}</span></span>
-              <Button touch={touch} data-help="late-give-back" onClick={(e) => s.open({ kind: "give_back", pay: p }, e.currentTarget.getBoundingClientRect())}>
-                {t("late.give_back")}</Button>
-            </div>
-          ))}
-        </div>
-      </section>
-    </Reveal>
+    <>
+      <Reveal show={s.overpaid.length > 0}>
+        <section className={styles.late} aria-label={t("overpayment.title")}>
+          <div className={styles.sec}>{t("overpayment.title")}</div>
+          <div className={styles.lateList}>
+            {s.overpaid.map((o) => (
+              <div key={o.idBill} className={styles.lateRow}>
+                <span className={styles.rowText}><b className={`numeric ${styles.cellName}`}>{overpaidMoney(s, o, language)}</b>
+                  <span className={styles.subCell}>{overpaidLine(t, language, o)}</span></span>
+                <Button touch={touch} data-help="overpayment-back"
+                  onClick={(e) => s.open({ kind: "overpayment_back", bill: o.idBill, overpaid: o.overpaid }, e.currentTarget.getBoundingClientRect())}>
+                  {t("overpayment.button")}</Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      </Reveal>
+      <Reveal show={s.late.length > 0}>
+        <section className={styles.late} aria-label={t("late.title")}>
+          <div className={styles.sec}>{t("late.title")}</div>
+          <div className={styles.lateList}>
+            {s.late.map((p) => (
+              <div key={p.id} className={styles.lateRow}>
+                <span className={styles.rowText}><b className={`numeric ${styles.cellName}`}>{lateMoney(s, p, language)}</b>
+                  <span className={styles.subCell}>{lateLine(t, language, p)}</span></span>
+                <Button touch={touch} data-help="late-give-back" onClick={(e) => s.open({ kind: "give_back", pay: p }, e.currentTarget.getBoundingClientRect())}>
+                  {t("late.give_back")}</Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      </Reveal>
+    </>
   );
 }
 
@@ -185,11 +209,15 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
           <div className={styles.line}><b>{t("col.total")}</b><b className="numeric">{money(d.finalTotal)}</b></div>
           <div className={styles.sec}>{t("money")}</div>
           {d.money.filter((m) => !m.isReversal).map((m) => {
+            const kindKey = m.isChange ? "change" : m.type === "debt" && m.amount < 0 ? "debt_off"
+              : m.type === "overpayment" && m.amount < 0 ? "overpayment_back" : m.type;
+            const minus = m.isChange || (m.type === "overpayment" && m.amount < 0);
+            const sub = [m.method && t(`method.${m.method}`), m.customer?.name, m.type === "overpayment" && m.note].filter(Boolean).join(" · ");
             const body = <>
-              {/* a debt row below 0 is what money back took off that person's debt; the name says whose debt it is */}
-              <span className={styles.rowText}><span>{t(`kind.${m.isChange ? "change" : m.type === "debt" && m.amount < 0 ? "debt_off" : m.type}`)}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
-                {(m.method || m.customer) && <span className={styles.subCell}>{[m.method && t(`method.${m.method}`), m.customer?.name].filter(Boolean).join(" · ")}</span>}</span>
-              <span className="numeric">{m.isChange ? "−" : ""}{money(Math.abs(m.amount), m.currency)}</span></>;
+              {/* a debt row below 0 is what money back took off that person's debt; an overpayment row below 0 is what was returned */}
+              <span className={styles.rowText}><span>{t(`kind.${kindKey}`)}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
+                {sub && <span className={styles.subCell}>{sub}</span>}</span>
+              <span className="numeric">{minus ? "−" : ""}{money(Math.abs(m.amount), m.currency)}</span></>;
             return fixable(m)
               ? <button key={m.id} type="button" className={styles.moneyRow} data-help="fix-payment" onClick={(e) => s.open({ kind: "fix", money: m }, e.currentTarget.getBoundingClientRect())}>
                   {body}<span className={`${styles.chev} ${styles.flip}`}><Icon icon={ChevronRight} size={16} /></span></button>
@@ -198,8 +226,13 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
         </>}
       </div>
       <div className={styles.acts}>
+        {d && s.detailOverpaid > 0 && (
+          <Button variant="primary" touch={touch} data-help="overpayment-back"
+            onClick={(e) => s.open({ kind: "overpayment_back", bill: d.id, overpaid: s.detailOverpaid }, e.currentTarget.getBoundingClientRect())}>
+            {t("overpayment.button")}</Button>
+        )}
         <Button touch={touch} data-help="items-back" disabled={!d || d.lines.length === 0} onClick={(e) => s.open({ kind: "items_back" }, e.currentTarget.getBoundingClientRect())}>{t("items_back")}</Button>
-        <Button variant="primary" touch={touch} data-help="money-back" disabled={!d} onClick={(e) => s.open({ kind: "money_back" }, e.currentTarget.getBoundingClientRect())}>{t("money_back")}</Button>
+        <Button variant={s.detailOverpaid > 0 ? undefined : "primary"} touch={touch} data-help="money-back" disabled={!d} onClick={(e) => s.open({ kind: "money_back" }, e.currentTarget.getBoundingClientRect())}>{t("money_back")}</Button>
       </div>
     </aside>
   );
@@ -314,7 +347,27 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
         )}
       </Modal>
 
-      {/* an online payment on no bill (0303): only how it went back is asked; the amount, provider and bill are the cloud's */}
+      {/* Returning an overpayment recorded on reservation_transaction (0424) */}
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "overpayment_back"} onClose={s.close}
+        title={t("overpayment.window_title", { n: w?.kind === "overpayment_back" ? formatNumber(w.bill, language) : "" })} icon={Wallet}
+        context={t("title")} closeLabel={t("close")} origin={s.origin} wide
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="overpayment-back-save" onClick={() => void s.saveOverpaymentBack()}>{t("give_back")}</Button>}>
+        {w?.kind === "overpayment_back" && d && (
+          <div className={styles.wrap}><div className={styles.grid2}>
+            <div className={styles.form}>
+              <Method t={t} s={s} touch={touch} label={t("given_back_by")} />
+              <BackCurrency t={t} s={s} touch={touch} d={d} />
+              {why}
+              <p className={styles.hint}>{t("overpayment.hint", { amount: formatMoney(w.overpaid, d.base.code, language) })}</p>
+              <Problem t={t} code={s.problem} />
+            </div>
+            <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("give_back")} currency={d.base.code}
+              eraseLabel={t("erase")} touch={touch} />
+          </div></div>
+        )}
+      </Modal>
+
+      {/* an online payment on no bill (0303, legacy pre-0424): only how it went back is asked; the amount, provider and bill are the cloud's */}
       <Modal frozen={s.frozen} help={null} open={w?.kind === "give_back"} onClose={s.close}
         title={t("late.window_title", { amount: w?.kind === "give_back" ? lateMoney(s, w.pay, language) : "" })} icon={Wallet}
         context={t("late.title")} closeLabel={t("close")} origin={s.origin}
@@ -345,11 +398,11 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
               <p className={styles.hint}>{t("fix_was", { what: t(`method.${fix.method}`), amount: formatMoney(fix.amount, fix.currency.code, language),
                 at: when(fix.createdAt, language) })}</p>
               <Method t={t} s={s} touch={touch} label={t("paid_by")} />
-              {/* WRONG RATE CORRECTION RULE: only money in another currency has a rate to count again */}
-              <Reveal show={!fix.currency.isBase} gap={12}>
+              {/* WRONG RATE CORRECTION RULE: payment or linked change in another currency has a rate to count again */}
+              <Reveal show={canRevalue(fix, d?.money ?? [])} gap={12}>
                 <Switch on={s.form.todaysRate} label={t("todays_rate")} touch={touch} data-help="todays-rate" onChange={(on) => s.setForm("todaysRate", on)} />
               </Reveal>
-              {d && <Reveal show={(parseAmount(s.form.amount) ?? 0) > fix.amount || (s.form.todaysRate && !fix.currency.isBase)} gap={12}><TabChoice t={t} language={language} s={s} touch={touch} base={d.base} /></Reveal>}
+              {d && <Reveal show={(parseAmount(s.form.amount) ?? 0) > fix.amount || (s.form.todaysRate && canRevalue(fix, d.money))} gap={12}><TabChoice t={t} language={language} s={s} touch={touch} base={d.base} /></Reveal>}
               {why}
               <p className={styles.hint}>{t("fix_hint")}</p>
               <Problem t={t} code={s.problem} />

@@ -30,7 +30,8 @@ export type BillLine = { id: number; idProduct: number; name: LocalText; quantit
 /** One money row of a bill: a payment, a debt, a write-off, a refund, a tip… `cancelled`: a reversal row undid it.
  *  `base`: the amount in the base currency; `customer`: whose tab a debt, a debt paid back or a debt forgiven is on. */
 export type BillMoney = { id: number; type: string; method: PaymentMethod | null; amount: number; currency: Currency;
-  isChange: boolean; isReversal: boolean; cancelled: boolean; createdAt: Date; base: number; customer: { id: number; name: string } | null };
+  isChange: boolean; isReversal: boolean; cancelled: boolean; createdAt: Date; base: number; customer: { id: number; name: string } | null;
+  note?: string | null; idPayment?: number | null };
 
 export type Discount = { type: "amount" | "percent"; value: number };
 
@@ -182,7 +183,9 @@ export function coverIn(target: number, rate: string): number | null {
   const rateNum = BigInt(m[1] + frac), rateDen = 10n ** BigInt(frac.length);
   if (rateNum <= 0n) return null;
   if (rateNum === rateDen) return tMilli / 1000;
-  // exact ceil(round(target / rate, 8) * 100) / 100 (matches fn_refund_money and fn_take_payment, 0418)
+  // exact ceil(round(target / rate, 8) * 100) / 100, then step down by 0.01 if toBase overshoots target and one cent
+  // less already rounds to target (matches fn_refund_money and fn_take_payment, 0418, 0420)
+  const t = tMilli / 1000;
   const num = BigInt(tMilli) * rateDen * 100_000n;
   const rounded8 = (num * 2n + rateNum) / (2n * rateNum);
   const centsBig = (rounded8 + 999_999n) / 1_000_000n;
@@ -192,10 +195,21 @@ export function coverIn(target: number, rate: string): number | null {
   while (true) {
     const w = worth(c);
     if (w === null) return null;
-    if (w >= target) break;
+    if (w >= t) break;
     c++;
   }
+  while (c > 1) {
+    const w = worth(c), prev = worth(c - 1);
+    if (w === null || prev === null || w <= t || prev < t) break;
+    c--;
+  }
   return c / 100;
+}
+/** Change back in the payment's own currency: what was handed over minus the smallest cent-step amount that covers
+ *  `target`, clamped to >= 0 (a 3-decimal foreign cash amount can cover `target` while sitting below coverIn's rounded cent). */
+export function sameCurrencyChange(handed: number, target: number, rate: string): number {
+  const need = coverIn(target, rate);
+  return need === null ? 0 : Math.max(0, Math.round((handed - need) * 1000) / 1000);
 }
 /** What is still to pay on a bill (base currency): its final total less what was paid; never below 0. */
 export const leftToPay = (b: { finalTotal: number; paid: number }) => Math.max(0, Math.round((b.finalTotal - b.paid) * 1000) / 1000);

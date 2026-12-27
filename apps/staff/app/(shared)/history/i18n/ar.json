@@ -49,6 +49,8 @@
   "kind.debt_write_off": "شُطب دين",
   "kind.refund": "إرجاع مال",
   "kind.tip": "بقشيش",
+  "kind.overpayment": "دفع زائد",
+  "kind.overpayment_back": "إرجاع دفع زائد",
   "method.cash": "نقداً",
   "method.card": "بطاقة",
   "method.transfer": "تحويل",

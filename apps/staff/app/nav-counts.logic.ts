@@ -19,15 +19,18 @@ export function useNavCounts(): Record<string, number> {
   useEffect(() => {
     let alive = true;
     const load = async () => {
-      const [kitchen, orders, late] = await Promise.allSettled([db.bills.kitchen(), db.onlineOrders.listWaiting(),
+      const [kitchen, orders, overpaid, late] = await Promise.allSettled([db.bills.kitchen(), db.onlineOrders.listWaiting(),
+        noCorrections.current ? Promise.reject(new Error("not asked")) : db.corrections.overpaidBills(),
         noCorrections.current ? Promise.reject(new Error("not asked")) : db.corrections.latePayments()]);
       if (!alive) return;
-      if (late.status === "rejected" && errorCode(late.reason) === "NO_PERMISSION") noCorrections.current = true;
+      if ((overpaid.status === "rejected" && errorCode(overpaid.reason) === "NO_PERMISSION")
+          || (late.status === "rejected" && errorCode(late.reason) === "NO_PERMISSION")) noCorrections.current = true;
+      const corr = (overpaid.status === "fulfilled" ? overpaid.value.length : 0) + (late.status === "fulfilled" ? late.value.length : 0);
       setCounts((c) => ({
         ...c,
         ...(kitchen.status === "fulfilled" ? { "/kitchen/": new Set(kitchen.value.map((l) => l.idBill)).size } : {}),
         ...(orders.status === "fulfilled" ? { "/online-orders/": orders.value.orders.length } : {}),
-        ...(late.status === "fulfilled" ? { "/corrections/": late.value.length } : {}),
+        ...(overpaid.status === "fulfilled" || late.status === "fulfilled" ? { "/corrections/": corr } : {}),
       }));
     };
     void load();

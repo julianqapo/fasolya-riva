@@ -123,13 +123,18 @@ BEGIN
       v_rate := public.fn_current_rate(p_id_business, p_id_currency);
       IF public.fn_to_base(p_amount - CASE WHEN v_ccur = p_id_currency THEN v_change ELSE 0 END, v_rate) > v_target THEN
         -- in the base currency (v_rate = 1), v_target is already exact (0417: 3-decimal totals split with zero drift);
-        -- in another currency, find the smallest amount in steps of 0.01 (CENT STEP RULE, 0244, 0418) whose unrounded
-        -- value covers v_target (rounded to 8 decimals to absorb 15-decimal rate rounding without shifting weak currencies)
+        -- in another currency, find the smallest amount in steps of 0.01 (CENT STEP RULE, 0244, 0418, 0420) whose rounded
+        -- value covers v_target (rounded to 8 decimals first to absorb 15-decimal rate rounding without shifting weak
+        -- currencies, then stepped down by 0.01 if fn_to_base overshoots v_target and one cent less already rounds to it)
         IF v_rate = 1 THEN
           v_pay := v_target;
         ELSE
           v_pay := GREATEST(pg_catalog.ceil(pg_catalog.round(v_target / v_rate, 8) * 100) / 100, 0.01);
           WHILE public.fn_to_base(v_pay, v_rate) < v_target LOOP v_pay := v_pay + 0.01; END LOOP;
+          WHILE v_pay > 0.01 AND public.fn_to_base(v_pay, v_rate) > v_target
+                AND public.fn_to_base(v_pay - 0.01, v_rate) >= v_target LOOP
+            v_pay := v_pay - 0.01;
+          END LOOP;
         END IF;
         IF v_ccur = p_id_currency THEN v_pay := v_pay + v_change; END IF;   -- handed over = payment + change + tip
         v_pay := LEAST(v_pay, p_amount);

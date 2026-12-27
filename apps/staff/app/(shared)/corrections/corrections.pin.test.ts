@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { billShown } from "./corrections.pin.ts";
+import { billShown, canRevalue } from "./corrections.pin.ts";
 
 test("an open window's bill is the one read and saved on, whatever the page shows by then", () => {
   assert.equal(billShown({ bill: 412 }, 413), 412, "bill 413 became the first row under the window opened for 412");
@@ -20,7 +20,22 @@ test("with no bill window open, the page's own bill is read", () => {
 
 test("the page stamps every bill window with its bill, and reads and re-reads through it", () => {
   const code = readFileSync(join(import.meta.dirname, "corrections.logic.ts"), "utf8");
-  assert.match(code, /setWin\(w\.kind === "give_back" \? w : \{ \.\.\.w, bill: shownId! \}\)/, "open() keeps the bill in the window");
+  assert.match(code, /setWin\(w\.kind === "give_back" \|\| w\.kind === "overpayment_back" \? w : \{ \.\.\.w, bill: shownId! \}\)/, "open() keeps the bill in the window");
   assert.match(code, /useRecord\(shownId,/, "the bill's dishes and money are read for the window's bill");
   assert.doesNotMatch(code, /number: current\.id/, "the row read again after a save is the window's bill, not the first row");
+});
+
+test("canRevalue allows today's rate for foreign payments AND base payments with active foreign change", () => {
+  const iqd = { id: 1, code: "IQD", symbol: "IQD", isBase: true };
+  const usd = { id: 2, code: "USD", symbol: "$", isBase: false };
+  const basePay = { id: 10, currency: iqd };
+  const usdPay = { id: 11, currency: usd };
+  assert.equal(canRevalue(usdPay, []), true, "foreign payment can always be revalued");
+  assert.equal(canRevalue(basePay, []), false, "plain base payment has no rate");
+  assert.equal(canRevalue(basePay, [{ isChange: true, isReversal: false, cancelled: false, idPayment: 10, currency: usd }]), true,
+    "base payment with active foreign change can be revalued");
+  assert.equal(canRevalue(basePay, [{ isChange: true, isReversal: false, cancelled: true, idPayment: 10, currency: usd }]), false,
+    "cancelled foreign change does not enable revaluation");
+  assert.equal(canRevalue(basePay, [{ isChange: true, isReversal: false, cancelled: false, idPayment: 99, currency: usd }]), false,
+    "another payment's foreign change does not enable revaluation");
 });

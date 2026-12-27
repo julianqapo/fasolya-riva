@@ -24,6 +24,9 @@ export type LatePayment = { id: number; amount: number; idCurrency: number; prov
   idBill: number; orderType: OrderType; placeNumber: number | null; nickname: string | null;
   /** A debt's payment (0321): the debt's customer and their name; it reached no row because the debt was already paid. */
   idDebtCustomer: number | null; debtCustomerName: string | null };
+/** A reservation with an unreturned overpayment balance on reservation_transaction (type = 'overpayment', 0424). */
+export type OverpaidBill = { idBill: number; overpaid: number; idCurrency: number; orderType: OrderType;
+  placeNumber: number | null; paidAt: Date; note: string | null };
 
 export interface CorrectionsDb {
   /** One page of closed bills, sorted and counted by the database (list_closed_bills, TABLE READ RULE). Errors: NO_PERMISSION. */
@@ -54,4 +57,9 @@ export interface CorrectionsDb {
    *  own app (nothing leaves the drawer). Errors: PAYMENT_ALREADY_GIVEN_BACK, PAYMENT_NOT_LATE (it reached a bill), NOT_FOUND,
    *  INSUFFICIENT_FUNDS (cash: the drawer has less), HYBRID_READ_ONLY (on the cloud address of a business on its shop PC). */
   giveBack(requestKey: string, id: number, fromDrawer: boolean): Promise<void>;
+  /** Reservations with an unreturned overpayment balance on reservation_transaction, newest first (list_overpaid_bills, 0424). */
+  overpaidBills(): Promise<OverpaidBill[]>;
+  /** Returns an overpayment recorded on a reservation (refund_overpayment, 0424), writing a negative 'overpayment' row on
+   *  reservation_transaction even when the reservation is closed. Cash lowers the drawer; card/transfer leaves it unchanged. */
+  refundOverpayment(requestKey: string, idBill: number, amount: number, way: PaymentMethod, idCurrency: number, note: string): Promise<Handed | null>;
 }

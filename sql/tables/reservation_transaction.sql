@@ -39,7 +39,7 @@
 --   -id_currency (FOREIGN KEY, NOT NULL. always set by the app to the payment currency, never NULL. On a cancellation row the trigger copies it from the original instead, see REVERSAL RULE)
 --     Type: bigint.
 --   -exchange_rate (NUMERIC(30, 15), NOT NULL, > 0. Set by trg_reservation_transaction_fill_base from fn_current_rate; the app never sends it (EXCHANGE RATE RULE). On a cancellation row it is the original's rate, see REVERSAL RULE)
---   -type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment', 'debt_write_off', 'tip')
+--   -type (ENUM: 'payment', 'refund', 'write_off', 'debt', 'debt_payment', 'debt_write_off', 'tip', 'overpayment')
 --       payment = customer paid for this bill (cash, card or transfer: payment_method)
 --       refund = we gave money back
 --       write_off = we forgave the remainder, nobody owes it. Negative only when MONEY BACK takes back what was forgiven
@@ -47,7 +47,7 @@
 --       debt_payment = that business_customer pays back all or part of what they owe (money comes in: payment_method)
 --       debt_write_off = we forgive all or part of what a business_customer owes (no money moves, DEBT RULE). Negative only when MONEY BACK takes back what was forgiven of a returned bill's debt
 --       tip = money the customer leaves for the staff; never part of the bill (TIP RULE)
---   -payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment' and 'tip'; NULL for 'write_off', 'debt' and 'debt_write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
+--   -payment_method (ENUM: 'cash', 'card', 'transfer'. Required for 'payment', 'refund', 'debt_payment', 'tip' and 'overpayment'; NULL for 'write_off', 'debt' and 'debt_write_off'. Sent by the app; a cancellation row copies the original's, see PAYMENT METHOD RULE)
 --   -is_change (boolean, NOT NULL, default false. true only on a row that is change handed back, always cash (CHANGE GIVEN BACK RULE): a 'refund' row with a bill payment, or a negative 'debt_payment' row with a debt payment (0258), of the same customer and bill. Reports count these as change, never as refunds. A cancellation row copies the original's.)
 --   -id_payment_transaction (nullable. Set only on a change row (is_change = true): the 'payment' row (or the
 --                'debt_payment' row, 0258) of the same bill this change was handed back with. FOREIGN KEY (id_business,
@@ -237,8 +237,8 @@
 --     id_reversed_transaction IS NOT NULL
 --     OR (type = 'refund' AND amount < 0)
 --     OR (type = 'debt_payment' AND is_change AND amount < 0)
---     OR (type IN ('debt', 'write_off', 'debt_write_off') AND amount <> 0)
---     OR (type NOT IN ('refund', 'debt', 'write_off', 'debt_write_off') AND NOT is_change AND amount > 0)
+--     OR (type IN ('debt', 'write_off', 'debt_write_off', 'overpayment') AND amount <> 0)
+--     OR (type NOT IN ('refund', 'debt', 'write_off', 'debt_write_off', 'overpayment') AND NOT is_change AND amount > 0)
 --   )
 --     A debt payment's change (0258) is a negative 'debt_payment' row: it adds back to what is owed what was handed
 --     back, so the debt goes down by what stays. Example: $20 (26,200) for 15,000, 11,200 IQD back: −26,200 + 11,200.
@@ -330,10 +330,10 @@ CREATE TABLE public.reservation_transaction (
     id_reversed_transaction IS NOT NULL
     OR (type = 'refund' AND amount < 0)
     OR (type = 'debt_payment' AND is_change AND amount < 0)
-    OR (type IN ('debt', 'write_off', 'debt_write_off') AND amount <> 0)
-    OR (type NOT IN ('refund', 'debt', 'write_off', 'debt_write_off') AND NOT is_change AND amount > 0)),
+    OR (type IN ('debt', 'write_off', 'debt_write_off', 'overpayment') AND amount <> 0)
+    OR (type NOT IN ('refund', 'debt', 'write_off', 'debt_write_off', 'overpayment') AND NOT is_change AND amount > 0)),
   CONSTRAINT reservation_transaction_base_sign_check CHECK (
-    (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency < 0)),
+    (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency <= 0)),
   CONSTRAINT reservation_transaction_customer_check CHECK (
     (type IN ('debt', 'debt_payment', 'debt_write_off')) = (id_business_customer IS NOT NULL)),
   CONSTRAINT reservation_transaction_method_check CHECK (

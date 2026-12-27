@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
-import { coverIn, toBase, type Currency, type PaymentMethod } from "@fasolya/services/bills";
+import { coverIn, sameCurrencyChange, toBase, type Currency, type PaymentMethod } from "@fasolya/services/bills";
 import type { Customer, CustomerDebt, CustomerFilter, CustomerPage, CustomerSort } from "@fasolya/services/customers";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
@@ -213,7 +213,7 @@ export function useCustomers(t: T) {
   const changeCur = changeCurrencies.find((c) => c.id === changeCurrency) ?? base;
   const changeRate = changeCur ? (changeCur.isBase ? "1" : rates[changeCur.id] ?? null) : null;
   const change = pay.method !== "cash" || extra <= 0 || !changeCur || changeRate === null || win?.kind !== "pay" ? 0
-    : changeCur.id === payCurrency?.id && handed && rate ? roundMoney(handed - (coverIn(win.debt.owed, rate) ?? handed))
+    : changeCur.id === payCurrency?.id && handed && rate ? sameCurrencyChange(handed, win.debt.owed, rate)
     : coverIn(extra, changeRate) ?? 0;
   const saveDebt = useCallback(async () => {
     if (!win || (win.kind !== "pay" && win.kind !== "write_off") || !payCurrency) return;

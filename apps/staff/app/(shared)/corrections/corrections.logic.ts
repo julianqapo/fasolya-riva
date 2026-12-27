@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { BillDetail, BillMoney, Currency, Handed, PaymentMethod } from "@fasolya/services/bills";
-import type { ClosedPage, ClosedPeriod, ClosedSort, LatePayment, TabPart } from "@fasolya/services/corrections";
+import type { ClosedPage, ClosedPeriod, ClosedSort, LatePayment, OverpaidBill, TabPart } from "@fasolya/services/corrections";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, formatMoney, formatNumber, parseAmount, roundMoney, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
@@ -19,7 +19,7 @@ import { RequestKeys, newRequestKey } from "@fasolya/services/request-key";
 import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { correctionsHelp } from "./corrections.help.ts";
-import { billShown } from "./corrections.pin.ts";
+import { billShown, canRevalue } from "./corrections.pin.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
 import { countsChanged } from "../../nav-counts.logic.ts";
@@ -51,8 +51,10 @@ export function tabOf(money: BillMoney[]) {
 
 // a bill's window keeps the bill it was opened for (`bill`, stamped by open()): it reads and saves on that bill, never on
 // whichever one the page shows at Save (ONE RECORD, ITS OWN ANSWER; corrections.pin.ts)
-type Asked = { kind: "money_back" } | { kind: "items_back" } | { kind: "fix"; money: BillMoney } | { kind: "give_back"; pay: LatePayment };
-type Win = (Exclude<Asked, { kind: "give_back" }> & { bill: number }) | { kind: "give_back"; pay: LatePayment };
+type Asked = { kind: "money_back" } | { kind: "items_back" } | { kind: "fix"; money: BillMoney }
+  | { kind: "give_back"; pay: LatePayment } | { kind: "overpayment_back"; bill: number; overpaid: number };
+type Win = (Exclude<Asked, { kind: "give_back" | "overpayment_back" }> & { bill: number })
+  | { kind: "give_back"; pay: LatePayment } | { kind: "overpayment_back"; bill: number; overpaid: number };
 
 export function useCorrections(t: T, language: Language) {
   // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
@@ -71,9 +73,10 @@ export function useCorrections(t: T, language: Language) {
   const [picked, setPicked] = useState<number | null>(null);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const base = currencies.find((c) => c.isBase) ?? null;   // every bill total is in it
-  // the online payments on no bill (0303); null until read. One that cannot be read is left out: the closed bills still work,
-  // and it is read again on the next look (on-return.ts) or after a give-back
+  // the online payments on no bill (0303, legacy pre-0424) and reservations with an unreturned overpayment on
+  // reservation_transaction (0424); null until read.
   const [late, setLate] = useState<LatePayment[] | null>(null);
+  const [overpaid, setOverpaid] = useState<OverpaidBill[] | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
@@ -125,7 +128,13 @@ export function useCorrections(t: T, language: Language) {
     try { const l = await withTimeout(db.corrections.latePayments()); if (n === lateAsked.current) setLate(l); }
     catch { /* left as it was: see above */ }
   }, [db]);
-  useEffect(() => { void readLate(); }, [readLate]);
+  const overpaidAsked = useRef(0);
+  const readOverpaid = useCallback(async () => {
+    const n = ++overpaidAsked.current;
+    try { const o = await withTimeout(db.corrections.overpaidBills()); if (n === overpaidAsked.current) setOverpaid(o); }
+    catch { /* left as it was */ }
+  }, [db]);
+  useEffect(() => { void readLate(); void readOverpaid(); }, [readLate, readOverpaid]);
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;   // a filter, period or sort changed meanwhile: these 50 belong to the old list
@@ -150,9 +159,11 @@ export function useCorrections(t: T, language: Language) {
   const reloadDetail = detailRecord.reload;
 
   const open = useCallback((w: Asked, from: DOMRect | null) => {
-    if (w.kind !== "give_back" && shownId === null) return;   // no bill on screen: nothing to correct
-    setProblem(null); setOrigin(from); setWin(w.kind === "give_back" ? w : { ...w, bill: shownId! });
-    setForm({ amount: w.kind === "fix" ? amountText(w.money.amount) : "", method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
+    if (w.kind !== "give_back" && w.kind !== "overpayment_back" && shownId === null) return;   // no bill on screen: nothing to correct
+    setProblem(null); setOrigin(from);
+    setWin(w.kind === "give_back" || w.kind === "overpayment_back" ? w : { ...w, bill: shownId! });
+    setForm({ amount: w.kind === "fix" ? amountText(w.money.amount) : w.kind === "overpayment_back" ? amountText(w.overpaid) : "",
+      method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
       note: "", back: {}, toStock: true, tab: {}, todaysRate: false, idCurrency: null, fromDrawer: true });
   }, [shownId]);
   const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
@@ -170,11 +181,11 @@ export function useCorrections(t: T, language: Language) {
       const code = handed && detail?.currencies.find((c) => c.id === handed.idCurrency)?.code;
       if (again) setProblem("SAVED_WITH_EARLIER");
       else { toast(handed && code ? `${message}. ${t("toast.hand_over", { n: formatMoney(handed.amount, code, language) })}` : message); setWin(null); }
-      keys.current.delete(what); setFrozen(keys.current.frozen()); await reloadDetail(); await reloadRow();   // saved: the fields unlock
+      keys.current.delete(what); setFrozen(keys.current.frozen()); await reloadDetail(); await reloadRow(); void readOverpaid(); countsChanged();   // saved: the fields unlock
     }
     catch (e) {
       // a lost reply may have been saved, or someone paid part of their tab (BILL_CHANGED): show the bill as it is now
-      const c = errorCode(e); setProblem(c); void reloadDetail(); void reloadRow();
+      const c = errorCode(e); setProblem(c); void reloadDetail(); void reloadRow(); void readOverpaid();
       if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.failed(what, c); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap a new key
     }
     finally { setBusy(false); }
@@ -238,15 +249,25 @@ export function useCorrections(t: T, language: Language) {
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
     const parts = tabParts();
     if (typeof parts === "string") return setProblem(parts);
-    // today's rate only for money in another currency (WRONG RATE CORRECTION RULE): the base currency has no rate
-    const todaysRate = form.todaysRate && !m.currency.isBase;
+    // today's rate when the payment or a linked change row is in another currency (WRONG RATE CORRECTION RULE)
+    const todaysRate = form.todaysRate && canRevalue(m, detail?.money ?? []);
     // what goes back goes back in the payment's own currency, the way it was paid
     const what = `fix:${m.id}`;
     await run(() => db.corrections.fixPayment(keyFor(what), m.id, form.method, amount, m.amount, m.currency.id, form.note, parts, todaysRate), t("toast.fixed"), what);
   }, [win, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  // an online payment on no bill, given back once (0303): in cash the drawer goes down by it; through the provider's app nothing
-  // leaves the drawer. A lost reply, another tablet's tap or a bill that took it meanwhile: the list is read again either way
+  const saveOverpaymentBack = useCallback(async () => {
+    if (win?.kind !== "overpayment_back" || !detail) return;
+    const amount = parseAmount(form.amount);
+    if (!amount) return setProblem("AMOUNT_REQUIRED");
+    if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
+    const cur = form.idCurrency ?? detail.base.id, what = `overpayment-back:${win.bill}`;
+    await run(() => db.corrections.refundOverpayment(keyFor(what), win.bill, amount, form.method, cur, form.note),
+      t("toast.overpayment_back", { n: win.bill }), what);
+  }, [win, detail, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // an online payment on no bill, given back once (0303, legacy pre-0424): in cash the drawer goes down by it; through the
+  // provider's app nothing leaves the drawer.
   const saveGiveBack = useCallback(async () => {
     if (win?.kind !== "give_back") return;
     const p = win.pay, code = currencies.find((c) => c.id === p.idCurrency)?.code;
@@ -265,10 +286,11 @@ export function useCorrections(t: T, language: Language) {
   // so the windows say how much at most. Example: 5,000 of table 4's bill was forgiven; 3,000 back for a complaint is no money
   // from the drawer, only 3,000 less forgiven.
   const offFirst = (detail?.money ?? []).filter((m) => m.type === "write_off" || m.type === "debt_write_off").reduce((sum, m) => sum + m.base, 0);
+  const detailOverpaid = Math.max(0, roundMoney((detail?.money ?? []).filter((m) => m.type === "overpayment").reduce((sum, m) => sum + m.base, 0)));
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void refresh(); void reloadDetail(); void readLate(); });
+  useOnReturn(() => { void refresh(); void reloadDetail(); void readLate(); void readOverpaid(); });
   return {
-    offFirst: Math.max(0, roundMoney(offFirst)), tab,
+    offFirst: Math.max(0, roundMoney(offFirst)), detailOverpaid, tab,
     setTab: (id: number, v: { off?: boolean; amount?: string }) => { setForm((f) => ({ ...f, tab: { ...f.tab, [id]: { ...f.tab[id], ...v } } })); setProblem(null); },
     base, period, setPeriod, search, setSearch, loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
     detail, detailError, retryDetail: () => void detailRecord.retry(),
@@ -276,8 +298,8 @@ export function useCorrections(t: T, language: Language) {
     win, origin, open, close, busy, problem, frozen,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     setBack: (idLine: number, n: number) => { setForm((f) => ({ ...f, back: { ...f.back, [idLine]: n } })); setProblem(null); },
-    saveMoneyBack, saveItemsBack, saveFix,
-    late: late ?? [], currencyOf: (id: number) => currencies.find((c) => c.id === id) ?? null, saveGiveBack,
+    saveMoneyBack, saveItemsBack, saveFix, saveOverpaymentBack,
+    late: late ?? [], overpaid: overpaid ?? [], currencyOf: (id: number) => currencies.find((c) => c.id === id) ?? null, saveGiveBack,
   };
 }
 export type CorrectionsState = ReturnType<typeof useCorrections>;

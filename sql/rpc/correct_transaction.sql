@@ -72,8 +72,8 @@ BEGIN
       PERFORM public.fn_raise('NOTE_REQUIRED', 'a correction needs a note saying why', 'reservation', p_id_reservation);
     END IF;
     PERFORM 1 FROM public.reservation WHERE id_business = l.o_id_business AND id = o.id_reservation FOR UPDATE;
-    IF o.is_change OR o.type IN ('write_off', 'debt_write_off') OR o.id_reversed_transaction IS NOT NULL THEN
-      PERFORM public.fn_raise('INVALID_VALUE', 'change rows, write-offs and cancellations have nothing to correct', 'reservation_transaction', o.id);
+    IF o.is_change OR o.type IN ('write_off', 'debt_write_off', 'overpayment') OR o.id_reversed_transaction IS NOT NULL THEN
+      PERFORM public.fn_raise('INVALID_VALUE', 'change rows, write-offs, overpayments and cancellations have nothing to correct', 'reservation_transaction', o.id);
     END IF;
     IF EXISTS (SELECT 1 FROM public.reservation_transaction WHERE id_business = l.o_id_business AND id_reversed_transaction = o.id) THEN
       PERFORM public.fn_raise('ALREADY_CANCELLED', 'this row is already cancelled', 'reservation_transaction', o.id);
@@ -191,7 +191,7 @@ BEGIN
       END IF;
     END IF;
     -- the same two rules as trg_business_summary_no_negative_balance and _no_negative_tips, on the final result: a drawer
-    -- may not end lower than it was and below 0; tips may not end below 0 when they were not
+    -- or tips may not end lower than they were and below 0 (0422)
     PERFORM pg_catalog.set_config('app.money_check_at_end', '', true);
     FOR sm IN SELECT id_currency, balance, tips FROM public.business_summary WHERE id_business = l.o_id_business LOOP
       IF sm.balance < 0 AND sm.balance < COALESCE((v_before -> sm.id_currency::text ->> 0)::numeric, 0) THEN
@@ -199,7 +199,7 @@ BEGIN
           pg_catalog.format('insufficient funds in currency %s (business %s): the drawer would be %s', sm.id_currency, l.o_id_business, sm.balance),
           'business_summary', sm.id_currency);
       END IF;
-      IF sm.tips < 0 AND COALESCE((v_before -> sm.id_currency::text ->> 1)::numeric, 0) >= 0 THEN
+      IF sm.tips < 0 AND sm.tips < COALESCE((v_before -> sm.id_currency::text ->> 1)::numeric, 0) THEN
         PERFORM public.fn_raise('TIPS_EXCEEDED',
           pg_catalog.format('tips handed out in currency %s (business %s) would be more than collected', sm.id_currency, l.o_id_business),
           'business_summary', sm.id_currency);

@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
-import { coverIn, leftToPay, toBase, type BillDebts, type BillDetail, type BillLine, type BillMoney, type Currency, type DebtPart, type DebtRequest, type Payment, type PaymentMethod,
+import { coverIn, leftToPay, sameCurrencyChange, toBase, type BillDebts, type BillDetail, type BillLine, type BillMoney, type Currency, type DebtPart, type DebtRequest, type Payment, type PaymentMethod,
   type Place, type Settle } from "@fasolya/services/bills";
 import type { MenuData, MenuProduct } from "@fasolya/services/menu";
 import type { Customer } from "@fasolya/services/customers";
@@ -403,7 +403,7 @@ export function useBill(t: T, language: string) {
   const changeCur = changeCurrencies.find((c) => c.id === changeCurrency) ?? base;
   const changeRate = changeCur ? (changeCur.isBase ? "1" : bill?.rates[changeCur.id] ?? null) : null;
   const allBack = !changeCur || changeRate === null ? 0
-    : changeCur.id === pay.idCurrency && payAmount !== null && rate !== null ? roundMoney(payAmount - (coverIn(due, rate) ?? payAmount))
+    : changeCur.id === pay.idCurrency && payAmount !== null && rate !== null ? sameCurrencyChange(payAmount, due, rate)
     : coverIn(extra, changeRate) ?? 0;
   const backBase = backAmount !== null && changeRate !== null ? toBase(backAmount, changeRate) : null;   // part back, at the owner's rate
   const change = !canGiveBack ? 0 : extraWay === "change" ? allBack : extraWay === "part" ? backAmount ?? 0 : 0;

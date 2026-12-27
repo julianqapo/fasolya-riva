@@ -70,7 +70,7 @@ BEGIN
     SELECT id INTO v_base FROM public.currency WHERE id_business = p_id_business AND is_base;
     v := pg_catalog.jsonb_build_object(
       'balance', COALESCE((SELECT SUM(amount) FROM public.reservation_transaction WHERE id_business = p_id_business AND id_currency = v_cur
-                             AND type IN ('payment', 'refund', 'debt_payment', 'tip') AND payment_method = 'cash'), 0)
+                             AND type IN ('payment', 'refund', 'debt_payment', 'tip', 'overpayment') AND payment_method = 'cash'), 0)
                + COALESCE((SELECT SUM(amount) FROM public.add_take_money WHERE id_business = p_id_business AND id_currency = v_cur), 0)
                - COALESCE((SELECT SUM(amount) FROM public.expenditure WHERE id_business = p_id_business AND id_currency = v_cur AND payment_method = 'cash'), 0)
                - COALESCE((SELECT SUM(amount) FROM public.invoice_transaction WHERE id_business = p_id_business AND id_currency = v_cur

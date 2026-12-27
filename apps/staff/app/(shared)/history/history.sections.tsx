@@ -205,12 +205,14 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
               <div key={tone}>
                 <GroupHead icon={tone === "debt" ? HandCoins : Banknote} label={t(tone === "debt" ? "debts" : "payments")} tone={tone} />
                 {rows.map((m) => {
-                  // change, money back and what came off a debt lower the group's sum: they carry a minus
-                  const off = m.isChange || m.type === "refund" || (m.type === "debt" && m.amount < 0);
+                  // change, money back, overpayment returned and what came off a debt lower the group's sum: they carry a minus
+                  const off = m.isChange || m.type === "refund" || (m.type === "debt" && m.amount < 0) || (m.type === "overpayment" && m.amount < 0);
+                  const kindKey = m.isChange ? "change" : m.type === "debt" && m.amount < 0 ? "debt_off"
+                    : m.type === "overpayment" && m.amount < 0 ? "overpayment_back" : m.type;
                   return (
                     <div key={m.id} className={`${styles.line} ${styles[tone]} ${m.cancelled ? styles.faded : ""}`}>
-                      <span className={styles.rowText}><span>{t(`kind.${m.isChange ? "change" : m.type === "debt" && m.amount < 0 ? "debt_off" : m.type}`)}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
-                        <span className={styles.subCell}>{[m.method && t(`method.${m.method}`), m.customer?.name && isolate(m.customer.name), when(m.createdAt, language)].filter(Boolean).join(" · ")}</span></span>
+                      <span className={styles.rowText}><span>{t(`kind.${kindKey}`)}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
+                        <span className={styles.subCell}>{[m.method && t(`method.${m.method}`), m.customer?.name && isolate(m.customer.name), m.type === "overpayment" && m.note, when(m.createdAt, language)].filter(Boolean).join(" · ")}</span></span>
                       <span className={`numeric ${styles.amountTone}`} dir="ltr">{off ? "−" : ""}{amount(Math.abs(m.amount), m.currency)}</span>
                     </div>
                   );

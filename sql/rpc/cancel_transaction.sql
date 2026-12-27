@@ -47,10 +47,13 @@ BEGIN
     IF NOT FOUND THEN
       PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('payment %s not found', p_id_transaction), 'reservation_transaction', p_id_transaction);
     END IF;
-    -- WRITE-OFF PERMISSION RULE (0268): only who may forgive may take a forgiving back. Example: the owner forgives Ahmed's 4,500; a
-    -- waiter with only "cancel payment" cancelled that row and Ahmed owed 4,500 again.
-    IF o.type IN ('write_off', 'debt_write_off') AND NOT public.fn_has_permission(l.o_id_business, l.o_id_staff, 'corrections') THEN
-      PERFORM public.fn_raise('NO_PERMISSION', 'permission corrections needed to cancel a write-off', 'reservation_transaction', o.id);
+    -- WRITE-OFF PERMISSION RULE (0268, 0424): only who may forgive may take a forgiving back; an online overpayment
+    -- received (+) cannot be cancelled (return it via refund_overpayment), and undoing an overpayment return needs corrections.
+    IF o.type = 'overpayment' AND o.amount > 0 THEN
+      PERFORM public.fn_raise('INVALID_VALUE', 'an overpayment cannot be cancelled; return it with refund_overpayment', 'reservation_transaction', o.id);
+    END IF;
+    IF (o.type IN ('write_off', 'debt_write_off') OR o.type = 'overpayment') AND NOT public.fn_has_permission(l.o_id_business, l.o_id_staff, 'corrections') THEN
+      PERFORM public.fn_raise('NO_PERMISSION', 'permission corrections needed to cancel this row', 'reservation_transaction', o.id);
     END IF;
     PERFORM 1 FROM public.reservation WHERE id_business = l.o_id_business AND id = o.id_reservation FOR UPDATE;
     IF o.id_reversed_transaction IS NOT NULL THEN

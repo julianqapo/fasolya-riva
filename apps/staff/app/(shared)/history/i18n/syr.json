@@ -44,6 +44,8 @@
   "kind.debt_write_off": "ܚܘܒܐ ܐܬܫܒܩ",
   "kind.refund": "ܗܦܟܬ ܙܘܙ̈ܐ",
   "kind.tip": "ܡܘܗܒܬܐ",
+  "kind.overpayment": "ܦܘܪܥܢܐ ܝܬܝܪܐ",
+  "kind.overpayment_back": "ܗܦܟܬ ܦܘܪܥܢܐ ܝܬܝܪܐ",
   "method.cash": "ܙܘܙ̈ܐ",
   "method.card": "ܟܪܛܝܣܐ",
   "method.transfer": "ܫܘܢܝܐ",

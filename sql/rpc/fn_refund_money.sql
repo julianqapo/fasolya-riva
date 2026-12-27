@@ -32,15 +32,19 @@ BEGIN
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('currency %s not found', p_id_currency), 'currency', p_id_currency);
   END IF;
-  -- in another currency: the smallest amount in steps of 0.01 worth at least p_base (CENT STEP RULE, 0418: exact
+  -- in another currency: the smallest amount in steps of 0.01 worth at least p_base (CENT STEP RULE, 0418, 0420: exact
   -- target / rate rounded to 8 decimals so 15-decimal rate rounding never adds a cent and strong-base refunds in weak
-  -- currencies never underpay)
+  -- currencies never underpay; step down by 0.01 when fn_to_base overshoots p_base and one cent less already rounds to p_base)
   IF v_base THEN
     v_amount := p_base;
   ELSE
     v_rate := public.fn_current_rate(p_id_business, v_cur);
     v_amount := GREATEST(pg_catalog.ceil(pg_catalog.round(p_base / v_rate, 8) * 100) / 100, 0.01);
     WHILE public.fn_to_base(v_amount, v_rate) < p_base LOOP v_amount := v_amount + 0.01; END LOOP;
+    WHILE v_amount > 0.01 AND public.fn_to_base(v_amount, v_rate) > p_base
+          AND public.fn_to_base(v_amount - 0.01, v_rate) >= p_base LOOP
+      v_amount := v_amount - 0.01;
+    END LOOP;
   END IF;
   PERFORM pg_catalog.set_config('app.refund_base', p_base::text, true);
   INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, amount,

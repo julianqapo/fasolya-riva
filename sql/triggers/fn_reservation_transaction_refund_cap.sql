@@ -14,8 +14,8 @@
 -- ACCESS:   SECURITY DEFINER, owner fasolya_api, SET search_path = ''. Never granted.
 -- KIND:     GUARD
 -- ATTACHED: trg_reservation_transaction_refund_cap: CONSTRAINT TRIGGER AFTER INSERT ON reservation_transaction,
---           DEFERRABLE INITIALLY DEFERRED, FOR EACH ROW WHEN a payment, refund or debt_payment row lowers net money on the
---           bill (amount_in_base_currency < 0; skips sync pushes: a shop on the old version must not stop its sync)
+--           DEFERRABLE INITIALLY DEFERRED, FOR EACH ROW WHEN a payment, refund, debt_payment or overpayment row lowers net
+--           money on the bill (amount_in_base_currency < 0; skips sync pushes: a shop on the old version must not stop its sync)
 -- TABLES:   reservation_transaction (read: the bill's money rows, same business)
 -- LOCKS:    none (every writer of a bill's money rows holds the bill FOR UPDATE)
 -- ERRORS:   REFUND_MORE_THAN_PAID.
@@ -28,6 +28,17 @@ SET search_path = ''
 AS $$
 DECLARE v_in numeric; v_in_no_change numeric;
 BEGIN
+  IF NEW.type = 'overpayment' THEN
+    SELECT COALESCE(SUM(amount_in_base_currency), 0) INTO v_in
+      FROM public.reservation_transaction
+     WHERE id_business = NEW.id_business AND id_reservation = NEW.id_reservation
+       AND type = 'overpayment';
+    IF v_in < 0 THEN
+      PERFORM public.fn_raise('REFUND_MORE_THAN_PAID', pg_catalog.format('bill %s: overpayment returned would leave %s (below 0)',
+        NEW.id_reservation, v_in), 'reservation', NEW.id_reservation);
+    END IF;
+    RETURN NULL;
+  END IF;
   SELECT COALESCE(SUM(amount_in_base_currency), 0),
          COALESCE(SUM(amount_in_base_currency) FILTER (WHERE NOT is_change), 0)
     INTO v_in, v_in_no_change
@@ -72,5 +83,5 @@ REVOKE ALL ON FUNCTION public.fn_reservation_transaction_refund_cap() FROM PUBLI
 CREATE CONSTRAINT TRIGGER trg_reservation_transaction_refund_cap AFTER INSERT ON public.reservation_transaction
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
   WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name)
-    AND NEW.type IN ('payment', 'refund', 'debt_payment') AND NEW.amount_in_base_currency < 0)
+    AND NEW.type IN ('payment', 'refund', 'debt_payment', 'overpayment') AND NEW.amount_in_base_currency < 0)
   EXECUTE FUNCTION public.fn_reservation_transaction_refund_cap();

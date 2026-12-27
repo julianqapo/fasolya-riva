@@ -40,7 +40,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE v_key uuid; v_prev jsonb; v_closed boolean; v_take jsonb; v_label text; v_res jsonb;
+DECLARE v_key uuid; v_prev jsonb; v_closed boolean; v_take jsonb; v_label text; v_res jsonb; v_tx bigint;
 BEGIN
   IF p_id_online_payment IS NULL OR p_id_online_payment <= 0 OR p_id_reservation IS NULL OR p_id_currency IS NULL THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'the online payment, its bill and its currency', 'reservation', p_id_reservation);
@@ -68,7 +68,14 @@ BEGIN
   IF NOT FOUND THEN
     v_res := pg_catalog.jsonb_build_object('applied', false, 'reason', 'not_found');
   ELSIF v_closed THEN
-    v_res := pg_catalog.jsonb_build_object('applied', false, 'reason', 'closed');
+    -- closed bill (0426): record the late online payment directly on reservation_transaction as 'overpayment' so staff
+    -- see it on the reservation and return it locally via refund_overpayment without a cloud round-trip
+    INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method,
+      amount, amount_in_base_currency, id_staff, note)
+    VALUES (p_id_business, p_id_reservation, p_id_currency, 1, 'overpayment', 'card', p_amount, 0, NULL,
+      v_label || ' · online payment ' || p_id_online_payment::text)
+    RETURNING id INTO v_tx;
+    v_res := pg_catalog.jsonb_build_object('applied', true, 'id_reservation_transaction', v_tx);
   ELSE
     v_take := public.fn_take_payment(p_id_business, NULL, p_id_reservation, p_amount, p_id_currency, 'card', 0, NULL, 0, false,
       v_label || ' · online payment ' || p_id_online_payment::text, NULL);
