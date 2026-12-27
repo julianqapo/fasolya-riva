@@ -37,8 +37,8 @@ export type BillWords = {
   cash: string; card: string; transfer: string;
   /** cash handed back with a payment; money given back */
   change: string; refund: string;
-  /** what was forgiven; a debt (before the name of who owes it); a debt paid back; a debt forgiven; a tip */
-  write_off: string; debt: string; debt_payment: string; debt_write_off: string; tip: string;
+  /** what was forgiven; a debt (before the name of who owes it); a debt paid back; a debt forgiven; a tip; an overpayment received or returned */
+  write_off: string; debt: string; debt_payment: string; debt_write_off: string; tip: string; overpayment: string; overpayment_back: string;
   /** the last line */
   thanks: string;
 };
@@ -48,5 +48,6 @@ export const restaurant = {
   bill: { bill: "الفاتورة", receipt: "إيصال الدفع", number: "رقم", total: "المجموع", discount: "الخصم", due: "المطلوب",
     paid: "المدفوع", left: "المتبقي", cash: "نقداً", card: "بطاقة", transfer: "تحويل", change: "الباقي المُعاد", refund: "مبلغ مُعاد",
     write_off: "مبلغ مُسامَح به", debt: "دين على", debt_payment: "سداد دين", debt_write_off: "دين مُسامَح به", tip: "إكرامية",
+    overpayment: "دفع زائد", overpayment_back: "إرجاع دفع زائد",
     thanks: "شكراً لزيارتكم" },
 } satisfies { ticket: TicketWords; bill: BillWords };

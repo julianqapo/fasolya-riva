@@ -6,6 +6,7 @@
 --            and cancellations already taken off, BILL DEBT RULE). The only way a customer sees debts: they have no read
 --            on the business's debt rows.
 --            Only the current customer account's debts: an account opened again after deletion starts empty (0082).
+--            Reversed/moved debt rows (id_reversed_transaction = t.id, e.g. fixed with correct_transaction) are excluded (0432).
 -- INPUTS:    none
 -- OUTPUT:    [{id, id_business, business_name, id_reservation, amount, still_owed, currency, status, created_at,
 --            answered_at, pay_methods}], newest first; pay_methods (0319): the ways the place takes online payments now
@@ -41,7 +42,9 @@ BEGIN
       JOIN public.reservation_transaction t ON t.id_business = d.id_business AND t.id = d.id_reservation_transaction
       JOIN public.business b ON b.id = d.id_business
       JOIN public.currency c ON c.id_business = d.id_business AND c.is_base
-     WHERE d.id_customer = v_me AND d.created_at >= public.fn_rls_customer_since()), '[]'::jsonb);   -- only this account's (0082)
+     WHERE d.id_customer = v_me AND d.created_at >= public.fn_rls_customer_since()
+       AND NOT EXISTS (SELECT 1 FROM public.reservation_transaction x
+                        WHERE x.id_business = t.id_business AND x.id_reversed_transaction = t.id)), '[]'::jsonb);   -- only this account's (0082), active debts only (0432)
 END
 $$;
 ALTER FUNCTION public.list_my_debts() OWNER TO fasolya_api;

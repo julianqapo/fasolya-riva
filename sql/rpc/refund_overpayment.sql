@@ -69,12 +69,17 @@ BEGIN
     v_amt := p_amount;
   ELSE
     v_rate := public.fn_current_rate(l.o_id_business, v_cur);
-    v_amt := GREATEST(pg_catalog.ceil(pg_catalog.round(p_amount / v_rate, 8) * 100) / 100, 0.01);
-    WHILE public.fn_to_base(v_amt, v_rate) < p_amount LOOP v_amt := v_amt + 0.01; END LOOP;
-    WHILE v_amt > 0.01 AND public.fn_to_base(v_amt, v_rate) > p_amount
-          AND public.fn_to_base(v_amt - 0.01, v_rate) >= p_amount LOOP
-      v_amt := v_amt - 0.01;
-    END LOOP;
+    -- 0430: a 1:1 currency (rate = 1) keeps exact p_amount, matching fn_take_payment and fill_base which skip snapping at rate = 1
+    IF v_rate = 1 THEN
+      v_amt := p_amount;
+    ELSE
+      v_amt := GREATEST(pg_catalog.ceil(pg_catalog.round(p_amount / v_rate, 8) * 100) / 100, 0.01);
+      WHILE public.fn_to_base(v_amt, v_rate) < p_amount LOOP v_amt := v_amt + 0.01; END LOOP;
+      WHILE v_amt > 0.01 AND public.fn_to_base(v_amt, v_rate) > p_amount
+            AND public.fn_to_base(v_amt - 0.01, v_rate) >= p_amount LOOP
+        v_amt := v_amt - 0.01;
+      END LOOP;
+    END IF;
   END IF;
 
   PERFORM pg_catalog.set_config('app.refund_base', p_amount::text, true);

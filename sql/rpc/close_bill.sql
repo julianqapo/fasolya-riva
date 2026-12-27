@@ -39,8 +39,8 @@
 --            RULE, NOTE_REQUIRED); bill in this business (NOT_FOUND) and still open (BILL_CLOSED); a valid
 --            way (INVALID_VALUE); amounts only with 'split', each 0 or more (INVALID_VALUE, NEGATIVE_VALUE), together
 --            exactly what is left (BILL_UNPAID); a debt only on an active customer (CUSTOMER_INACTIVE); settled exactly
---            (BILL_UNPAID; paid more than the total, PAID_TOO_MUCH); no money typed when nothing is left to pay
---            (BILL_ALREADY_PAID: another tablet paid meanwhile, 0257); no money (an amount, currency, method, change, tip,
+--            (BILL_UNPAID; paid more than the total, PAID_TOO_MUCH); no payment, debt, write-off or split typed when
+--            nothing is left to pay (BILL_ALREADY_PAID: another tablet paid meanwhile, 0257, 0416, 0431); no money (an amount, currency, method, change, tip,
 --            keep the change or what it pays for) with 'debt', 'write_off' or 'split', and p_pay_for only with 'payment'
 --            (INVALID_VALUE, 0279, 0412); p_pay_for above 0 and at most what is left now (NEGATIVE_VALUE, BILL_CHANGED, 0412);
 --            a takeaway / delivery no longer 'preparing' (ORDER_NOT_READY); cash given back at most
@@ -90,6 +90,10 @@ BEGIN
   SELECT id INTO v_base FROM public.currency WHERE id_business = l.o_id_business AND is_base;
   v_left := r.final_total - r.paid;
 
+  -- REQUEST VALIDATION RULE: unknown settle way is refused even when nothing is left to pay (0431; 'none' is allowed when v_left <= 0)
+  IF p_settle_way IS NOT NULL AND p_settle_way NOT IN ('payment', 'debt', 'write_off', 'split', 'none') THEN
+    PERFORM public.fn_raise('INVALID_VALUE', 'choose how the rest is settled: payment, debt, write_off or split', 'reservation', p_id_reservation);
+  END IF;
   -- REQUEST VALIDATION RULE: the split amounts belong to 'split' only, each 0 or more, and together exactly what is left
   -- (0229). Why exactly: anything else would close a bill that is not settled, or settle more than it owes.
   IF (p_debt_amount IS NOT NULL OR p_write_off_amount IS NOT NULL OR p_debts IS NOT NULL) AND p_settle_way IS DISTINCT FROM 'split' THEN
@@ -145,9 +149,9 @@ BEGIN
     END IF;
     PERFORM public.fn_check_amount(v_debt, 'reservation', p_id_reservation);   -- NUMBER LIMIT RULE (0144), before adding them
     PERFORM public.fn_check_amount(v_wo, 'reservation', p_id_reservation);
-    IF v_debt + v_wo <> GREATEST(v_left, 0) THEN
+    IF v_left > 0 AND v_debt + v_wo <> v_left THEN
       PERFORM public.fn_raise('BILL_UNPAID', pg_catalog.format('bill %s: %s left, the debt and write-off make %s', p_id_reservation,
-        GREATEST(v_left, 0), v_debt + v_wo), 'reservation', p_id_reservation);
+        v_left, v_debt + v_wo), 'reservation', p_id_reservation);
     END IF;
   ELSIF v_left > 0 AND p_settle_way = 'debt' THEN
     v_debt := v_left;
@@ -155,19 +159,22 @@ BEGIN
     v_wo := v_left;
   END IF;
 
-  -- money typed for a bill with nothing left to pay is refused, never dropped (0257, 0416, CLEAR ERRORS): another tablet
-  -- paid meanwhile, and closing would leave the money or tip handed over unrecorded. Example: Omar records Sara's 45,000;
-  -- at the same second Lana takes Ali's 45,000 cash for the same bill and taps Close: refused, so she gives Ali his money back.
+  -- money, debt, write-off or split typed for a bill with nothing left to pay is refused, never dropped (0257, 0416, 0431,
+  -- CLEAR ERRORS): another tablet paid meanwhile, and closing would drop the money/tip or turn a stale debt/write-off into
+  -- an unconfirmed cash refund when the bill is overpaid. Example: Omar records Sara's 45,000; at the same second Lana takes
+  -- Ali's 45,000 cash or puts the bill on Ali's tab and taps Close: refused, so she reloads the bill instead.
   IF p_amount > 0 AND v_left <= 0 THEN
     PERFORM public.fn_raise('BILL_ALREADY_PAID', pg_catalog.format('bill %s is already paid (left %s): the money typed was not taken',
       p_id_reservation, v_left), 'reservation', p_id_reservation);
   ELSIF p_pay_for IS NOT NULL AND v_left <= 0 THEN
     PERFORM public.fn_raise('BILL_CHANGED', pg_catalog.format('only %s is left to pay now, not %s: look at the bill again',
       v_left, p_pay_for), 'reservation', p_id_reservation);
-  ELSIF v_left <= 0 AND (p_settle_way = 'payment' OR p_amount IS NOT NULL OR p_id_currency IS NOT NULL OR p_payment_method IS NOT NULL
+  ELSIF v_left <= 0 AND (p_settle_way IN ('payment', 'debt', 'write_off', 'split')
+        OR p_id_business_customer IS NOT NULL OR p_id_debt_request IS NOT NULL OR p_name IS NOT NULL
+        OR p_amount IS NOT NULL OR p_id_currency IS NOT NULL OR p_payment_method IS NOT NULL
         OR COALESCE(p_change_amount, 0) <> 0 OR p_change_id_currency IS NOT NULL OR COALESCE(p_tip_amount, 0) <> 0
         OR COALESCE(p_keep_change, false)) THEN
-    PERFORM public.fn_raise('BILL_ALREADY_PAID', pg_catalog.format('bill %s is already paid (left %s): the money typed was not taken',
+    PERFORM public.fn_raise('BILL_ALREADY_PAID', pg_catalog.format('bill %s is already paid (left %s): nothing left to settle',
       p_id_reservation, v_left), 'reservation', p_id_reservation);
   END IF;
   IF v_left > 0 AND p_settle_way = 'payment' THEN

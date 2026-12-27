@@ -14,7 +14,7 @@
 --            p_to      the first and last day the bill closed, in that business's time zone; NULL = no limit
 -- OUTPUT:    {"visits": [{id_business, slug, name, currency, id_reservation, closed_at, order_type, place, final_total,
 --             lines: [{product, quantity, price}], my_debt, my_owed}], "has_more": bool}. my_debt: the debts put on this
---            customer on that bill (DEBT CONFIRMATION RULE: not the ones they denied), my_owed: what of it is still owed
+--            customer on that bill (DEBT CONFIRMATION RULE: not the ones they denied, and not reversed/moved debts: 0432), my_owed: what of it is still owed
 --            (BILL DEBT RULE). Never another guest's debt (owner, 2026-12-13: "dishes, total, own debt").
 -- TABLES:    join_table, reservation, reservation_order, customer_order_tracking, product, place, business, currency,
 --            debt_confirmation, reservation_transaction (read)
@@ -49,6 +49,8 @@ BEGIN
       FROM public.debt_confirmation d
       JOIN public.reservation_transaction t ON t.id_business = d.id_business AND t.id = d.id_reservation_transaction
      WHERE d.id_customer = v_me AND d.status <> 'denied' AND d.created_at >= v_since
+       AND NOT EXISTS (SELECT 1 FROM public.reservation_transaction x
+                        WHERE x.id_business = t.id_business AND x.id_reversed_transaction = t.id)
      GROUP BY t.id_business, t.id_reservation
   ), closed AS (
     SELECT r.*, COALESCE(x.my_debt, 0) AS my_debt, COALESCE(x.my_owed, 0) AS my_owed,

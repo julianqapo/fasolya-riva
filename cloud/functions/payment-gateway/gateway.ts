@@ -181,21 +181,37 @@ export const aboutTheAccount = (status: number) => status >= 500 || status === 4
 export type PaymentStatus = { state: "paid" | "failed" | "pending"; status: string; amount?: number; currency?: string };
 
 const numField = (v: unknown): number | undefined => {
+  if (v === null || v === undefined) return undefined;
   if (typeof v === "number") return v;
-  if (typeof v === "string" && v.trim() !== "") return Number(v);
+  if (typeof v === "string") return v.trim() === "" ? undefined : Number(v);
+  return Number.NaN;
+};
+const firstNum = (...vals: unknown[]): number | undefined => {
+  for (const v of vals) {
+    const n = numField(v);
+    if (n !== undefined) return n;
+  }
   return undefined;
 };
 const strField = (v: unknown): string | undefined => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined);
+const firstStr = (...vals: unknown[]): string | undefined => {
+  for (const v of vals) {
+    const s = strField(v);
+    if (s !== undefined) return s;
+  }
+  return undefined;
+};
 const withMoney = (base: PaymentStatus, amount: number | undefined, currency: string | undefined): PaymentStatus => ({
   ...base,
   ...(amount !== undefined ? { amount } : {}),
   ...(currency !== undefined ? { currency } : {}),
 });
 
-/** Verifies that any amount / currency reported by a provider on a paid status matches the try we started (IQD). */
+/** Verifies that a provider's "paid" status explicitly reports both the expected amount and expected currency (fails
+ *  closed when either is missing, blank, non-finite or mismatched so an unverified reply never credits a bill or debt). */
 export function paidMatches(s: PaymentStatus, expectedAmount: number, expectedCurrency = "IQD"): boolean {
-  if (s.amount !== undefined && (!Number.isFinite(s.amount) || Math.abs(s.amount - expectedAmount) > 1e-6)) return false;
-  if (s.currency !== undefined && s.currency.trim().toUpperCase() !== expectedCurrency.toUpperCase()) return false;
+  if (s.amount === undefined || !Number.isFinite(s.amount) || Math.abs(s.amount - expectedAmount) > 1e-6) return false;
+  if (s.currency === undefined || s.currency.trim().toUpperCase() !== expectedCurrency.toUpperCase()) return false;
   return true;
 }
 
@@ -213,8 +229,9 @@ export async function zaincashStatus(base: string, token: string, transactionId:
     const status = String(b.status ?? "");
     const amtObj = (b.amount && typeof b.amount === "object" ? b.amount : b.transactionDetails?.amount && typeof b.transactionDetails.amount === "object"
       ? b.transactionDetails.amount : null) as { value?: unknown; currency?: unknown } | null;
-    const amount = numField(amtObj ? amtObj.value : b.amount ?? b.transactionDetails?.amount);
-    const currency = strField(amtObj?.currency ?? b.currency ?? b.transactionDetails?.currency);
+    const amount = firstNum(amtObj ? amtObj.value : undefined, b.amount && typeof b.amount === "object" ? undefined : b.amount,
+      b.transactionDetails?.amount && typeof b.transactionDetails.amount === "object" ? undefined : b.transactionDetails?.amount);
+    const currency = firstStr(amtObj?.currency, b.currency, b.transactionDetails?.currency);
     return withMoney({ state: paidOf(status), status }, amount, currency);
   } catch {
     return null;
@@ -290,8 +307,8 @@ export async function fastpayStatus(base: string, storeId: string, password: str
   if (r.code === 404) return { state: "pending", status: "NOT_FOUND" };
   if (r.code !== 200) return null;
   const status = String(r.data.status ?? "");
-  const amount = numField(r.data.received_amount ?? r.data.bill_amount ?? r.data.amount);
-  const currency = strField(r.data.currency);
+  const amount = firstNum(r.data.received_amount, r.data.bill_amount, r.data.amount);
+  const currency = firstStr(r.data.currency);
   return withMoney({ state: /^success$/i.test(status) ? "paid" : /^(failed|cancel|cancelled|canceled)$/i.test(status) ? "failed" : "pending", status },
     amount, currency);
 }

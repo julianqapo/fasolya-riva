@@ -382,7 +382,7 @@ test("the owner switches the account while Sara pays: her try is still started, 
   // Sara paid on Qi Card's page (no test can pay there: Qi Card's answer about her payment, at the test server only); the sweep
   // asks her try with the account she paid into, and the bill gets it. Asked with the live account, it would stay waiting (no live
   // address in this run).
-  assert.equal((await sweep(cloud.functionsDb, {}, true, Date.now() + 20_000, qicardSays({ [w.provider_ref!]: [200, { status: "SUCCESS" }] }))).failed, false);
+  assert.equal((await sweep(cloud.functionsDb, {}, true, Date.now() + 20_000, qicardSays({ [w.provider_ref!]: [200, { status: "SUCCESS", amount: 1000, currency: "IQD" }] }))).failed, false);
   assert.equal((await tries()).find((t) => t.id === w.id)!.status, "paid");
   assert.equal((await bills.bill(bill)).paid - paidBefore, 1000, "table 7's bill shows the 1,000 paid, once");
   // and back to the test account, without typing the secret again: another account, so another new secret
@@ -454,7 +454,7 @@ test("the sweep: one payment Qi Card does not know never stops the others; a fai
   const r = await sweep(cloud.functionsDb, {}, true, Date.now() + 20_000, qicardSays({
     [c2]: [403, { error: { code: 12, description: "Payment with provided paymentId not found." } }],   // asked first: newest
     [b30]: [200, { status: "FAILED" }],          // a wrong PIN 30 minutes ago: failed is final (owner, 2026-12-15)
-    [a90]: [200, { status: "SUCCESS" }],         // paid 90 minutes ago, while Qi Card could not answer
+    [a90]: [200, { status: "SUCCESS", amount: 1000, currency: "IQD" }],   // paid 90 minutes ago, while Qi Card could not answer
     [d100]: [200, { status: "FAILED" }],         // failed 100 minutes ago
   }));
   assert.equal(r.failed, false);

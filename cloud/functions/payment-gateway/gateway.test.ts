@@ -360,20 +360,36 @@ test("a request is read only up to 4 KB, also when it names no size; nothing is 
   assert.equal(asked, 0);
 });
 
-test("provider status checks extract amount and currency when present and reject mismatches", async () => {
+test("provider status checks extract amount and currency and fail closed when missing, blank or mismatched", async () => {
   const zc = await zaincashStatus(ZAINCASH_TEST_URL, "tok", "a",
     zaincash(200, { status: "SUCCESS", amount: { value: 18000, currency: "IQD" } }).fetcher);
   assert.deepEqual(zc, { state: "paid", status: "SUCCESS", amount: 18000, currency: "IQD" });
   assert.equal(paidMatches(zc!, 18000), true);
   assert.equal(paidMatches(zc!, 20000), false, "amount mismatch refused");
   assert.equal(paidMatches({ state: "paid", status: "SUCCESS", amount: 18000, currency: "USD" }, 18000), false, "currency mismatch refused");
-  assert.equal(paidMatches({ state: "paid", status: "SUCCESS" }, 18000), true, "omitted fields stay compatible");
+  assert.equal(paidMatches({ state: "paid", status: "SUCCESS" }, 18000), false, "omitted amount and currency refused");
+  assert.equal(paidMatches({ state: "paid", status: "SUCCESS", amount: 18000 }, 18000), false, "omitted currency refused");
+  assert.equal(paidMatches({ state: "paid", status: "SUCCESS", currency: "IQD" }, 18000), false, "omitted amount refused");
+  assert.equal(paidMatches({ state: "paid", status: "SUCCESS", amount: Number.NaN, currency: "IQD" }, 18000), false, "non-finite amount refused");
 
   const fp = await fastpayStatus(FASTPAY_TEST_URL, "s", "p", "fasolya1x7", (async () =>
     new Response(JSON.stringify({ code: 200, data: { status: "Success", received_amount: "15000", currency: "IQD" } }))) as unknown as typeof fetch);
   assert.deepEqual(fp, { state: "paid", status: "Success", amount: 15000, currency: "IQD" });
   assert.equal(paidMatches(fp!, 15000), true);
   assert.equal(paidMatches(fp!, 10000), false);
+
+  // blank received_amount falls through to bill_amount instead of yielding undefined and bypassing verification
+  const fpBlank = await fastpayStatus(FASTPAY_TEST_URL, "s", "p", "fasolya1x7", (async () =>
+    new Response(JSON.stringify({ code: 200, data: { status: "Success", received_amount: "", bill_amount: "5000", currency: "IQD" } }))) as unknown as typeof fetch);
+  assert.deepEqual(fpBlank, { state: "paid", status: "Success", amount: 5000, currency: "IQD" });
+  assert.equal(paidMatches(fpBlank!, 5000), true);
+  assert.equal(paidMatches(fpBlank!, 50000), false, "partial bill_amount caught even when received_amount is empty string");
+
+  // malformed non-blank received_amount does not silently fall through to bill_amount
+  const fpBad = await fastpayStatus(FASTPAY_TEST_URL, "s", "p", "fasolya1x7", (async () =>
+    new Response(JSON.stringify({ code: 200, data: { status: "Success", received_amount: "bad", bill_amount: "5000", currency: "IQD" } }))) as unknown as typeof fetch);
+  assert.equal(Number.isNaN(fpBad!.amount), true);
+  assert.equal(paidMatches(fpBad!, 5000), false);
 
   const qi = await qicardStatus(QICARD_TEST_URL, "t", "u", "p", "p-1", (async () =>
     new Response(JSON.stringify({ paymentId: "p-1", status: "SUCCESS", canceled: false, amount: 25000, currency: "IQD" }))) as unknown as typeof fetch);

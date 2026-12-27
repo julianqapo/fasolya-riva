@@ -1747,12 +1747,13 @@ WRITE-FLOW RULE:
          leave the drawer. Example: table 5 paid 10,000 cash and put 90,000 on tabs; 50,000
          back as cash would hand out 40,000 nobody paid.
     Only MONEY BACK writes negative 'write_off' and 'debt_write_off' rows.
-    REFUND CURRENCY RULE (owner, 2026-12-09; 0276): money handed back to a customer (MONEY BACK step 4, and close_bill's
-    refund when paid above the total) is saved in the currency staff chose, any active currency of the business
-    (p_refund_id_currency), never only in the base currency. fn_refund_money saves the one 'refund' row: at the owner's
-    rate (EXCHANGE RATE RULE), the smallest amount in steps of 0.01 (CENT STEP RULE) worth at least what goes back, so the
+    REFUND CURRENCY RULE (owner, 2026-12-09; 0276, 0430): money handed back to a customer (MONEY BACK step 4, close_bill's
+    refund when paid above the total, and refund_overpayment) is saved in the currency staff chose, any active currency of the business
+    (p_refund_id_currency), never only in the base currency. fn_refund_money and refund_overpayment save the row: at the owner's
+    rate (EXCHANGE RATE RULE), exact in the base currency or any 1:1 currency (rate = 1, 0430), and in any other currency the
+    smallest amount in steps of 0.01 (CENT STEP RULE) worth at least what goes back, so the
     customer never gets less; the bill counts exactly what goes back (app.refund_base, read by
-    trg_reservation_transaction_fill_base, which takes it only within one cent). Cash leaves that currency's drawer, so
+    trg_reservation_transaction_fill_base, which takes it only within one cent when rate <> 1). Cash leaves that currency's drawer, so
     cash goes back only while that drawer holds it (INSUFFICIENT_FUNDS, business_summary). The amounts chosen and checked
     (how much goes back, REFUND_MORE_THAN_PAID, CASH BACK RULE) stay in the base currency, by value. The answer says what
     is handed over (refund_money: amount and currency), so the screen tells staff exactly what to give. An empty
@@ -2337,7 +2338,7 @@ which never holds the money.
      log got a "critical" entry for a normal retry. Example: Sara's Pay is slow, she taps Try again, both reach Qi Card.
      The payment-gateway cloud function starts the payment with that provider (set_online_payment_ref keeps
      its reference: ZainCash's transaction id, FastPay's order id, Qi Card's payment id), sends the customer to the provider's
-     own page (its own address and nothing else: payzaincash.iq is not ZainCash), and on the way back asks the provider itself (never trusting the return) and
+     own page (its own address and nothing else: payzaincash.iq is not ZainCash), and on the way back asks the provider itself (never trusting the return; a "paid" reply is credited only when it explicitly reports both the expected amount and IQD currency — missing, blank, or mismatched fields fail closed and log PAYMENT_AMOUNT_MISMATCH) and
      records the answer with finish_online_payment (fasolya_payments only): paid puts a card payment with no staff member on
      a cloud business's bill (owner: "it should be card"), at most once, noted with its provider and try ("Qi Card · online
      payment 812", 0302; before, every one was noted "ZainCash", so the owner looked for a Qi Card payment in ZainCash's
@@ -2967,11 +2968,11 @@ Three rules to write at the top of the schema
     with INVALID_VALUE (0421), and the tables' base_sign_check constraints are symmetric
     so any legacy zero-base row can still be reversed cleanly.
 
-    CENT STEP RULE (owner, 2026-12-06; 0244, 0417): where the database must find the smallest payment
+    CENT STEP RULE (owner, 2026-12-06; 0244, 0417, 0430): where the database must find the smallest payment
     that covers a share (keep the change as a tip: fn_take_payment; a cap on what a payment in
     another currency may settle), it steps by 0.01 of the paying currency, never by 0.001. In the
-    base currency (rate = 1) the cap never applies and keep-the-change splits at the exact 3-decimal
-    target; in another currency the cap applies only when something is left (> 0) and the payment is
+    base currency or any 1:1 non-base currency (rate = 1) the cap never applies and keep-the-change,
+    fn_refund_money and refund_overpayment keep the exact 3-decimal target (0417, 0430); in another currency the cap applies only when something is left (> 0) and the payment is
     at least 0.01 (0417), so sub-0.01 payments never subtract below 0 into zero or negative credit.
       Why: no one hands over a tenth of a cent. Example: 1,572.5 IQD is left on a 15,000 bill, 1 USD
       = 1,310 IQD, and $5 is handed over with "keep the change": $1.20 is 1,572 (0.5 short), so the
@@ -5769,9 +5770,9 @@ fn_reservation_set_is_paid).
   - Correction rows carry today's date, so a month's snapshot never changes (Locked Periods).
   - close_bill settles what is left, or gives back what was paid above the total (OPEN BILL
     RULE; in cash only up to the cash paid, CASH BACK RULE), and refuses with BILL_UNPAID if paid still does not equal the total; Trigger 3 is
-    the backstop. Money typed when nothing is left (another tablet paid meanwhile) is refused with BILL_ALREADY_PAID and
-    nothing is saved (0257). Why: skipped without a word, the money handed over was never recorded. Example: Lana closes with
-    Ali's 45,000 cash a second after Omar saved Sara's 45,000; Ali's cash sat in the drawer with no row for it.
+    the backstop. Any payment, debt, write-off, split or debt customer/request typed when nothing is left (another tablet paid meanwhile) is refused with BILL_ALREADY_PAID and
+    nothing is saved (0257, 0416, 0431). Why: skipped without a word, money handed over went unrecorded and a stale debt or write-off on an overpaid bill triggered an unconfirmed cash refund. Example: Lana closes with
+    Ali's 45,000 cash or on Ali's tab a second after Omar saved Sara's 45,000; Lana's call is refused so she reloads the bill.
     MONEY ONLY WITH A PAYMENT (owner, 2026-12-09; 0279, 0412): close_bill saves money only with the way 'payment'; money sent with
     'debt', 'write_off' or 'split' (an amount, a currency, a method, change, a tip, keep the change or p_pay_for) is refused with
     INVALID_VALUE and nothing is saved (p_pay_for goes only with 'payment'). Why: it was ignored without a word. Example: a 15,000 bill, 5,000 cash now and
@@ -6533,7 +6534,9 @@ debt, like signing a tab.
      correction tools, or talks to the customer about a real one. No answer: it stays "not confirmed", and the owner
      sees that too. A deleted account's question stays unanswered.
   5. Customers see debts only through list_my_debts (each question with its business, bill, amount, what is still
-     owed on that bill today and the answer); they have no read on the business's debt rows (a guard test). Staff who
+     owed on that bill today and the answer); they have no read on the business's debt rows (a guard test). A debt row
+     that was reversed/moved (id_reversed_transaction = t.id, e.g. fixed with correct_transaction or cancel_transaction)
+     is excluded from list_my_debts, list_my_visits, answer_debt and start_debt_payment (0432). Staff who
      handle debts (take_payment, manage_customers, corrections) and the business's active local server read the
      answers through RLS; Realtime sends them at once (REALTIME RULE).
   6. A debt made from a confirmed request (DEBT CONFIRMED FIRST RULE, 0235) was already agreed: its question is saved
@@ -6801,7 +6804,7 @@ One printer of the business prints bills and receipts (printer.prints_bills, swi
     the discount, what is to pay, and what was already paid. Why: the customer sees on paper how much to pay.
   - THE RECEIPT prints when the bill closes (receipt_print_at): the same, then how it was settled: payments by method and
     currency, change given back, money back, what was forgiven, the debt with the name of the customer who owes it (never their
-    phone: the paper stays on the table), debt paid back, tips, and what is still to pay. A bill that closes at 0 prints none.
+    phone: the paper stays on the table), debt paid back, tips, overpayments received/returned, and what is still to pay. A bill that closes at 0 prints none.
     Example: table 4 pays 20,000 IQD cash and $20; the receipt shows both, the change, and nothing left to pay.
   - "Print" on the Bill page (print_bill_again) prints the bill again while it is open, the receipt once it is closed. Any staff
     member may (it prints only what the Bill page already shows), and it leaves a Log row: a receipt printed twice could be handed

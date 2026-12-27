@@ -3,7 +3,7 @@
 // 58 mm paper, and a type's words are its own.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, drawBill, type BillPrint } from "./bill.ts";
+import { amount, drawBill, label, type BillPrint } from "./bill.ts";
 import { billWords } from "../business-types/index.ts";
 
 const IQD = { code: "IQD", symbol: "IQD" }, USD = { code: "USD", symbol: "$" };
@@ -43,4 +43,22 @@ test("a bill and its receipt are different papers; each dish and each payment ad
 test("a type's words are its own; none given: the restaurant's", () => {
   assert.ok(same(drawBill(base), drawBill(base, { words: billWords("restaurant") })));
   assert.ok(!same(drawBill(base), drawBill(base, { words: { ...billWords("restaurant"), place: "غرفة" } })), "a hotel's Room 5 is not Table 5");
+});
+
+test("overpayments and overpayment returns use their own labels, never Tip", () => {
+  const W = billWords("restaurant");
+  assert.deepEqual(label({ type: "overpayment", method: "card", change: false, amount: 20000, currency: IQD, customer: null }, W),
+    { text: W.overpayment, plain: false });
+  assert.deepEqual(label({ type: "overpayment", method: "cash", change: false, amount: -20000, currency: IQD, customer: null }, W),
+    { text: W.overpayment_back, plain: true });
+  assert.deepEqual(label({ type: "tip", method: "cash", change: false, amount: 20000, currency: IQD, customer: null }, W),
+    { text: W.tip, plain: false });
+  const tipReceipt = drawBill({ ...base, kind: "receipt", closed_at: "2026-12-06T19:30:00Z", paid: 40000,
+    money: [{ type: "tip", method: "card", change: false, amount: 20000, currency: IQD, customer: null }] });
+  const opReceipt = drawBill({ ...base, kind: "receipt", closed_at: "2026-12-06T19:30:00Z", paid: 40000,
+    money: [{ type: "overpayment", method: "card", change: false, amount: 20000, currency: IQD, customer: null }] });
+  const opBackReceipt = drawBill({ ...base, kind: "receipt", closed_at: "2026-12-06T19:30:00Z", paid: 40000,
+    money: [{ type: "overpayment", method: "cash", change: false, amount: -20000, currency: IQD, customer: null }] });
+  assert.ok(!same(tipReceipt, opReceipt), "overpayment does not render as Tip");
+  assert.ok(!same(opReceipt, opBackReceipt), "overpayment return renders distinctly from overpayment received");
 });

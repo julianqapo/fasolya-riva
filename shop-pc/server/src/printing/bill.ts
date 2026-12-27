@@ -30,7 +30,7 @@ const when = (iso: string, zone: string | undefined) => new Date(iso).toLocaleSt
   { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: zone });
 
 /** What one settling row is called on the paper; its amount shown without its sign where the word already says which way. */
-function label(m: BillPrint["money"][number], W: BillWords): { text: string; plain: boolean } {
+export function label(m: BillPrint["money"][number], W: BillWords): { text: string; plain: boolean } {
   switch (m.type) {
     case "payment": return { text: m.method === "card" ? W.card : m.method === "transfer" ? W.transfer : W.cash, plain: false };
     case "refund": return { text: m.change ? W.change : W.refund, plain: true };
@@ -39,6 +39,9 @@ function label(m: BillPrint["money"][number], W: BillWords): { text: string; pla
     // a debt payment's change (0258) is a negative debt payment row: printed as change, as a bill payment's
     case "debt_payment": return m.change ? { text: W.change, plain: true } : { text: `${W.debt_payment} ${m.customer ?? ""}`.trim(), plain: false };
     case "debt_write_off": return { text: `${W.debt_write_off} ${m.customer ?? ""}`.trim(), plain: false };
+    // an overpayment recorded on the bill (0423–0426): + received, - returned (plain omits the minus sign like refund)
+    case "overpayment": return Number(m.amount) < 0 ? { text: W.overpayment_back, plain: true } : { text: W.overpayment, plain: false };
+    case "tip":
     default: return { text: W.tip, plain: false };
   }
 }

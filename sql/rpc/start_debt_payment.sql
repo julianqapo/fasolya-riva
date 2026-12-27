@@ -29,7 +29,7 @@
 --            order every debt writer keeps) → the debt's question row (FOR UPDATE, as answer_debt), so two taps count each
 --            other's tries and an answer cannot change under it
 -- CHECKS:    a customer login (NO_PERMISSION); a key (INVALID_VALUE), not used before for another payment (REQUEST_KEY_REUSED);
---            the debt this customer's, of this account and this place (NOT_FOUND); confirmed (DEBT_NOT_CONFIRMED); the place
+--            the debt this customer's, of this account and this place, and not reversed/moved (NOT_FOUND, 0432); confirmed (DEBT_NOT_CONFIRMED); the place
 --            open and paid up (BUSINESS_CLOSED, SUBSCRIPTION_EXPIRED); not moving between the cloud and its shop PC
 --            (PAYMENTS_PAUSED); the provider switched on (PAYMENTS_OFF), the base currency the Iraqi dinar (GATEWAY_CURRENCY);
 --            something still owed that no try is already paying (NOTHING_TO_PAY, PAYMENT_WAITING); a part above 0, a whole number of the step and at
@@ -66,17 +66,23 @@ BEGIN
     PERFORM public.fn_raise('REQUEST_KEY_REUSED', 'this tap was already used for another payment', 'customer_online_payment', NULL);
   END IF;
 
-  SELECT t.id_reservation, t.id_business_customer INTO d
+  SELECT t.id_reservation, t.id_business_customer, t.id AS id_tx INTO d
     FROM public.debt_confirmation q
     JOIN public.reservation_transaction t ON t.id_business = q.id_business AND t.id = q.id_reservation_transaction
    WHERE q.id_business = p_id_business AND q.id = p_id_debt AND q.id_customer = v_me
-     AND q.created_at >= public.fn_rls_customer_since();   -- an old account's debt is not this account's (0082)
+     AND q.created_at >= public.fn_rls_customer_since()   -- an old account's debt is not this account's (0082)
+     AND NOT EXISTS (SELECT 1 FROM public.reservation_transaction x
+                      WHERE x.id_business = t.id_business AND x.id_reversed_transaction = t.id);   -- reversed/moved debt (0432)
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', 'no such debt of yours at this place', 'debt_confirmation', p_id_debt);
   END IF;
   PERFORM 1 FROM public.reservation WHERE id_business = p_id_business AND id = d.id_reservation FOR UPDATE;
   PERFORM 1 FROM public.business_customer WHERE id_business = p_id_business AND id = d.id_business_customer FOR UPDATE;
   SELECT status INTO v_status FROM public.debt_confirmation WHERE id_business = p_id_business AND id = p_id_debt FOR UPDATE;
+  IF EXISTS (SELECT 1 FROM public.reservation_transaction x
+              WHERE x.id_business = p_id_business AND x.id_reversed_transaction = d.id_tx) THEN
+    PERFORM public.fn_raise('NOT_FOUND', 'no such debt of yours at this place', 'debt_confirmation', p_id_debt);
+  END IF;
   IF v_status <> 'confirmed' THEN
     PERFORM public.fn_raise('DEBT_NOT_CONFIRMED', 'confirm this debt before you pay it', 'debt_confirmation', p_id_debt);
   END IF;

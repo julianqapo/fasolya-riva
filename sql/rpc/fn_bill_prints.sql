@@ -6,7 +6,7 @@
 --            the table, when it opened and closed, the dishes (one line per dish and price, quantities added up, with
 --            what they come to), the total, the discount, what is left to pay, and how it was settled: payments by method
 --            and currency, change given back, money back, what was forgiven, the debt with the name of the customer who
---            owes it (never their phone), debt paid back, tips. Cancelled rows and the rows that cancel them add up to
+--            owes it (never their phone), debt paid back, tips, overpayments received/returned. Cancelled rows and the rows that cancel them add up to
 --            nothing and are left out. Nothing when the business has no bills printer.
 -- INPUTS:    the business (from the caller: the shop PC's own, or the server login's on the cloud)
 -- OUTPUT:    {"printer": {"hardware_id", "name", "paper_mm"} or null,

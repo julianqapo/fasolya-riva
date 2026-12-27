@@ -23,12 +23,12 @@ export async function logFailure(db: Db, f: { idBusiness: number; source: "api" 
 
 const AMOUNT_MISMATCH = "PAYMENT_AMOUNT_MISMATCH";   // log code only, never sent to an app (handler returns "pending")
 
-/** Logs a critical mismatch when a provider reports "paid" with a different amount or currency than the try's own. */
+/** Logs a critical mismatch when a provider reports "paid" with a missing, different amount or currency than the try's own. */
 export async function logAmountMismatch(db: Db, m: { idBusiness: number; id: number; source: "api" | "cron_job"; fn: string;
   provider: string; ref: string; expectedAmount: number; gotAmount?: number | null; gotCurrency?: string | null }): Promise<void> {
   await logFailure(db, {
     idBusiness: m.idBusiness, source: m.source, code: AMOUNT_MISMATCH,
-    error: new Error("provider returned a different amount or currency than expected"),
+    error: new Error("provider returned a missing or mismatched amount or currency"),
     details: { function: m.fn, provider: m.provider, ref: m.ref, expectedAmount: m.expectedAmount, expectedCurrency: "IQD",
       gotAmount: m.gotAmount ?? null, gotCurrency: m.gotCurrency ?? null },
     severity: "critical", table: "customer_online_payment", id: m.id,
