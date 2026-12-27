@@ -155,15 +155,20 @@ BEGIN
     v_wo := v_left;
   END IF;
 
-  -- money typed for a bill with nothing left to pay is refused, never dropped (0257, CLEAR ERRORS): another tablet paid
-  -- meanwhile, and closing would leave the money handed over unrecorded. Example: Omar records Sara's 45,000; at the same
-  -- second Lana takes Ali's 45,000 cash for the same bill and taps Close: refused, so she gives Ali his money back.
+  -- money typed for a bill with nothing left to pay is refused, never dropped (0257, 0416, CLEAR ERRORS): another tablet
+  -- paid meanwhile, and closing would leave the money or tip handed over unrecorded. Example: Omar records Sara's 45,000;
+  -- at the same second Lana takes Ali's 45,000 cash for the same bill and taps Close: refused, so she gives Ali his money back.
   IF p_amount > 0 AND v_left <= 0 THEN
     PERFORM public.fn_raise('BILL_ALREADY_PAID', pg_catalog.format('bill %s is already paid (left %s): the money typed was not taken',
       p_id_reservation, v_left), 'reservation', p_id_reservation);
   ELSIF p_pay_for IS NOT NULL AND v_left <= 0 THEN
     PERFORM public.fn_raise('BILL_CHANGED', pg_catalog.format('only %s is left to pay now, not %s: look at the bill again',
       v_left, p_pay_for), 'reservation', p_id_reservation);
+  ELSIF v_left <= 0 AND (p_settle_way = 'payment' OR p_amount IS NOT NULL OR p_id_currency IS NOT NULL OR p_payment_method IS NOT NULL
+        OR COALESCE(p_change_amount, 0) <> 0 OR p_change_id_currency IS NOT NULL OR COALESCE(p_tip_amount, 0) <> 0
+        OR COALESCE(p_keep_change, false)) THEN
+    PERFORM public.fn_raise('BILL_ALREADY_PAID', pg_catalog.format('bill %s is already paid (left %s): the money typed was not taken',
+      p_id_reservation, v_left), 'reservation', p_id_reservation);
   END IF;
   IF v_left > 0 AND p_settle_way = 'payment' THEN
     v_settled := public.fn_take_payment(l.o_id_business, l.o_id_staff, p_id_reservation, p_amount, p_id_currency,

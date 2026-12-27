@@ -128,7 +128,10 @@ the payment, in the same call (record_payment, or the payment part of close_bill
     in the same call, and a change row is never cancelled on its own (CHANGE_LINKED).
     CORRECTION CHANGE CAP RULE (owner, 2026-12-09; 0275): correct_transaction re-saves a payment with its change, and
     the copy's rounding cap (trg_reservation_transaction_fill_base) counts that change, exactly as record_payment's
-    does (app.payment_change_base); debt payments did since 0258, bill payments since 0275. Why: without it the copy
+    does (app.payment_change_base); debt payments did since 0258, bill payments since 0275. If a correction changes the
+    payment's currency to match an old change row's currency, that change row stays cancelled by its reversal and is never
+    re-inserted as same-currency change (0415; trg_reservation_transaction_change_cash also refuses any same-currency change
+    row in the table). Why: without it the copy
     kept up to one cent of its currency above what was owed, and closing then wrote a refund nobody handed back.
     Example: a 15,000 bill, $20 (26,200 at 1,310) with 11,195 IQD back, typed as $200 and fixed to $20: the bill showed
     15,005 paid and closing refunded 5; now the copy counts 26,195 and the bill is paid exactly 15,000.
@@ -1736,8 +1739,10 @@ WRITE-FLOW RULE:
          (REFUND CURRENCY RULE). Never more than the
          money that really came in on this bill (its payments and refunds, change included,
          and what was paid back of its debts, base currency): more is REFUND_MORE_THAN_PAID,
-         also held by the table (trg_reservation_transaction_refund_cap, DATABASE IS THE GATE
-         RULE, 0253). Why: what is on a tab or was forgiven never came in, so it can never
+         also held by the table as a deferred constraint trigger across payment, refund and
+         debt_payment rows (trg_reservation_transaction_refund_cap, DATABASE IS THE GATE
+         RULE, 0253, 0414), so cancelling or lowering a debt payment or payment after a refund
+         is refused too. Why: what is on a tab or was forgiven never came in, so it can never
          leave the drawer. Example: table 5 paid 10,000 cash and put 90,000 on tabs; 50,000
          back as cash would hand out 40,000 nobody paid.
     Only MONEY BACK writes negative 'write_off' and 'debt_write_off' rows.
@@ -1847,9 +1852,10 @@ WRITE-FLOW RULE:
                                 The change given back with it is cash already handed out at the
                                 mistyped rate: its copy is not checked for being worth less than the
                                 payment (trg_reservation_transaction_change_cash), nor against the
-                                money that came in (trg_reservation_transaction_refund_cap): only
-                                those checks, only for a change copy, which only correct_transaction
-                                saves, and it sets app.correction_todays_rate on every call. Example: $2
+                                money that came in (trg_reservation_transaction_refund_cap, checked
+                                from the rows themselves so non-change money in still stays >= 0,
+                                0414): only those checks, only for a change copy saved by a same-currency
+                                revalue in correct_transaction. Example: $2
                                 cash at 13,100 on a 15,000 bill gave 11,200 IQD back; at 1,310 the $2
                                 is 2,620, so 23,580 (15,000 + 8,580 of cash given out) is written off.
                                 CORRECTION CHECKED AT THE END RULE (owner, 2026-12-09, 0270): a
@@ -2940,16 +2946,22 @@ Three rules to write at the top of the schema
     add_take_money, a BEFORE INSERT trigger calculates amount_in_base_currency
     itself; the app never sends it.
 
-    CENT STEP RULE (owner, 2026-12-06; 0244): where the database must find the smallest payment
+    CENT STEP RULE (owner, 2026-12-06; 0244, 0417): where the database must find the smallest payment
     that covers a share (keep the change as a tip: fn_take_payment; a cap on what a payment in
-    another currency may settle), it steps by 0.01 of the paying currency, never by 0.001.
+    another currency may settle), it steps by 0.01 of the paying currency, never by 0.001. In the
+    base currency (rate = 1) the cap never applies and keep-the-change splits at the exact 3-decimal
+    target; in another currency the cap applies only when something is left (> 0) and the payment is
+    at least 0.01 (0417), so sub-0.01 payments never subtract below 0 into zero or negative credit.
       Why: no one hands over a tenth of a cent. Example: 1,572.5 IQD is left on a 15,000 bill, 1 USD
       = 1,310 IQD, and $5 is handed over with "keep the change": $1.20 is 1,572 (0.5 short), so the
       payment is $1.21 and $3.79 is the tip; the bill is paid exactly 15,000.
-      Found in one step (0273): fn_to_base rounds to 0.001, so an amount covers the target exactly when amount × rate is at
-      least target − 0.0005; fn_take_payment starts there, and its two checks only fix the last cent of the division.
-      Why: it walked one cent at a time from target ÷ rate, about 0.05 ÷ rate rounds while every tablet waited. Example: a
-      dollar business taking rials at 0.000001 ran 50,000 rounds for one payment.
+      Found in one step (0273, 0418): fn_take_payment and fn_refund_money compute
+      ceil(round(target / rate, 8) * 100) / 100 directly (absorbing 15-decimal rate rounding like 1/3
+      without subtracting 0.0005 in base units, which shifted weak-currency amounts on strong-base
+      businesses), then verify fn_to_base(amount, rate) >= target.
+      Why: walking one cent at a time took 50,000 rounds for a weak currency, and subtracting 0.0005
+      base units underpaid weak-currency refunds and over-tipped staff (e.g. $10 USD at 1,310 IQD gave
+      13,099.35 IQD instead of 13,100 IQD).
 
 WAITING ORDER TIMEOUT RULE (closed decision, 2026-11-22): an app order that staff have not
 answered (approved or rejected) 30 minutes after the customer sent it expires: the cloud job

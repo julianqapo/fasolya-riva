@@ -175,11 +175,26 @@ export function toBase(amount: number, rate: string): number | null {
  *  database's fn_refund_money and keep the change work it out; null for a rate toBase cannot read. Used for change in another
  *  currency (CHANGE CURRENCY RULE, 0277). Example: 5,000 IQD at 1,310 is $3.82 (3.81 is worth only 4,991.1). */
 export function coverIn(target: number, rate: string): number | null {
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(rate.trim());
+  const tMilli = Math.round(target * 1000);
+  if (!m || !Number.isSafeInteger(tMilli) || Math.abs(target * 1000 - tMilli) > 1e-6) return null;
+  const frac = m[2] ?? "";
+  const rateNum = BigInt(m[1] + frac), rateDen = 10n ** BigInt(frac.length);
+  if (rateNum <= 0n) return null;
+  if (rateNum === rateDen) return tMilli / 1000;
+  // exact ceil(round(target / rate, 8) * 100) / 100 (matches fn_refund_money and fn_take_payment, 0418)
+  const num = BigInt(tMilli) * rateDen * 100_000n;
+  const rounded8 = (num * 2n + rateNum) / (2n * rateNum);
+  const centsBig = (rounded8 + 999_999n) / 1_000_000n;
+  let c = centsBig < 1n ? 1 : Number(centsBig);
+  if (!Number.isSafeInteger(c)) return null;
   const worth = (cents: number) => toBase(cents / 100, rate);
-  if (worth(1) === null || !(Number(rate) > 0)) return null;
-  let c = Math.max(1, Math.ceil(((target - 0.0005) / Number(rate)) * 100));
-  while (c > 1 && worth(c - 1)! >= target) c--;
-  while (worth(c)! < target) c++;
+  while (true) {
+    const w = worth(c);
+    if (w === null) return null;
+    if (w >= target) break;
+    c++;
+  }
   return c / 100;
 }
 /** What is still to pay on a bill (base currency): its final total less what was paid; never below 0. */

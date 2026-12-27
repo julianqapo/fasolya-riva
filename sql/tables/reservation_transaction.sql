@@ -96,6 +96,10 @@
 --                                             (only on an active customer (DATABASE IS THE GATE RULE, 0068))
 --   trg_reservation_transaction_change_cash  BEFORE INSERT of a new change row → triggers/fn_reservation_transaction_change_cash.sql
 --                                             (change only for a cash payment, CHANGE GIVEN BACK RULE, 0096)
+--   trg_reservation_transaction_refund_cap   CONSTRAINT TRIGGER AFTER INSERT DEFERRABLE INITIALLY DEFERRED →
+--                                             triggers/fn_reservation_transaction_refund_cap.sql (net money on the bill
+--                                             stays >= 0, including after debt_payment/payment cancellations or corrections,
+--                                             MONEY BACK, 0253, 0414)
 --   trg_reservation_transaction_debt_confirmation  AFTER INSERT of a new debt, cloud only, also for sync pushes →
 --                                             triggers/fn_reservation_transaction_debt_confirmation.sql (DEBT CONFIRMATION RULE, 0066)
 -- FUNCTIONS:     rpc/record_payment.sql, rpc/record_debt_payment.sql, rpc/close_bill.sql,

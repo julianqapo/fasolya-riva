@@ -18,8 +18,8 @@
 // A failure nobody foresaw is written to the developer's log (system_error_log, logFailure), never only to the console.
 import { readTryAccount } from "../payment-gateway/account.ts";
 import type { Db } from "../payment-gateway/db.ts";
-import { finishTry, logFailure } from "../payment-gateway/finish.ts";
-import { baseOf, paymentStatus, type LiveUrls, type ProviderName } from "../payment-gateway/gateway.ts";
+import { finishTry, logAmountMismatch, logFailure } from "../payment-gateway/finish.ts";
+import { baseOf, paidMatches, paymentStatus, type LiveUrls, type ProviderName } from "../payment-gateway/gateway.ts";
 
 type Waiting = { id_business: number | string; id: number | string; provider: ProviderName; provider_ref: string };
 
@@ -58,6 +58,12 @@ export async function sweep(db: Db, live: LiveUrls, testPayments: boolean, until
         const s = await paymentStatus(acc, base, t.provider_ref, fetcher);
         if (!s) { down.add(mine.key); continue; }   // the provider gave no answer: none of this account's this run
         if (s.state === "pending") continue;
+        // verify any amount / currency returned by the provider matches what we started before crediting the bill
+        if (s.state === "paid" && !paidMatches(s, mine.amount)) {
+          await logAmountMismatch(db, { idBusiness, id, source: "cron_job", fn: "payment-sweep",
+            provider: acc.provider, ref: t.provider_ref, expectedAmount: mine.amount, gotAmount: s.amount, gotCurrency: s.currency });
+          continue;
+        }
         // not recorded (a database error): logged for the developer by finishTry, asked again next run (0303)
         if (await finishTry(db, idBusiness, id, s.state === "paid", s.status, "cron_job")) { if (s.state === "paid") paid++; else ended++; }
       } catch (e) {

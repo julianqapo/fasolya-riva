@@ -24,8 +24,8 @@
 import { allowedOrigin, readText } from "../customer-api/api.ts";
 import { readAccount, readTryAccount, sameSettings } from "./account.ts";
 import type { Db, Query } from "./db.ts";
-import { finishTry, logFailure } from "./finish.ts";
-import { baseOf, checkAccount, dbCode, last4, paymentStatus, readAsk, startPayment, vaultName, type Account, type LiveUrls,
+import { finishTry, logAmountMismatch, logFailure } from "./finish.ts";
+import { baseOf, checkAccount, dbCode, last4, paidMatches, paymentStatus, readAsk, startPayment, vaultName, type Account, type LiveUrls,
   type ProviderName } from "./gateway.ts";
 
 const SITE = "https://go.fasolya.com";
@@ -146,12 +146,19 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
         if (!mine.ok) return reply(mine.status, { code: mine.code });
         if (mine.body.status !== "pending" || !mine.body.provider_ref) return reply(200, { status: mine.body.status });
         // the account the try is paid into, never the one saved now (0370)
-        const acc = await tryAccount(ask.idBusiness, ask.id);
+        const tried = await readTryAccount(db, ask.idBusiness, ask.id);
+        const acc = tried?.account;
         const base = serverOf(acc);
-        if (!acc || !base) return reply(503, { code: "PAYMENTS_UNAVAILABLE" });
+        if (!tried || !acc || !base) return reply(503, { code: "PAYMENTS_UNAVAILABLE" });
         const z = await paymentStatus(acc, base, mine.body.provider_ref);
         if (!z) return reply(502, { code: "GATEWAY_UNREACHABLE" });
         if (z.state === "pending") return reply(200, { status: "pending" });
+        // verify any amount / currency returned by the provider matches what we started before crediting the bill
+        if (z.state === "paid" && !paidMatches(z, tried.amount)) {
+          await logAmountMismatch(db, { idBusiness: ask.idBusiness, id: ask.id, source: "api", fn: "payment-gateway",
+            provider: acc.provider, ref: mine.body.provider_ref, expectedAmount: tried.amount, gotAmount: z.amount, gotCurrency: z.currency });
+          return reply(200, { status: "pending" });
+        }
         // not recorded (a database error, logged): the try stays waiting and the sweep records it within a minute (0303)
         return reply(200, { status: (await finishTry(db, ask.idBusiness, ask.id, z.state === "paid", z.status, "api")) ?? "pending" });
       } catch (e) {

@@ -13,7 +13,7 @@
 -- CALLED BY: currency settings
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
--- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE
+-- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, NOT_FOUND, INVALID_VALUE, NUMBER_TOO_BIG
 
 CREATE FUNCTION public.set_exchange_rate(p_id_currency bigint, p_rate numeric, p_direction text)
 RETURNS jsonb
@@ -30,6 +30,10 @@ BEGIN
   -- REQUEST VALIDATION RULE: a real number above 0 (NaN passes "<= 0")
   IF p_rate IS NULL OR NOT (p_rate > 0 AND p_rate < 'Infinity') OR p_direction NOT IN ('base_per_unit', 'units_per_base') THEN
     PERFORM public.fn_raise('INVALID_VALUE', 'a rate above 0, typed as base_per_unit or units_per_base', 'currency', p_id_currency);
+  END IF;
+  -- NUMBER LIMIT RULE (0419): refuse extreme rates cleanly before NUMERIC(30,15) overflows with raw 22003
+  IF p_rate > 1000000000000 THEN
+    PERFORM public.fn_raise('NUMBER_TOO_BIG', 'this rate is too large to save', 'currency', p_id_currency);
   END IF;
   SELECT id INTO v_base FROM public.currency WHERE id_business = l.o_id_business AND is_base;
   v_rate := CASE p_direction WHEN 'base_per_unit' THEN p_rate ELSE pg_catalog.round(1 / p_rate, 15) END;

@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEV_PROJECT as APP_DEV_PROJECT, testPaymentsAllowed as appTakesTestPayments } from "../../../shared/services/settings.ts";
 import { paymentGateway } from "./handler.ts";
-import { DEV_PROJECT, PAGE, testPaymentsAllowed, baseOf, dbCode, FASTPAY_LIVE_URL, FASTPAY_TEST_URL, fastpayCheck, fastpayOrder, fastpayStart, fastpayStatus, last4, paidOf, QICARD_TEST_URL, qicardCheck,
+import { DEV_PROJECT, PAGE, testPaymentsAllowed, baseOf, dbCode, FASTPAY_LIVE_URL, FASTPAY_TEST_URL, fastpayCheck, fastpayOrder, fastpayStart, fastpayStatus, last4, paidMatches, paidOf, QICARD_TEST_URL, qicardCheck,
   qicardStart, qicardStatus, readAsk, vaultName, ZAINCASH_TEST_URL, zaincashBase, zaincashCheck, zaincashStart, zaincashStatus, zaincashToken } from "./gateway.ts";
 
 test("a save or test is read strictly, with exactly its provider's settings", () => {
@@ -193,7 +193,7 @@ test("FastPay: logins checked, a payment started and read, as its documentation 
   assert.deepEqual(started, { ref: "fasolya1x7", redirectUrl: "https://staging-pgw.fast-pay.iq/pay?token=t" });
   const init = seen.find((x) => String(x.url).endsWith("/initiation"))!;
   assert.equal(init.bill_amount, 5000); assert.equal(init.currency, "IQD"); assert.equal(typeof init.cart, "string", "the cart goes as a JSON string");
-  assert.deepEqual(await fastpayStatus(FASTPAY_TEST_URL, "749347_291", "good-pass", "fasolya1x7", fp), { state: "paid", status: "Success" });
+  assert.deepEqual(await fastpayStatus(FASTPAY_TEST_URL, "749347_291", "good-pass", "fasolya1x7", fp), { state: "paid", status: "Success", amount: 5000 });
   assert.deepEqual(await fastpayStatus(FASTPAY_TEST_URL, "749347_291", "good-pass", "fasolya1x8", fp), { state: "failed", status: "Cancel" });
   assert.equal((await fastpayStatus(FASTPAY_TEST_URL, "749347_291", "good-pass", "fasolya1x9", fp))?.state, "pending", "not paid yet");
   const fake = answering(() => [200, { code: 200, data: { redirect_uri: "https://fast-pay.iq.evil.example/pay" } }]);
@@ -295,12 +295,12 @@ test("a payment page is the provider's own address, and nothing else", () => {
 test("Qi Card: a page that ran out (EXPIRED) is failed, like a refused card (FAILED) or a wrong code (AUTHENTICATION_FAILED)", async () => {
   const says = (status: string) => answering(() => [200, { paymentId: "p-9", status, canceled: false, amount: 1000, currency: "IQD" }]);
   const state = (status: string) => qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", "p-9", says(status));
-  for (const s of ["EXPIRED", "FAILED", "AUTHENTICATION_FAILED"]) assert.deepEqual(await state(s), { state: "failed", status: s }, s);
-  for (const s of ["CREATED", "FORM_SHOWED"]) assert.deepEqual(await state(s), { state: "pending", status: s }, `${s}: the customer is on its page`);
-  assert.deepEqual(await state("SUCCESS"), { state: "paid", status: "SUCCESS" });
+  for (const s of ["EXPIRED", "FAILED", "AUTHENTICATION_FAILED"]) assert.deepEqual(await state(s), { state: "failed", status: s, amount: 1000, currency: "IQD" }, s);
+  for (const s of ["CREATED", "FORM_SHOWED"]) assert.deepEqual(await state(s), { state: "pending", status: s, amount: 1000, currency: "IQD" }, `${s}: the customer is on its page`);
+  assert.deepEqual(await state("SUCCESS"), { state: "paid", status: "SUCCESS", amount: 1000, currency: "IQD" });
   const canceledSuccess = answering(() => [200, { paymentId: "p-9", status: "SUCCESS", canceled: true, amount: 1000, currency: "IQD" }]);
   assert.deepEqual(await qicardStatus(QICARD_TEST_URL, "237984", "paymentgatewaytest", "WHaNFE5C3qlChqNbAzH4", "p-9", canceledSuccess),
-    { state: "failed", status: "CANCELED" }, "canceled takes precedence over SUCCESS");
+    { state: "failed", status: "CANCELED", amount: 1000, currency: "IQD" }, "canceled takes precedence over SUCCESS");
 });
 
 // 0316: a refusal about one payment leaves only it waiting; only no answer, or logins refused, stops the account for a sweep run.
@@ -358,4 +358,26 @@ test("a request is read only up to 4 KB, also when it names no size; nothing is 
   }
   assert.equal((await post("x".repeat(4097))).status, 413, "one byte over the limit");
   assert.equal(asked, 0);
+});
+
+test("provider status checks extract amount and currency when present and reject mismatches", async () => {
+  const zc = await zaincashStatus(ZAINCASH_TEST_URL, "tok", "a",
+    zaincash(200, { status: "SUCCESS", amount: { value: 18000, currency: "IQD" } }).fetcher);
+  assert.deepEqual(zc, { state: "paid", status: "SUCCESS", amount: 18000, currency: "IQD" });
+  assert.equal(paidMatches(zc!, 18000), true);
+  assert.equal(paidMatches(zc!, 20000), false, "amount mismatch refused");
+  assert.equal(paidMatches({ state: "paid", status: "SUCCESS", amount: 18000, currency: "USD" }, 18000), false, "currency mismatch refused");
+  assert.equal(paidMatches({ state: "paid", status: "SUCCESS" }, 18000), true, "omitted fields stay compatible");
+
+  const fp = await fastpayStatus(FASTPAY_TEST_URL, "s", "p", "fasolya1x7", (async () =>
+    new Response(JSON.stringify({ code: 200, data: { status: "Success", received_amount: "15000", currency: "IQD" } }))) as unknown as typeof fetch);
+  assert.deepEqual(fp, { state: "paid", status: "Success", amount: 15000, currency: "IQD" });
+  assert.equal(paidMatches(fp!, 15000), true);
+  assert.equal(paidMatches(fp!, 10000), false);
+
+  const qi = await qicardStatus(QICARD_TEST_URL, "t", "u", "p", "p-1", (async () =>
+    new Response(JSON.stringify({ paymentId: "p-1", status: "SUCCESS", canceled: false, amount: 25000, currency: "IQD" }))) as unknown as typeof fetch);
+  assert.deepEqual(qi, { state: "paid", status: "SUCCESS", amount: 25000, currency: "IQD" });
+  assert.equal(paidMatches(qi!, 25000), true);
+  assert.equal(paidMatches(qi!, 25001), false);
 });

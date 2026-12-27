@@ -21,6 +21,20 @@ export async function logFailure(db: Db, f: { idBusiness: number; source: "api" 
   } catch (x) { console.error("payments: could not log", x instanceof Error ? x.message : x); }
 }
 
+const AMOUNT_MISMATCH = "PAYMENT_AMOUNT_MISMATCH";   // log code only, never sent to an app (handler returns "pending")
+
+/** Logs a critical mismatch when a provider reports "paid" with a different amount or currency than the try's own. */
+export async function logAmountMismatch(db: Db, m: { idBusiness: number; id: number; source: "api" | "cron_job"; fn: string;
+  provider: string; ref: string; expectedAmount: number; gotAmount?: number | null; gotCurrency?: string | null }): Promise<void> {
+  await logFailure(db, {
+    idBusiness: m.idBusiness, source: m.source, code: AMOUNT_MISMATCH,
+    error: new Error("provider returned a different amount or currency than expected"),
+    details: { function: m.fn, provider: m.provider, ref: m.ref, expectedAmount: m.expectedAmount, expectedCurrency: "IQD",
+      gotAmount: m.gotAmount ?? null, gotCurrency: m.gotCurrency ?? null },
+    severity: "critical", table: "customer_online_payment", id: m.id,
+  });
+}
+
 /** The try's status once recorded ("paid", "failed", …), or null when it could not be recorded (logged; it stays waiting). */
 export async function finishTry(db: Db, idBusiness: number, id: number, paid: boolean, providerStatus: string | null,
   source: "api" | "cron_job"): Promise<string | null> {

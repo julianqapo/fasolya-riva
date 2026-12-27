@@ -51,9 +51,11 @@ BEGIN
     -- the cap aims at what is left plus the change given back with this payment in another currency, which fn_take_payment
     -- sets for this one row (app.payment_change_base, 0229). Why: aimed at what is left alone, a whole-dollar payment was cut
     -- to the bill and the change then left it short. Example: $50 (65,500) for 65,000 with 500 IQD change closed at 64,500.
+    -- 0417: never in the base currency (rate = 1), never when nothing is left (v_left <= 0), never when amount < 0.01.
     SELECT final_total - paid + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0) INTO v_left
       FROM public.reservation WHERE id_business = NEW.id_business AND id = NEW.id_reservation FOR UPDATE;
-    IF NEW.amount_in_base_currency > v_left
+    IF NEW.exchange_rate <> 1 AND v_left > 0 AND NEW.amount >= 0.01
+       AND NEW.amount_in_base_currency > v_left
        AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_left THEN
       NEW.amount_in_base_currency := v_left;
     END IF;
@@ -64,7 +66,9 @@ BEGIN
     -- when within one cent of it. Example: 20,000 IQD on a 15,000 bill, $3.82 back at 1,310 (5,004.2) counts 5,000, so the
     -- bill is paid exactly 15,000. Before the debt payment branch, which a debt payment's change row would enter first.
     v_left := NULLIF(pg_catalog.current_setting('app.change_base', true), '')::numeric;
-    IF public.fn_to_base(-NEW.amount - 0.01, NEW.exchange_rate) < v_left AND public.fn_to_base(-NEW.amount + 0.01, NEW.exchange_rate) > v_left THEN
+    IF NEW.exchange_rate <> 1 AND v_left > 0 AND -NEW.amount >= 0.01
+       AND public.fn_to_base(-NEW.amount - 0.01, NEW.exchange_rate) < v_left
+       AND public.fn_to_base(-NEW.amount + 0.01, NEW.exchange_rate) > v_left THEN
       NEW.amount_in_base_currency := -v_left;
     END IF;
   ELSIF NEW.type = 'debt_payment' THEN
@@ -73,7 +77,8 @@ BEGIN
     -- the cap aims at what is owed plus the change given back with this debt payment in another currency (0258)
     v_owed := public.fn_bill_open_debt(NEW.id_business, NEW.id_reservation, NEW.id_business_customer)
       + COALESCE(NULLIF(pg_catalog.current_setting('app.payment_change_base', true), '')::numeric, 0);
-    IF NEW.amount_in_base_currency > v_owed
+    IF NEW.exchange_rate <> 1 AND v_owed > 0 AND NEW.amount >= 0.01
+       AND NEW.amount_in_base_currency > v_owed
        AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_owed THEN
       NEW.amount_in_base_currency := v_owed;
     END IF;
@@ -83,7 +88,9 @@ BEGIN
     -- by fn_refund_money for this one row) when it is within one cent of it. Example: 5,000 IQD back as $3.82 at 1,310
     -- (5,004.2) counts 5,000, so the bill ends balanced.
     v_left := NULLIF(pg_catalog.current_setting('app.refund_base', true), '')::numeric;
-    IF public.fn_to_base(-NEW.amount - 0.01, NEW.exchange_rate) < v_left AND public.fn_to_base(-NEW.amount + 0.01, NEW.exchange_rate) > v_left THEN
+    IF NEW.exchange_rate <> 1 AND v_left > 0 AND -NEW.amount >= 0.01
+       AND public.fn_to_base(-NEW.amount - 0.01, NEW.exchange_rate) < v_left
+       AND public.fn_to_base(-NEW.amount + 0.01, NEW.exchange_rate) > v_left THEN
       NEW.amount_in_base_currency := -v_left;
     END IF;
   END IF;

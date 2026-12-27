@@ -26,6 +26,10 @@ test("coverIn: the smallest amount in cents worth at least the target, at the ow
   assert.equal(coverIn(15000, "1310"), 11.46, "11.45 is 14,999.5");
   assert.equal(coverIn(2620, "1310"), 2, "exactly $2");
   assert.equal(coverIn(5000, "1"), 5000, "the base currency: the amount itself");
+  assert.equal(coverIn(13.995, "1"), 13.995, "the base currency: 3 decimals kept exact");
+  assert.equal(coverIn(10, "0.000763358778626"), 13100, "strong base (USD) -> weak currency (IQD): exact 13,100, not 13,099.35");
+  assert.equal(coverIn(10, "0.000001"), 10000000, "strong base (USD) -> IRR: exact 10,000,000, not 9,999,500");
+  assert.equal(coverIn(10, "0.333333333333333"), 30, "repeating 1/3 rate rounds cleanly to exact 30");
   assert.equal(coverIn(0.001, "1310"), 0.01, "never less than one cent");
   assert.equal(coverIn(5000, "bad"), null);
 });

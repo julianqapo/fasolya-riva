@@ -94,12 +94,13 @@ BEGIN
   -- over minus the change that follows it (app.payment_change_base, read by fill_base, overpay_debt and the debt trigger)
   v_owed0 := public.fn_bill_open_debt(l.o_id_business, p_id_reservation, p_id_business_customer);   -- what was owed before it
   IF v_cbase > 0 THEN
-    -- CHANGE CURRENCY RULE (0280): the change counts what the debt got above what was owed when within one cent of it, here
-    -- as well as on the change row, so the payment, the overpay check and the debt all take off exactly what was owed.
+    -- CHANGE CURRENCY RULE (0280, 0417): the change counts what the debt got above what was owed when within one cent of it,
+    -- here as well as on the change row, so the payment, the overpay check and the debt all take off exactly what was owed.
     -- Why: counted at the owner's rate here but at the extra on the change row, 20,000 IQD on a 15,000 debt with $3.82 back
     -- (5,004.2) left 4.2 owed on the Customers page, and $3.81 back (4,991.1) was refused as an overpay.
     v_got := public.fn_to_base(v_pay, public.fn_current_rate(l.o_id_business, p_id_currency)) - v_owed0;
-    IF v_got > 0 AND public.fn_to_base(v_change - 0.01, public.fn_current_rate(l.o_id_business, v_ccur)) < v_got
+    IF v_got > 0 AND v_change >= 0.01 AND public.fn_current_rate(l.o_id_business, v_ccur) <> 1
+       AND public.fn_to_base(v_change - 0.01, public.fn_current_rate(l.o_id_business, v_ccur)) < v_got
        AND public.fn_to_base(v_change + 0.01, public.fn_current_rate(l.o_id_business, v_ccur)) > v_got THEN
       v_cbase := v_got;
     END IF;

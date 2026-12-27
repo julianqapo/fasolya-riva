@@ -38,8 +38,9 @@ BEGIN
   ELSE
     v_inv_rate := public.fn_current_rate(NEW.id_business, v_inv_cur);
     NEW.amount_in_invoice_currency := public.fn_from_base(NEW.amount_in_base_currency, v_inv_rate);
-    -- CENT STEP RULE (0244): a payment that one cent less would not cover settles exactly what is left
-    IF NEW.type = 'payment' AND NEW.amount_in_invoice_currency > v_left
+    -- CENT STEP RULE (0244, 0417): a payment in another currency that one cent less would not cover settles exactly what is left
+    IF NEW.type = 'payment' AND v_left > 0 AND NEW.amount >= 0.01
+       AND NEW.amount_in_invoice_currency > v_left
        AND public.fn_from_base(public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate), v_inv_rate) < v_left THEN
       NEW.amount_in_invoice_currency := v_left;
     END IF;

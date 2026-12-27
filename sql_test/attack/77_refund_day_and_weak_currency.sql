@@ -98,11 +98,11 @@ SELECT atk.allowed(atk.staff(901, 5003), format($$SELECT public.record_payment(g
   'WC01: 20,000,000,000,000 R with keep the change is taken at once (fails before: over 5 seconds, cancelled)');
 RESET statement_timeout;
 SELECT is((SELECT amount FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :wc AND type = 'payment'),
-  14999999500000::numeric, 'WC01: the payment is the smallest whole cent that covers 15,000 (14,999,999,500,000 R)');
+  15000000000000::numeric, 'WC01: the payment is the exact whole cent that covers 15,000 (15,000,000,000,000 R, 0418)');
 SELECT is((SELECT amount_in_base_currency FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :wc AND type = 'payment'),
   15000::numeric, 'WC01: worth exactly the 15,000 left');
 SELECT is((SELECT amount FROM public.reservation_transaction WHERE id_business = 901 AND id_reservation = :wc AND type = 'tip'),
-  5000000500000::numeric, 'WC01: the rest is the tip');
+  5000000000000::numeric, 'WC01: the rest is the tip (exact 5,000,000,000,000 R, 0418)');
 SELECT is((SELECT paid FROM public.reservation WHERE id_business = 901 AND id = :wc), 15000::numeric, 'WC01: the bill is paid exactly');
 
 -- the usual dollar case gives the same answer as before (CENT STEP RULE example: 1,572.5 left, $5 handed over)

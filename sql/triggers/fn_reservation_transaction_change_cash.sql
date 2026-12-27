@@ -21,7 +21,7 @@
 --           row that is not a cancellation (skips sync pushes: a shop on the old version must not stop its sync)
 -- TABLES:   reservation_transaction (read: the linked payment, same business); exchange_rate (read)
 -- LOCKS:    none (the payment row is append-only, and the calling function holds the bill FOR UPDATE)
--- ERRORS:   CHANGE_NEEDS_CASH, INVALID_VALUE (change worth as much as the payment or more).
+-- ERRORS:   CHANGE_NEEDS_CASH, INVALID_VALUE (change in the same currency as its payment, or worth as much as the payment or more).
 
 CREATE FUNCTION public.fn_reservation_transaction_change_cash()
 RETURNS trigger
@@ -38,6 +38,11 @@ BEGIN
          AND NEW.id_reservation = p.id_reservation)) THEN
     PERFORM public.fn_raise('CHANGE_NEEDS_CASH', pg_catalog.format('change %s is given back only for a cash payment', NEW.id_payment_transaction),
       'reservation_transaction', NEW.id_payment_transaction);
+  END IF;
+  -- CHANGE GIVEN BACK RULE (0415): a change row exists only in another currency; same-currency change is netted into the payment
+  IF NEW.id_currency = p.id_currency THEN
+    PERFORM public.fn_raise('INVALID_VALUE', pg_catalog.format('change for payment %s must be in another currency', p.id),
+      'reservation_transaction', p.id);
   END IF;
   -- WRONG RATE CORRECTION RULE (0274): a change row copied by a correction at today's rate is cash already handed out, worked
   -- out at the mistyped rate; it may be worth more than the payment now, and correct_transaction writes off the gap. Only

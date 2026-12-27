@@ -178,17 +178,44 @@ export async function zaincashStart(base: string, token: string, p: { orderId: s
  *  901; tries 880 and 885, paid by customers who lost signal, were never asked, and the bill asked for their money again. */
 export const aboutTheAccount = (status: number) => status >= 500 || status === 429 || status === 401 || status === 403;
 
+export type PaymentStatus = { state: "paid" | "failed" | "pending"; status: string; amount?: number; currency?: string };
+
+const numField = (v: unknown): number | undefined => {
+  if (typeof v === "number") return v;
+  if (typeof v === "string" && v.trim() !== "") return Number(v);
+  return undefined;
+};
+const strField = (v: unknown): string | undefined => (typeof v === "string" && v.trim() !== "" ? v.trim() : undefined);
+const withMoney = (base: PaymentStatus, amount: number | undefined, currency: string | undefined): PaymentStatus => ({
+  ...base,
+  ...(amount !== undefined ? { amount } : {}),
+  ...(currency !== undefined ? { currency } : {}),
+});
+
+/** Verifies that any amount / currency reported by a provider on a paid status matches the try we started (IQD). */
+export function paidMatches(s: PaymentStatus, expectedAmount: number, expectedCurrency = "IQD"): boolean {
+  if (s.amount !== undefined && (!Number.isFinite(s.amount) || Math.abs(s.amount - expectedAmount) > 1e-6)) return false;
+  if (s.currency !== undefined && s.currency.trim().toUpperCase() !== expectedCurrency.toUpperCase()) return false;
+  return true;
+}
+
 /** What ZainCash says of a payment now (GET …/transaction/inquiry/<id>): "paid" (SUCCESS), "failed" (FAILED, EXPIRED, with
  *  the status as the reason), "pending" (anything else: still on its page; a transaction it does not know, which it answers
  *  200 "Incorrect transaction ID"; an id it cannot read, 400), or null when it did not answer (aboutTheAccount). */
 export async function zaincashStatus(base: string, token: string, transactionId: string, fetcher: typeof fetch = fetch):
-  Promise<{ state: "paid" | "failed" | "pending"; status: string } | null> {
+  Promise<PaymentStatus | null> {
   try {
     const res = await fetcher(`${base}/api/v2/payment-gateway/transaction/inquiry/${encodeURIComponent(transactionId)}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return aboutTheAccount(res.status) ? null : { state: "pending", status: `HTTP_${res.status}` };
-    const status = String((await res.json() as { status?: unknown }).status ?? "");
-    return { state: paidOf(status), status };
+    const b = await res.json() as { status?: unknown; amount?: unknown; currency?: unknown;
+      transactionDetails?: { amount?: unknown; currency?: unknown } };
+    const status = String(b.status ?? "");
+    const amtObj = (b.amount && typeof b.amount === "object" ? b.amount : b.transactionDetails?.amount && typeof b.transactionDetails.amount === "object"
+      ? b.transactionDetails.amount : null) as { value?: unknown; currency?: unknown } | null;
+    const amount = numField(amtObj ? amtObj.value : b.amount ?? b.transactionDetails?.amount);
+    const currency = strField(amtObj?.currency ?? b.currency ?? b.transactionDetails?.currency);
+    return withMoney({ state: paidOf(status), status }, amount, currency);
   } catch {
     return null;
   }
@@ -257,13 +284,16 @@ export async function fastpayStart(base: string, storeId: string, password: stri
 /** What FastPay says of an order now: Success is paid; Failed or Cancel(led) failed; "not found" or anything else still
  *  pending (the customer is on its page); null when it did not answer. */
 export async function fastpayStatus(base: string, storeId: string, password: string, orderId: string, fetcher: typeof fetch = fetch):
-  Promise<{ state: "paid" | "failed" | "pending"; status: string } | null> {
+  Promise<PaymentStatus | null> {
   const r = await fastpayCall(base, "validate", { store_id: storeId, store_password: password, order_id: orderId }, fetcher);
   if (!r) return null;
   if (r.code === 404) return { state: "pending", status: "NOT_FOUND" };
   if (r.code !== 200) return null;
   const status = String(r.data.status ?? "");
-  return { state: /^success$/i.test(status) ? "paid" : /^(failed|cancel|cancelled|canceled)$/i.test(status) ? "failed" : "pending", status };
+  const amount = numField(r.data.received_amount ?? r.data.bill_amount ?? r.data.amount);
+  const currency = strField(r.data.currency);
+  return withMoney({ state: /^success$/i.test(status) ? "paid" : /^(failed|cancel|cancelled|canceled)$/i.test(status) ? "failed" : "pending", status },
+    amount, currency);
 }
 
 // ---------------------------------------------------------------- Qi Card ----------------------------------------------------
@@ -312,7 +342,7 @@ export async function qicardStart(base: string, terminalId: string, username: st
  *  payment it does not know (its sandbox: 403 code 12; its documentation: 404 code 4) pending, as any other refusal about the
  *  one payment; null when it did not answer or refused the logins (aboutTheAccount). */
 export async function qicardStatus(base: string, terminalId: string, username: string, password: string, paymentId: string, fetcher: typeof fetch = fetch):
-  Promise<{ state: "paid" | "failed" | "pending"; status: string } | null> {
+  Promise<PaymentStatus | null> {
   try {
     const res = await fetcher(`${base}/payment/${encodeURIComponent(paymentId)}/status`, { headers: qiHeaders(terminalId, username, password),
       signal: AbortSignal.timeout(10_000) });
@@ -321,10 +351,13 @@ export async function qicardStatus(base: string, terminalId: string, username: s
       if ((res.status === 403 && code === 12) || (res.status === 404 && code === 4)) return { state: "pending", status: "NOT_FOUND" };
       return aboutTheAccount(res.status) ? null : { state: "pending", status: `HTTP_${res.status}` };
     }
-    const b = await res.json() as { status?: unknown; canceled?: unknown };
+    const b = await res.json() as { status?: unknown; canceled?: unknown; amount?: unknown; currency?: unknown };
     const status = String(b.status ?? "");
-    if (b.canceled === true) return { state: "failed", status: status && status !== "SUCCESS" ? status : "CANCELED" };
-    return { state: status === "SUCCESS" ? "paid" : status === "FAILED" || status === "AUTHENTICATION_FAILED" || status === "EXPIRED" ? "failed" : "pending", status };
+    const amount = numField(b.amount);
+    const currency = strField(b.currency);
+    if (b.canceled === true) return withMoney({ state: "failed", status: status && status !== "SUCCESS" ? status : "CANCELED" }, amount, currency);
+    return withMoney({ state: status === "SUCCESS" ? "paid" : status === "FAILED" || status === "AUTHENTICATION_FAILED" || status === "EXPIRED" ? "failed" : "pending",
+      status }, amount, currency);
   } catch { return null; }
 }
 
@@ -374,7 +407,7 @@ export async function startPayment(a: Account, base: string, p: { idBusiness: nu
 
 /** What the provider says of a payment now. */
 export async function paymentStatus(a: Account, base: string, ref: string, fetcher: typeof fetch = fetch):
-  Promise<{ state: "paid" | "failed" | "pending"; status: string } | null> {
+  Promise<PaymentStatus | null> {
   if (a.provider === "zaincash") {
     const t = await zaincashToken(base, a.settings.client_id, a.secret, fetcher);
     return typeof t === "string" ? null : zaincashStatus(base, t.token, ref, fetcher);

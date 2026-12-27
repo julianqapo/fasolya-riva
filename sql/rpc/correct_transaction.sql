@@ -39,7 +39,7 @@
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOTE_REQUIRED, NOT_FOUND, INVALID_VALUE, ALREADY_CANCELLED, CUSTOMER_INACTIVE, AMOUNT_DECIMALS, BILL_CHANGED,
---            REFUND_MORE_THAN_PAID (fn_money_back, 0253)
+--            REFUND_MORE_THAN_PAID (fn_money_back, 0253; or lowering a payment / debt_payment already refunded, by trigger, 0414)
 --            DEBT_OVERPAY, DEBT_NEEDS_CONFIRMATION (moving a debt onto an app customer: DEBT CONFIRMED FIRST RULE), DEBT_NEEDS_INTERNET (the shop PC), INSUFFICIENT_FUNDS, TIPS_EXCEEDED, CHANGE_NEEDS_CASH (a payment that gave change made card or transfer, by trigger), RATE_MISSING, DEBT_ALREADY_PAID, CUSTOMER_REMOVED,
 --            CURRENCY_INACTIVE (the row's currency, or the one chosen, is turned off: 0260), NUMBER_TOO_BIG (fn_check_amount)
 
@@ -132,24 +132,26 @@ BEGIN
         id_reversed_transaction, note)
       VALUES (l.o_id_business, c.id_reservation, c.id_currency, 1, c.type, -c.amount, 0, c.id, p_note);
     END LOOP;
-    -- the copy's rounding cap counts the change that goes back again with it, as a new payment's does (app.payment_change_base):
-    -- a debt payment's since 0258, a bill payment's since 0275 (CORRECTION CHANGE CAP RULE). Each change at the rate its copy
-    -- will take: its own, or today's when the correction counts again at today's rate (0274). Example: $20 (26,200) for a
-    -- 15,000 bill with 11,195 back, saved as $200 and fixed to $20: the copy counted 26,200 and the bill 15,005; now 26,195.
-    -- (0277) not revalued, each change copy keeps its own base (fill_base: same currency and amount), so its own base counts,
-    -- also when it was counted exactly (CHANGE CURRENCY RULE)
+    -- the copy's rounding cap counts only the change rows that go back again with it (another currency, CHANGE GIVEN BACK
+    -- RULE, 0415): a debt payment's since 0258, a bill payment's since 0275 (CORRECTION CHANGE CAP RULE). Each change at
+    -- the rate its copy will take: its own, or today's when the correction counts again at today's rate (0274). Example:
+    -- $20 (26,200) for a 15,000 bill with 11,195 back, saved as $200 and fixed to $20: the copy counted 26,200 and the bill
+    -- 15,005; now 26,195. (0277) not revalued, each change copy keeps its own base (fill_base: same currency and amount),
+    -- so its own base counts, also when it was counted exactly (CHANGE CURRENCY RULE)
     SELECT COALESCE(SUM(CASE WHEN COALESCE(p_revalue, false)
                              THEN public.fn_to_base(-x.amount, public.fn_current_rate(l.o_id_business, x.id_currency))
                              ELSE -x.amount_in_base_currency END), 0)
-      INTO v_cbase FROM pg_catalog.unnest(v_changes) x;
+      INTO v_cbase FROM pg_catalog.unnest(v_changes) x WHERE x.id_currency <> v_cur;
     PERFORM pg_catalog.set_config('app.payment_change_base', CASE WHEN o.type IN ('payment', 'debt_payment') THEN v_cbase::text ELSE '' END, true);
     INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, amount,
       amount_in_base_currency, id_business_customer, id_staff, id_corrected_transaction, note)
     VALUES (l.o_id_business, o.id_reservation, v_cur, 1, o.type, v_method, v_amt, 0, v_cust, o.id_staff, o.id, p_note)
     RETURNING id INTO v_new;
     PERFORM pg_catalog.set_config('app.payment_change_base', '', true);
-    -- the change again with the copy: a bill payment's as a 'refund', a debt payment's as a 'debt_payment' of the copy's customer
+    -- the change again with the copy: a bill payment's as a 'refund', a debt payment's as a 'debt_payment' of the copy's customer.
+    -- CHANGE GIVEN BACK RULE (0415): any change row in the copy's new currency stays cancelled (never re-inserted as same-currency change).
     FOREACH c IN ARRAY v_changes LOOP
+      CONTINUE WHEN c.id_currency = v_cur;
       INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, is_change,
         id_payment_transaction, amount, amount_in_base_currency, id_business_customer, id_staff, id_corrected_transaction, note)
       VALUES (l.o_id_business, c.id_reservation, c.id_currency, 1, c.type, 'cash', true, v_new, c.amount, 0,

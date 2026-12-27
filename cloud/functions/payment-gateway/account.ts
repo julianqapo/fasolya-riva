@@ -20,15 +20,15 @@ export async function readAccount(db: Db, idBusiness: number, provider: Provider
  *  Why: a try was asked about with the business's account as it is now, so a try paid into an account the owner replaced was
  *  looked for in the new one and never found. Example: Sara pays 30,000 at 20:25 into FastPay store "riva-old"; at 21:40 Riva
  *  saves "riva-new"; her try is still asked at riva-old. */
-export async function readTryAccount(db: Db, idBusiness: number, id: number): Promise<{ account: Account; key: string } | undefined> {
+export async function readTryAccount(db: Db, idBusiness: number, id: number): Promise<{ account: Account; key: string; amount: number } | undefined> {
   const [r] = await db.query(`SELECT g.provider, p.gateway_settings AS settings, p.gateway_is_test_mode AS is_test_mode,
-           p.gateway_secret_id AS secret_id, s.decrypted_secret AS secret
+           p.gateway_secret_id AS secret_id, p.amount, s.decrypted_secret AS secret
       FROM public.customer_online_payment p
       JOIN public.business_payment_gateway g ON g.id_business = p.id_business AND g.id = p.id_business_payment_gateway
       JOIN vault.decrypted_secrets s ON s.id = p.gateway_secret_id
      WHERE p.id_business = $1 AND p.id = $2`, [idBusiness, id]);
   return r ? { account: { provider: r.provider as ProviderName, settings: r.settings as Record<string, string>, secret: r.secret as string,
-    testMode: r.is_test_mode !== false }, key: String(r.secret_id) } : undefined;
+    testMode: r.is_test_mode !== false }, key: String(r.secret_id), amount: Number(r.amount) } : undefined;
 }
 
 /** Whether two settings name the same account: the same keys with the same values, in any order (as jsonb compares them). */

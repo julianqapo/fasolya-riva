@@ -25,17 +25,23 @@ RETURNS jsonb
 LANGUAGE plpgsql
 SET search_path = ''
 AS $$
-DECLARE v_cur bigint; v_base boolean; v_amount numeric;
+DECLARE v_cur bigint; v_base boolean; v_rate numeric; v_amount numeric;
 BEGIN
   SELECT id, is_base INTO v_cur, v_base FROM public.currency
    WHERE id_business = p_id_business AND is_active AND (id = p_id_currency OR p_id_currency IS NULL AND is_base);
   IF NOT FOUND THEN
     PERFORM public.fn_raise('NOT_FOUND', pg_catalog.format('currency %s not found', p_id_currency), 'currency', p_id_currency);
   END IF;
-  -- in another currency: the smallest amount in steps of 0.01 worth at least p_base (the customer never gets less), the
-  -- same step as a payment's (fn_take_payment, 0273); the 0.0005 keeps a value that is already a whole cent from one more
-  v_amount := CASE WHEN v_base THEN p_base
-                   ELSE GREATEST(pg_catalog.ceil((p_base - 0.0005) / public.fn_current_rate(p_id_business, v_cur) * 100) / 100, 0.01) END;
+  -- in another currency: the smallest amount in steps of 0.01 worth at least p_base (CENT STEP RULE, 0418: exact
+  -- target / rate rounded to 8 decimals so 15-decimal rate rounding never adds a cent and strong-base refunds in weak
+  -- currencies never underpay)
+  IF v_base THEN
+    v_amount := p_base;
+  ELSE
+    v_rate := public.fn_current_rate(p_id_business, v_cur);
+    v_amount := GREATEST(pg_catalog.ceil(pg_catalog.round(p_base / v_rate, 8) * 100) / 100, 0.01);
+    WHILE public.fn_to_base(v_amount, v_rate) < p_base LOOP v_amount := v_amount + 0.01; END LOOP;
+  END IF;
   PERFORM pg_catalog.set_config('app.refund_base', p_base::text, true);
   INSERT INTO public.reservation_transaction (id_business, id_reservation, id_currency, exchange_rate, type, payment_method, amount,
     amount_in_base_currency, id_staff, note)
