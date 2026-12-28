@@ -64,12 +64,14 @@ BEGIN
        AND public.fn_to_base(NEW.amount - 0.01, NEW.exchange_rate) < v_left THEN
       v_base := v_left;
     END IF;
-  ELSIF NEW.type IN ('refund', 'debt_payment') AND NEW.is_change AND NEW.id_corrected_transaction IS NULL
+  ELSIF NEW.type IN ('refund', 'debt_payment') AND NEW.is_change
         AND COALESCE(pg_catalog.current_setting('app.change_base', true), '') <> '' THEN
-    -- CHANGE CURRENCY RULE (0277, debt payments 0278): all the extra back in another currency counts exactly what the bill
-    -- or the debt got above what was left (app.change_base, set by fn_take_payment or record_debt_payment for this one row)
-    -- when within one cent of it. Example: 20,000 IQD on a 15,000 bill, $3.82 back at 1,310 (5,004.2) counts 5,000, so the
-    -- bill is paid exactly 15,000. Before the debt payment branch, which a debt payment's change row would enter first.
+    -- CHANGE CURRENCY RULE (0277, debt payments 0278, corrections 0447): all the extra back in another currency counts
+    -- exactly what the bill or the debt got above what was left (app.change_base, set by fn_take_payment,
+    -- record_debt_payment or correct_transaction for this one row) when within one cent of it. Unchanged change copies
+    -- already returned above with their original base. Example: 20,000 IQD on a 15,000 bill, $3.82 back at 1,310
+    -- (5,004.2) counts 5,000, so the bill is paid exactly 15,000. Before the debt payment branch, which a debt payment's
+    -- change row would enter first.
     v_left := NULLIF(pg_catalog.current_setting('app.change_base', true), '')::numeric;
     IF NEW.exchange_rate <> 1 AND v_left > 0 AND -NEW.amount >= 0.01
        AND public.fn_to_base(-NEW.amount - 0.01, NEW.exchange_rate) < v_left

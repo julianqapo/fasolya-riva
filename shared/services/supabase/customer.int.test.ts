@@ -9,10 +9,11 @@ import assert from "node:assert/strict";
 import { startDevCloud, cloudSkip as skip, type DevCloud } from "./dev-cloud.int.ts";
 import { supabaseCustomerServices } from "./customer.ts";
 import { supabaseBills } from "./bills.ts";
+import { supabaseCustomers } from "./customers.ts";
 import { supabaseOnlineOrders } from "./online-orders.ts";
 import { nextStep, type OnlineOrdersDb } from "../online-orders.ts";
 import { newRequestKey } from "../request-key.ts";
-import { errorCode } from "../errors.ts";
+import { DbError, errorCode } from "../errors.ts";
 import type { BillsDb } from "../bills.ts";
 import { CHAT_PAGE, joinChatPage, type CustomerServices } from "../customer.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -287,6 +288,14 @@ test("a debt: staff ask Sara at table 5 by her nickname; she denies, is asked ag
   await sara.account.answerDebtRequest(again, true, phone.id);   // a retry answers the same
   assert.deepEqual((await bills.debts(five)).requests.filter((r) => r.id === second).map((r) => [r.status, r.name, r.phone]),
     [["confirmed", "Sara Ali", "07709876543"]], "her name and phone only now");
+  // a name already taken by another business_customer refuses with CUSTOMER_NAME_TAKEN and names this exact debt_request
+  const takenName = `Taken ${stamp}`;
+  await supabaseCustomers(owner, () => {}).findOrAdd(takenName, null);
+  await assert.rejects(
+    bills.close(newRequestKey(), five, { way: "split", debts: [{ debtRequest: second, amount: 15000, name: takenName }], writeOff: 0, note: "" }),
+    (e: unknown) => e instanceof DbError && e.code === "CUSTOMER_NAME_TAKEN" && e.table === "debt_request" && e.recordId === second,
+    "refusal carries the clashing debt_request id so the Bill screen focuses that guest",
+  );
   await bills.close(newRequestKey(), five, split(second));
   // once linked to the business, picking her app-customer row by hand on another bill is still refused without a fresh confirmation
   const saraId = (await sara.auth.current())!.profile!.id;

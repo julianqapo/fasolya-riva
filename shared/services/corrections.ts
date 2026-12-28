@@ -17,6 +17,17 @@ export type ClosedPage = { rows: ClosedBill[]; total: number };
  *  much as they still owe on the bill of what is left, after the parts typed. Base currency. A list (even empty: nobody's tab)
  *  instead of null, which takes it off everyone on the tab, the first put on it first. */
 export type TabPart = { idCustomer: number; amount?: number };
+/** Optional currency, change, and settlement overrides for fixing a payment (0447). */
+export type PaymentFixEdit = {
+  /** New payment currency (null/omitted keeps the row's own currency). */
+  paymentIdCurrency?: number | null;
+  /** New cash change amount in another currency (0 drops all change rows; null/omitted keeps existing change rows). */
+  changeAmount?: number | null;
+  /** Currency of the new change when changeAmount > 0 (must differ from the payment's currency). */
+  changeIdCurrency?: number | null;
+  /** How a gap on a closed bill is settled when net base value changes (null = no gap). */
+  settleWay?: "write_off" | PaymentMethod | null;
+};
 /** A reservation with an unreturned overpayment balance on reservation_transaction (type = 'overpayment', 0424). */
 export type OverpaidBill = { idBill: number; overpaid: number; idCurrency: number; orderType: OrderType;
   placeNumber: number | null; paidAt: Date; note: string | null };
@@ -34,16 +45,17 @@ export interface CorrectionsDb {
    *  Errors: NOTE_REQUIRED, INVALID_VALUE (more units than the line had), INSUFFICIENT_FUNDS, and those of refund. */
   returnItems(requestKey: string, idBill: number, items: { idLine: number; quantity: number }[], backToStock: boolean, way: PaymentMethod,
     idCurrency: number, note: string, tab?: TabPart[] | null): Promise<Handed | null>;
-  /** A payment saved wrong: the right method and amount (in its own currency). A gap is settled in the same call: paid
-   *  short is written off, paid above goes back by `method` (off the tabs first, `tab`). Errors: NOTE_REQUIRED, INVALID_VALUE
-   *  (nothing changes), ALREADY_CANCELLED, NO_PERMISSION (a write-off needs corrections), INSUFFICIENT_FUNDS,
-   *  CURRENCY_INACTIVE (the payment's currency is turned off: turn it on again, 0260), and those of refund.
+  /** A payment saved wrong: the right method, currency, amount and (for cash) change given back (0447). A gap is settled
+   *  in the same call: paid short is written off, paid above goes back by `method` (off the tabs first, `tab`). Errors:
+   *  NOTE_REQUIRED, NEGATIVE_VALUE, INVALID_VALUE (nothing changes, same-currency change, or change >= payment),
+   *  ALREADY_CANCELLED, NO_PERMISSION (a write-off needs corrections), INSUFFICIENT_FUNDS, CHANGE_NEEDS_CASH,
+   *  CURRENCY_INACTIVE (the payment's or change's currency is turned off: turn it on again, 0260, 0447), and those of refund.
    *  `todaysRate`: the payment was saved while the owner's rate was mistyped: it is counted again at today's rate, and the
    *  database settles the gap that makes (short: written off; extra: back by `method`). INVALID_VALUE when today's rate is
    *  the one it already has (WRONG RATE CORRECTION RULE, 0274). `idCurrency`: the currency money going back is handed over
-   *  in (the payment's own); every correction answers what was handed back, or null (REFUND CURRENCY RULE, 0276). */
+   *  in; every correction answers what was handed back, or null (REFUND CURRENCY RULE, 0276). */
   fixPayment(requestKey: string, idMoney: number, method: PaymentMethod, amount: number, oldAmount: number, idCurrency: number, note: string,
-    tab?: TabPart[] | null, todaysRate?: boolean): Promise<Handed | null>;
+    tab?: TabPart[] | null, todaysRate?: boolean, edit?: PaymentFixEdit): Promise<Handed | null>;
   /** Reservations with an unreturned overpayment balance on reservation_transaction, newest first (list_overpaid_bills, 0424). */
   overpaidBills(): Promise<OverpaidBill[]>;
   /** Returns an overpayment recorded on a reservation (refund_overpayment, 0424), writing a negative 'overpayment' row on

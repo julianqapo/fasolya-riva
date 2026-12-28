@@ -21,6 +21,7 @@ import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
 import { RequestKeys } from "@fasolya/services/request-key";
 import { billHelp } from "./bill.help.ts";
+import { findClashingGuest, shouldShowSeatName } from "./bill.seat-name.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
 import { joinLink as linkToJoin } from "../../customer-link.ts";
@@ -116,6 +117,10 @@ export function useBill(t: T, language: string) {
   const [debts, setDebts] = useState<BillDebts | null>(null);
   const [seat, setSeatState] = useState<number | null>(null);
   const [seatNames, setSeatNames] = useState<Record<number, string>>({});
+  // guests whose account name (or typed name) clashed with an existing customer on Close: keeps "Their full name" open
+  // while staff type (setSeatName clears problem on the first keystroke) until the bill closes, the window reopens, or
+  // the request is taken back
+  const [seatNameNeeded, setSeatNameNeeded] = useState<Record<number, boolean>>({});
   // SEVERAL ON THE TAB RULE (0253): the customers without the app added to the tab so far, each with their part; the guests with
   // the app are on it through the requests they confirmed. Example: table 5 closes with 40,000 on Ali's tab and 10,000 on Omar's.
   const [tabList, setTabList] = useState<{ idCustomer: number; name: string; amount: number }[]>([]);
@@ -206,7 +211,7 @@ export function useBill(t: T, language: string) {
       setPay({ idCurrency: base?.id ?? 0, method: "cash", amount: left ? amountText(left) : "" }); setPayAuto(true);
       setExtraWay(null); setBack(""); setChangeCurrency(null); setDebt(""); setWriteOff(""); setRefundMethod("cash"); setRefundCurrency(null);
       setWay("pay"); setNote(""); setCustomer(null); setCustomerSearch(""); setNewCustomer({ name: "", phone: "" });
-      setDebts(null); setSeatState(null); setSeatNames({}); setTabList([]);
+      setDebts(null); setSeatState(null); setSeatNames({}); setSeatNameNeeded({}); setTabList([]);
     }
     if (w.kind === "money") setNote("");
   }, [win, menu, loadMenu, bill, base, left]);
@@ -565,11 +570,19 @@ export function useBill(t: T, language: string) {
   const removeFromTab = useCallback((id: number) => { setTabList((l) => l.filter((c) => c.idCustomer !== id)); setProblem(null); }, []);
   /** Takes a request back (waiting, confirmed or denied) while the bill is open, so the guest can be asked again. */
   const removeDebt = useCallback(async (id: number) => {
+    const joinId = debts?.requests.find((r) => r.id === id)?.idJoin ?? null;
     setBusy(true); setProblem(null);
-    try { await withTimeout(db.bills.removeDebt(id)); toast(t("toast.debt_removed")); }
+    try {
+      await withTimeout(db.bills.removeDebt(id));
+      if (joinId !== null) {
+        setSeatNames((n) => { const next = { ...n }; delete next[joinId]; return next; });
+        setSeatNameNeeded((m) => { const next = { ...m }; delete next[joinId]; return next; });
+      }
+      toast(t("toast.debt_removed"));
+    }
     catch (e) { setProblem(errorCode(e)); }
     finally { await loadDebts(); setBusy(false); }
-  }, [db, toast, t, loadDebts]);
+  }, [debts, db, toast, t, loadDebts]);
   const shownCustomers = useMemo(() => {
     const q = customerSearch.trim().toLowerCase();
     return (customers ?? []).filter((c) => c.isActive && (!q || c.name.toLowerCase().includes(q) || (c.phone ?? "").includes(q))).slice(0, 50);
@@ -599,6 +612,7 @@ export function useBill(t: T, language: string) {
     if (typedCounts > 0 && customer === "new" && (customers ?? []).some((c) => c.name.trim().toLowerCase() === typed)) return setProblem("CUSTOMER_NAME_TAKEN");
     if (writeOffAmount > 0 && !note.trim()) return setProblem("NOTE_REQUIRED");
     setBusy(true);
+    let inCloseRpc = false;
     try {
       // the payment alone settles it: close_bill takes it in the same transaction, so a refused close saves nothing
       const payInClose = !!typedPayment && debtAmount === 0 && writeOffAmount === 0;
@@ -633,6 +647,7 @@ export function useBill(t: T, language: string) {
         }
         settle = { way: "split", debts: parts, writeOff: writeOffAmount, note: note.trim() };
       }
+      inCloseRpc = true;
       const handed = await withTimeout(db.bills.close(keyFor("close"), bill.id, settle));
       keys.current.delete("close");
       // the extra given back: the database says exactly how much, in the currency chosen (REFUND CURRENCY RULE)
@@ -646,16 +661,22 @@ export function useBill(t: T, language: string) {
       // (BILL_ALREADY_PAID, 0257: the money goes back)
       if (errorCode(e) === "BILL_CHANGED" || errorCode(e) === "BILL_ALREADY_PAID") {
         setPayAuto(false); setPay((f) => ({ ...f, amount: "" })); setExtraWay(null); setBack("");
-        if (errorCode(e) === "BILL_ALREADY_PAID") { setDebt(""); setWriteOff(""); setTabList([]); setCustomer(null); setSeatState(null); setNote(""); }
+        if (errorCode(e) === "BILL_ALREADY_PAID") { setDebt(""); setWriteOff(""); setTabList([]); setCustomer(null); setSeatState(null); setSeatNames({}); setSeatNameNeeded({}); setNote(""); }
         await load(true).catch(() => undefined);
       }
       // a guest's answer changed meanwhile (taken back, denied, another amount): show the list as it is now
       if (guestRequests.length > 0 || seat !== null) await loadDebts();
-      // a guest's account name is already another customer's: choose that guest, so their full name can be typed
+      // a guest's account name (or typed full name) is already another customer's: switch to Debt on that exact guest and
+      // keep "Their full name" open across typing; if findOrAdd clashed for a walk-in customer, refresh the list instead
       if (errorCode(e) === "CUSTOMER_NAME_TAKEN") {
-        const clash = guestRequests.find((r) => r.status === "confirmed" && !seatNames[r.idJoin]?.trim()
-          && (customers ?? []).some((c) => c.name.trim().toLowerCase() === (r.name ?? "").trim().toLowerCase()));
-        if (clash) { setSeatState(clash.idJoin); setCustomer(null); }
+        void withTimeout(db.customers.list()).then(setCustomers).catch(() => {});
+        if (inCloseRpc) {
+          const clashJoin = findClashingGuest(guestRequests, seatNames, customers, seat, e);
+          if (clashJoin !== null) {
+            setSeatNameNeeded((m) => ({ ...m, [clashJoin]: true }));
+            setSeatState(clashJoin); setCustomer(null); setWay("debt");
+          }
+        }
       }
     } finally { setBusy(false); }
   }, [bill, unread, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, changeCur, load, debtAmount, writeOffAmount, refundMethod, refundCurrency, language, note, customer, customers, newCustomer, seat, seatNames, requestOf,
@@ -692,6 +713,7 @@ export function useBill(t: T, language: string) {
       setCustomer(c); setSeatState(null); setProblem(null);
     },
     debts, seat, setSeat, requestOf, askDebt, removeDebt, tabList, addToTab, removeFromTab, typedCounts,
+    seatNeedsName: shouldShowSeatName(seat, seatNameNeeded, seatNames, seat === null ? null : requestOf(seat)),
     seatName: seat === null ? "" : seatNames[seat] ?? "",
     setSeatName: (v: string) => { if (seat !== null) setSeatNames((n) => ({ ...n, [seat]: v })); setProblem(null); },
     newCustomer, setNewCustomer: (k: "name" | "phone", v: string) => { setNewCustomer((n) => ({ ...n, [k]: v })); setProblem(null); },

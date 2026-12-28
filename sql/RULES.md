@@ -132,8 +132,13 @@ the payment, in the same call (record_payment, or the payment part of close_bill
     does (app.payment_change_base); debt payments did since 0258, bill payments since 0275. If a correction changes the
     payment's currency to match an old change row's currency, that change row stays cancelled by its reversal and is never
     re-inserted as same-currency change (0415; trg_reservation_transaction_change_cash also refuses any same-currency change
-    row in the table). Why: without it the copy
-    kept up to one cent of its currency above what was owed, and closing then wrote a refund nobody handed back.
+    row in the table). Callers may also pass p_change_amount and p_change_id_currency (0447) on a payment or debt_payment
+    (never with p_revalue): NULL keeps existing change rows unchanged, 0 drops all change rows (also allowing a cash
+    payment with change to become card or transfer), and > 0 replaces them with cash change in another active currency
+    worth less than the payment (same-currency edits keep the old change row's rate per CORRECTION RATE RULE; new or edited
+    foreign change within 1 cent of the extra snaps per CHANGE CURRENCY RULE). Why: without it a mistyped foreign cash
+    payment with change (e.g. $50 with 50,500 IQD change instead of $20 with 11,200 IQD change) could never be corrected
+    cleanly because the old 50,500 IQD change stayed attached and exceeded $20.
     Example: a 15,000 bill, $20 (26,200 at 1,310) with 11,195 IQD back, typed as $200 and fixed to $20: the bill showed
     15,005 paid and closing refunded 5; now the copy counts 26,195 and the bill is paid exactly 15,000.
     CHANGE CURRENCY RULE (owner, 2026-12-09; 0277): the Bill page gives change in any active currency the cashier chooses
@@ -1909,9 +1914,11 @@ WRITE-FLOW RULE:
                                 Change rows (is_change) and write-offs have nothing to
                                 correct and are refused. A payment that has change rows
                                 (id_payment_transaction points to it): in the same call each
-                                change row is cancelled too and saved again as a copy linked to
-                                the new payment row, so the change still belongs to a payment
-                                that exists (CHANGE GIVEN BACK RULE).
+                                change row is cancelled too and either saved again linked to
+                                the new payment row (p_change_amount NULL) or replaced /
+                                cleared via p_change_amount and p_change_id_currency (0447),
+                                so the change always belongs to a payment that exists
+                                (CHANGE GIVEN BACK RULE).
     write_off_debt(id_business_customer, id_reservation, amount, note)
                               → forgives all or part of a customer's debt: a customer who will
                                 never pay. Inserts one 'debt_write_off' row for the customer, on

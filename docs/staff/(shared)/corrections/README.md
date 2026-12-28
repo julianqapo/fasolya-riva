@@ -68,8 +68,11 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     currency at the owner's rate (never less, in steps of 0.01), cash comes out of that currency's drawer
     (INSUFFICIENT_FUNDS when it has too little), and the message after saving says what to hand over ("Hand over $3.82").
     Why: the money went back only in dinars on the record, so a cashier who handed back dollars left both drawers wrong.
-  - Fix a payment: what it was, the right method and amount (in its own currency); the old row is cancelled and a right
-    one saved; paid short is written off, paid above goes back by the right method, in the payment's own currency
+  - Fix a payment: what it was (including any linked change back), the right method, currency, amount and (for cash,
+    when the business uses more than one currency) change back in another currency (0447; leaving change empty or 0
+    clears it, and switching from cash to card or transfer clears any old change row automatically; an "Exact" button
+    fills the change that keeps the bill balanced). The old row and any old change are cancelled and the right ones
+    saved; paid short is written off, paid above goes back by the right method, in the payment's currency
     (correct_transaction).
     For money in another currency, "Count it at today's rate" (owner, 2026-12-09; WRONG RATE CORRECTION RULE, 0274): for a
     payment saved while the owner's rate was mistyped, it is counted again at today's rate, even with the same amount; the
@@ -112,18 +115,17 @@ the period under the large title, the search and the list, then the bill with Ba
 390×844, 820×1180 and 1180×820.
 
 ## Answers
-HYBRID_READ_ONLY (on a hybrid business's cloud address: changes are made at the shop), INVALID_VALUE, NOT_FOUND, NOTE_REQUIRED, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, CHANGE_NEEDS_CASH (a cash payment that gave change
-cannot become card or transfer: cancel it and take it again; before, "Something went wrong"), CUSTOMER_INACTIVE (a debt moved onto an inactive customer: "turn on Active in
+HYBRID_READ_ONLY (on a hybrid business's cloud address: changes are made at the shop), INVALID_VALUE, NEGATIVE_VALUE, NOT_FOUND, NOTE_REQUIRED, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, CHANGE_NEEDS_CASH (change can be given back only for a cash payment), CUSTOMER_INACTIVE (a debt moved onto an inactive customer: "turn on Active in
 Customers → Edit, or choose another customer"; before, it said "removed"),
 DEBT_ALREADY_PAID, ALREADY_CANCELLED, RATE_MISSING, CURRENCY_INACTIVE (fixing a
-payment whose currency the owner has turned off: "turn it on again in Settings", 0260; why: it said "changed on another
+payment whose currency or change currency the owner has turned off: "turn it on again in Settings", 0260, 0447; why: it said "changed on another
 device" while the currency was only off. Example: Ahmed's $50 card payment, dollars off, fixed to cash), and the page's own
 AMOUNT_REQUIRED, ITEMS_REQUIRED, PRODUCT_REMOVED (items of a product removed since never come back, owner 2026-12-15: REMOVED
 PRODUCT RULE, 0346; Money back still works), plus the shared ones; anything else UNKNOWN.
 
 ## Known limits
 Only payments are fixed here; a debt on the wrong customer, a refund or a tip saved wrong are fixed by cancelling it on
-the bill (cancel_transaction) and saving it again. A payment's currency is kept as it was.
+the bill (cancel_transaction) and saving it again.
 
 **2026-12-01:** the + button's word is `more_one` ("One more"), never `more`: a page key named like a shell word replaces
 it, and the phone's More tab read "One more" on this page. Guard: `shared/ui/shell-words.test.ts`.

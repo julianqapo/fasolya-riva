@@ -54,10 +54,12 @@ BEGIN
     RETURN NEW;
   END IF;
   -- this fires before trg_reservation_transaction_fill_base, so the change's base value is worked out here: a change row
-  -- copied by correct_transaction keeps the value saved on the row it copies (as fill_base does), a new one takes the
-  -- owner's rate now; the payment is valued at the rate saved on it
-  SELECT pg_catalog.abs(amount_in_base_currency) INTO v_cbase FROM public.reservation_transaction
-   WHERE id_business = NEW.id_business AND id = NEW.id_corrected_transaction AND id_currency = NEW.id_currency AND amount = NEW.amount;
+  -- copied unchanged keeps the saved base, a same-currency amount edit keeps the original change row's rate (CORRECTION
+  -- RATE RULE, 0271, 0447), and a new or other-currency change takes today's rate; the payment is valued at its own rate
+  SELECT CASE WHEN amount = NEW.amount THEN pg_catalog.abs(amount_in_base_currency)
+              ELSE public.fn_to_base(pg_catalog.abs(NEW.amount), exchange_rate) END
+    INTO v_cbase FROM public.reservation_transaction
+   WHERE id_business = NEW.id_business AND id = NEW.id_corrected_transaction AND id_currency = NEW.id_currency;
   IF v_cbase IS NULL THEN
     v_cbase := public.fn_to_base(pg_catalog.abs(NEW.amount), public.fn_current_rate(NEW.id_business, NEW.id_currency));
   END IF;

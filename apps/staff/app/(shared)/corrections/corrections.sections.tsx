@@ -20,12 +20,12 @@ import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatDateTime, formatMoney, formatNumber, formatQuantity, isolate, parseAmount, type Language } from "@fasolya/ui/i18n";
+import { amountText, formatDateTime, formatMoney, formatNumber, formatQuantity, groupAmount, isolate, parseAmount, ungroupAmount, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import type { BillDetail, Currency } from "@fasolya/services/bills";
 import type { ClosedBill, ClosedPeriod, OverpaidBill } from "@fasolya/services/corrections";
 import { errorKey, fixable, type CorrectionsState } from "./corrections.logic.ts";
-import { canRevalue } from "./corrections.pin.ts";
+import { activeChangesOf, canRevalue, exactChangeFor, fixNetDelta, parseChangeAmount } from "./corrections.pin.ts";
 import { backStep } from "./corrections.items.ts";
 import styles from "./corrections.module.css";
 import { retryHelps } from "@fasolya/services/errors";
@@ -348,25 +348,71 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
       <Modal frozen={s.frozen} help={null} open={!!fix} onClose={s.close} title={t("fix_title", { n: d ? formatNumber(d.id, language) : "" })} icon={RotateCcw} context={t("title")}
         closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="fix-save" onClick={() => void s.saveFix()}>{t("fix_it")}</Button>}>
-        {fix && (
-          <div className={styles.wrap}><div className={styles.grid2}>
-            <div className={styles.form}>
-              <p className={styles.hint}>{t("fix_was", { what: t(`method.${fix.method}`), amount: formatMoney(fix.amount, fix.currency.code, language),
-                at: when(fix.createdAt, language) })}</p>
-              <Method t={t} s={s} touch={touch} label={t("paid_by")} />
-              {/* WRONG RATE CORRECTION RULE: payment or linked change in another currency has a rate to count again */}
-              <Reveal show={canRevalue(fix, d?.money ?? [])} gap={12}>
-                <Switch on={s.form.todaysRate} label={t("todays_rate")} touch={touch} data-help="todays-rate" onChange={(on) => s.setForm("todaysRate", on)} />
-              </Reveal>
-              {d && <Reveal show={(parseAmount(s.form.amount) ?? 0) > fix.amount || (s.form.todaysRate && canRevalue(fix, d.money))} gap={12}><TabChoice t={t} language={language} s={s} touch={touch} base={d.base} /></Reveal>}
-              {why}
-              <p className={styles.hint}>{t("fix_hint")}</p>
-              <Problem t={t} code={s.problem} />
-            </div>
-            <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("amount")} currency={fix.currency.code}
-              eraseLabel={t("erase")} touch={touch} />
-          </div></div>
-        )}
+        {fix && (() => {
+          const fixChanges = d ? activeChangesOf(fix, d.money) : [];
+          const oldChange = fixChanges[0] ?? null;
+          const rated = d ? d.currencies.filter((c) => c.isBase || d.rates[c.id] !== undefined) : [];
+          const payCurrencies = rated.some((c) => c.id === fix.currency.id) ? rated : [fix.currency, ...rated];
+          const payCurId = s.form.todaysRate ? fix.currency.id : (s.form.payCurrency ?? fix.currency.id);
+          const payCur = payCurrencies.find((c) => c.id === payCurId) ?? fix.currency;
+          const otherCurrencies = (() => {
+            const list = rated.filter((c) => c.id !== payCur.id);
+            if (oldChange && oldChange.currency.id !== payCur.id && !list.some((c) => c.id === oldChange.currency.id)) list.unshift(oldChange.currency);
+            return list;
+          })();
+          const changeCurId = otherCurrencies.some((c) => c.id === s.form.changeCurrency) ? s.form.changeCurrency! : otherCurrencies[0]?.id ?? null;
+          const changeCur = otherCurrencies.find((c) => c.id === changeCurId) ?? null;
+          const parsedAmt = parseAmount(s.form.amount);
+          const parsedChg = s.form.method === "cash" ? parseChangeAmount(s.form.changeAmount) : 0;
+          const net = d && !s.form.todaysRate && parsedAmt && parsedChg !== null
+            ? fixNetDelta(fix, fixChanges, { idCurrency: payCur.id, amount: parsedAmt, changeAmount: parsedChg, changeIdCurrency: parsedChg > 0 ? changeCurId : null }, d)
+            : null;
+          const exactChg = d && !s.form.todaysRate && s.form.method === "cash" && parsedAmt && changeCur
+            ? exactChangeFor(fix, fixChanges, parsedAmt, payCur.id, changeCur.id, d)
+            : null;
+          return (
+            <div className={styles.wrap}><div className={styles.grid2}>
+              <div className={styles.form}>
+                <p className={styles.hint}>{oldChange
+                  ? t("fix_was_change", { what: t(`method.${fix.method}`), amount: formatMoney(fix.amount, fix.currency.code, language),
+                    change: formatMoney(Math.abs(oldChange.amount), oldChange.currency.code, language), at: when(fix.createdAt, language) })
+                  : t("fix_was", { what: t(`method.${fix.method}`), amount: formatMoney(fix.amount, fix.currency.code, language),
+                    at: when(fix.createdAt, language) })}</p>
+                <Method t={t} s={s} touch={touch} label={t("paid_by")} />
+                {/* Cash change back in another currency (0447): editable or cleared; hidden when recounting at today's rate */}
+                <Reveal show={!s.form.todaysRate && s.form.method === "cash" && !!changeCur} gap={12}>
+                  <div className={styles.form}>
+                    <Reveal show={otherCurrencies.length > 1} gap={0}>
+                      <Choice label={t("change_in")} value={changeCurId ?? 0} data-help="fix-change-currency" touch={touch} fill
+                        onPick={(v) => s.setForm("changeCurrency", v)} options={otherCurrencies.map((c) => ({ id: c.id, label: c.code }))} />
+                    </Reveal>
+                    <Input label={t("change_back", { c: changeCur?.code ?? "" })} touch={touch} inputMode="decimal" dir="ltr"
+                      value={groupAmount(s.form.changeAmount)} onChange={(e) => s.setForm("changeAmount", ungroupAmount(e.target.value))} />
+                    <Reveal show={exactChg !== null && exactChg > 0 && exactChg !== parsedChg} gap={0}>
+                      <div className={styles.changeExact}>
+                        <Button touch={touch} data-help="fix-change-exact"
+                          onClick={() => { if (exactChg !== null) s.setForm("changeAmount", amountText(exactChg)); }}>
+                          {t("change_exact", { n: changeCur ? formatMoney(exactChg ?? 0, changeCur.code, language) : "" })}</Button>
+                      </div>
+                    </Reveal>
+                  </div>
+                </Reveal>
+                {/* WRONG RATE CORRECTION RULE: payment or linked change in another currency has a rate to count again */}
+                <Reveal show={canRevalue(fix, d?.money ?? [])} gap={12}>
+                  <Switch on={s.form.todaysRate} label={t("todays_rate")} touch={touch} data-help="todays-rate" onChange={s.setTodaysRate} />
+                </Reveal>
+                {d && <Reveal show={((net?.delta ?? 0) > 0) || (s.form.todaysRate && canRevalue(fix, d.money))} gap={12}><TabChoice t={t} language={language} s={s} touch={touch} base={d.base} /></Reveal>}
+                {why}
+                <p className={styles.hint}>{t("fix_hint")}</p>
+                <Problem t={t} code={s.problem} />
+              </div>
+              <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("amount")} currency={payCur.code}
+                eraseLabel={t("erase")} touch={touch}
+                currencies={!s.form.todaysRate && payCurrencies.length > 1 ? payCurrencies : undefined}
+                currencyId={payCur.id} onCurrency={s.setFixCurrency} currencyLabel={t("currency")} />
+            </div></div>
+          );
+        })()}
       </Modal>
     </>
   );

@@ -8,8 +8,13 @@ type SupabaseFailure = { name?: string; message?: string; details?: string | nul
 export function toDbError(e: SupabaseFailure): DbError {
   if (!e) return new DbError("UNKNOWN");
   try {
-    const detail = e.details ? JSON.parse(e.details) as { code?: unknown } : null;
-    if (detail && typeof detail.code === "string") return new DbError(detail.code, e.message);
+    const detail = e.details ? JSON.parse(e.details) as { code?: unknown; table?: unknown; id?: unknown } : null;
+    if (detail && typeof detail.code === "string") {
+      return new DbError(detail.code, e.message, {
+        table: typeof detail.table === "string" ? detail.table : undefined,
+        id: typeof detail.id === "number" && Number.isSafeInteger(detail.id) ? detail.id : undefined,
+      });
+    }
   } catch { /* a detail that is not ours */ }
   // our own code without a detail: the shop PC's answer when it has no internet, or at its closed emergency door
   if (/^[A-Z]+(_[A-Z]+)+$/.test(e.code ?? "")) return new DbError(e.code!, e.message);

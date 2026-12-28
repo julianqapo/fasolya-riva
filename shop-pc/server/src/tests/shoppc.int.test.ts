@@ -332,6 +332,20 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   assert.equal(await downloadLog({ adminUrl: shopAdmin, cloud: fakeCloud, idBusiness: 1, logMaxId: await logMaxId() }), null, "once only");
 });
 
+// before: ownDatabase read min(applied_at) across all migrations; an update run while the PC's clock was behind install
+// time (dead clock battery after a power cut) recorded an earlier applied_at, changed pcSecret/pcId and bricked the PC
+test("a later migration applied with a clock behind install time keeps the same PC identity and never marks it replaced", { skip }, async (t) => {
+  const before = await ownDatabase(shopAdmin).read();
+  t.after(async () => { await shop.query("DELETE FROM public.schema_migration WHERE version = 999999"); });
+  await shop.query(
+    "INSERT INTO public.schema_migration (version, name, runs_on, status, applied_at) VALUES (999999, 'clock_back_test', 'local', 'applied', '2020-01-01T00:00:00Z')");
+  const after = await ownDatabase(shopAdmin).read();
+  assert.equal(after.built, before.built, "migration #1's timestamp still sets built, never the backdated later migration");
+  const p = await createPairing({ own: ownDatabase(shopAdmin), key: KEY, cloudUrl: "http://127.0.0.1:9", cloudKey: "k" });
+  assert.equal(p.state().id_local_server, PC, "the PC keeps its exact id");
+  assert.equal(p.stage(), "ready", "and stays ready instead of flipping to SERVER_REPLACED");
+});
+
 /** The waiter opens a takeaway bill on this PC, which queues its rows for the cloud. */
 const open = () => {
   const claims = { sub: randomUUID(), role: "authenticated", id_business: 1, id_staff: 1000, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 };

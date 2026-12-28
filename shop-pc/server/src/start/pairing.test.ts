@@ -205,6 +205,14 @@ test("GUARD: the shop PC writes no file about its business or its logins", () =>
     assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /(writeFile|renameSync|join)[^\n]*(pairing\.json|-token)/, f);
 });
 
+// before: min(applied_at) picked a newer migration applied while the OS clock was behind install time (e.g. a dead clock
+// battery after a power cut), changing this PC's secret and permanently marking it SERVER_REPLACED
+test("GUARD: ownDatabase reads the first migration's timestamp by version, never min(applied_at)", () => {
+  const src = readFileSync(new URL("./pairing.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /min\s*\(\s*applied_at\s*\)/i, "min(applied_at) breaks on a backward clock jump before an update");
+  assert.match(src, /FROM public\.schema_migration ORDER BY version ASC LIMIT 1/, "always uses migration #1's timestamp");
+});
+
 test("the owner says no (or another PC asked later): the PC may ask again; a PC switched off stops for good", async () => {
   forget();
   const p = await machine().start();

@@ -4,8 +4,11 @@ import assert from "node:assert/strict";
 import { toDbError } from "./errors.ts";
 import { DbError, onNoAnswer, withTimeout } from "../errors.ts";
 
-test("fn_raise's code is read from the error's detail", () => {
-  assert.equal(toDbError({ message: "x", details: '{"code":"PRICE_CHANGED","table":null,"id":null}' }).code, "PRICE_CHANGED");
+test("fn_raise's code and optional row detail are read from the error's detail", () => {
+  const plain = toDbError({ message: "x", details: '{"code":"PRICE_CHANGED","table":null,"id":null}' });
+  assert.deepEqual([plain.code, plain.table, plain.recordId], ["PRICE_CHANGED", undefined, undefined]);
+  const withRow = toDbError({ message: "x", details: '{"code":"CUSTOMER_NAME_TAKEN","table":"debt_request","id":42}' });
+  assert.deepEqual([withRow.code, withRow.table, withRow.recordId], ["CUSTOMER_NAME_TAKEN", "debt_request", 42]);
 });
 test("a code of ours with no detail is kept; a database's or a library's own code is not one of ours", () => {
   assert.equal(toDbError({ code: "CLOUD_UNREACHABLE", message: "the cloud cannot be reached from the shop PC" }).code, "CLOUD_UNREACHABLE", "before: Something went wrong");

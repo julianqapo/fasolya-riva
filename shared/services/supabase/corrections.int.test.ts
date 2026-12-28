@@ -12,10 +12,11 @@ import { supabaseCorrections } from "./corrections.ts";
 import { supabaseBills } from "./bills.ts";
 import { supabaseMenu } from "./menu.ts";
 import { supabaseCustomers } from "./customers.ts";
+import { supabaseExpenses } from "./expenses.ts";
 import { supabaseStaff } from "./staff.ts";
 import { newRequestKey } from "../request-key.ts";
 import { errorCode } from "../errors.ts";
-import { leftToPay, type BillsDb } from "../bills.ts";
+import { leftToPay, toBase, type BillsDb } from "../bills.ts";
 import type { CorrectionsDb, ClosedQuery } from "../corrections.ts";
 import type { StaffDb } from "../staff.ts";
 
@@ -145,4 +146,49 @@ test("money back off the tabs staff leave ticked (SEVERAL ON THE TAB RULE, 0253)
   // nobody chosen: everyone on the tab, the first put on it first
   await owner.refund(newRequestKey(), id, 300, "card", base, "cold");
   assert.equal(await onTab(ali), price - 1300, "off Ali's tab first");
+});
+
+test("fixing a cross-currency cash payment with change updates currency and change in one call (0447)", { skip }, async () => {
+  const expenses = supabaseExpenses(await dev.owner(1), () => {});
+  const id = await bills.openBill(newRequestKey(), null, "takeaway");
+  opened.push(id);
+  await bills.send(newRequestKey(), id, [{ idProduct: dish, quantity: 1 }]);
+  const before = await ownerBills.bill(id);
+  const foreign = before.currencies.find((c) => !c.isBase && before.rates[c.id]);
+  assert.ok(foreign, "Riva has a foreign currency with an exchange rate");
+  const rateStr = before.rates[foreign.id];
+  const rate = Number(rateStr);
+  const big = Math.ceil((price + 40000) / rate);
+  const bigChange = Math.round((toBase(big, rateStr)! - price) * 1000) / 1000;
+  const small = Math.ceil((price + 10000) / rate);
+  const smallChange = Math.round((toBase(small, rateStr)! - price) * 1000) / 1000;
+  // ensure enough base cash in drawer for the initial change
+  await expenses.moveCash(newRequestKey(), bigChange, base, false, "float for cross-currency fix test");
+  await ownerBills.close(newRequestKey(), id, { way: "payment", amount: big, idCurrency: foreign.id, method: "cash", change: bigChange, changeIdCurrency: base });
+
+  const livePay = async () => (await ownerBills.bill(id)).money.find((m) => m.type === "payment" && !m.cancelled && !m.isReversal)!;
+  const liveChange = async (payId: number) => (await ownerBills.bill(id)).money.filter((m) => m.isChange && !m.cancelled && !m.isReversal && m.idPayment === payId);
+
+  const p1 = await livePay();
+  assert.equal(p1.rate, rateStr, "BillMoney includes the saved exchange_rate::text");
+  assert.equal((await liveChange(p1.id)).length, 1);
+
+  // Fix $big / -bigChange → $small / -smallChange in one call
+  await owner.fixPayment(newRequestKey(), p1.id, "cash", small, p1.amount, foreign.id, "handed smaller note", null, false,
+    { paymentIdCurrency: null, changeAmount: smallChange, changeIdCurrency: base, settleWay: null });
+  const b2 = await ownerBills.bill(id);
+  assert.equal(b2.paid, b2.finalTotal, "closed bill stays balanced");
+  const p2 = await livePay();
+  assert.deepEqual([p2.amount, p2.currency.id], [small, foreign.id]);
+  assert.deepEqual((await liveChange(p2.id)).map((c) => [Math.abs(c.amount), c.currency.id]), [[smallChange, base]]);
+  assert.equal(b2.money.filter((m) => m.type === "write_off" || (m.type === "refund" && !m.isChange)).length, 0, "no fake write-off or refund");
+
+  // Fix cash+change → base currency card (clearing change)
+  await owner.fixPayment(newRequestKey(), p2.id, "card", price, p2.amount, base, "actually paid base card", null, false,
+    { paymentIdCurrency: base, changeAmount: 0, changeIdCurrency: null, settleWay: null });
+  const b3 = await ownerBills.bill(id);
+  assert.equal(b3.paid, b3.finalTotal, "closed bill stays balanced after switching to card");
+  const p3 = await livePay();
+  assert.deepEqual([p3.method, p3.amount, p3.currency.id], ["card", price, base]);
+  assert.equal((await liveChange(p3.id)).length, 0, "old change row cleared");
 });

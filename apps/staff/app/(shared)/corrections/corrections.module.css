@@ -86,3 +86,4 @@
 .tabRow { display: grid; padding-bottom: 12px; border-bottom: 1px solid var(--border-hairline); }
 .tabRow:last-child { border-bottom: 0; padding-bottom: 0; }
 .tabHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.changeExact { display: flex; align-items: center; }

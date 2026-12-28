@@ -31,13 +31,19 @@ export function supabaseCorrections(client: SupabaseClient, onLoginGone: (code: 
         p_debts: debts(tab), p_refund_id_currency: idCurrency });
       return handedOf(r?.money_back?.refund_money);
     },
-    async fixPayment(requestKey, idMoney, method, amount, oldAmount, idCurrency, note, tab, todaysRate = false) {
-      // a payment made smaller leaves the bill paid short: written off; made larger, the extra goes back by the right method.
-      // At today's rate only the database knows which way the value moved, so it chooses (WRONG RATE CORRECTION RULE)
-      const settle = todaysRate ? null : amount < oldAmount ? "write_off" : amount > oldAmount ? method : null;
-      const r = await call<{ settled?: { refund_money?: unknown } }>("correct_transaction", { p_request_key: requestKey, p_id_transaction: idMoney, p_payment_method: method, p_id_business_customer: null,
-        p_id_currency: null, p_amount: amount === oldAmount ? null : amount, p_settle_way: settle, p_note: note.trim(), p_debts: debts(tab),
-        p_revalue: todaysRate, p_refund_id_currency: idCurrency });
+    async fixPayment(requestKey, idMoney, method, amount, oldAmount, idCurrency, note, tab, todaysRate = false, edit) {
+      // a payment made smaller (net of change) leaves the bill paid short: written off; made larger, the extra goes back by
+      // the right method. At today's rate only the database knows which way the value moved (WRONG RATE CORRECTION RULE).
+      const settle = todaysRate ? null
+        : edit?.settleWay !== undefined ? edit.settleWay
+        : amount < oldAmount ? "write_off" : amount > oldAmount ? method : null;
+      const changeArgs = edit && (edit.changeAmount !== undefined || edit.changeIdCurrency !== undefined)
+        ? { p_change_amount: edit.changeAmount ?? null, p_change_id_currency: edit.changeAmount && edit.changeAmount > 0 ? edit.changeIdCurrency ?? null : null }
+        : {};
+      const r = await call<{ settled?: { refund_money?: unknown } }>("correct_transaction", { p_request_key: requestKey, p_id_transaction: idMoney,
+        p_payment_method: method, p_id_business_customer: null, p_id_currency: edit?.paymentIdCurrency ?? null,
+        p_amount: amount === oldAmount ? null : amount, p_settle_way: settle, p_note: note.trim(), p_debts: debts(tab),
+        p_revalue: todaysRate, p_refund_id_currency: idCurrency, ...changeArgs });
       return handedOf(r?.settled?.refund_money);
     },
     async overpaidBills() {

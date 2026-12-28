@@ -20,7 +20,14 @@ export class DbError extends Error {
   readonly code: string;
   /** When a refusal says how long to wait (LOGIN_BLOCKED): the time it may be tried again. */
   retryAt?: Date;
-  constructor(code: string, message = code) { super(message); this.name = "DbError"; this.code = code; }
+  /** When fn_raise names the row a refusal is about (e.g. table "debt_request", id 42): read from its detail JSON. */
+  readonly table?: string;
+  readonly recordId?: number;
+  constructor(code: string, message = code, detail?: { table?: string; id?: number }) {
+    super(message); this.name = "DbError"; this.code = code;
+    if (detail?.table) this.table = detail.table;
+    if (typeof detail?.id === "number" && Number.isSafeInteger(detail.id)) this.recordId = detail.id;
+  }
 }
 
 /** The code of any failure: a DbError's own, or UNKNOWN for anything else (a bug), so the page still shows a message.

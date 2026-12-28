@@ -440,7 +440,7 @@ function Guests({ t, language, s, touch }: P) {
         })}
       </div>
       {/* the account's name is already another customer's: their full name, for this business's list (CUSTOMER NAME RULE) */}
-      <Reveal show={s.seat !== null && s.problem === "CUSTOMER_NAME_TAKEN"} gap={0}>
+      <Reveal show={s.seatNeedsName} gap={0}>
         <Input label={t("close.seat_name")} touch={touch} maxLength={200} value={s.seatName} onChange={(e) => s.setSeatName(e.target.value)} />
       </Reveal>
     </div>

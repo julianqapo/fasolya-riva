@@ -121,7 +121,9 @@ kitchen, what was paid, what is left, and closing it.
   phone (ask_debt; a guest who is an inactive customer is refused at once, CUSTOMER_INACTIVE: "turn on Active in Customers → Edit, or take the
   payment now", so their phone is never asked for a debt Close would refuse): the row says "Waiting for their answer" and the window reads it again every 10 seconds. Once they
   confirm, the row shows their name and the phone they chose to share, and Close puts the debt on them (a business customer
-  made from the request; if that name is another customer's, the full name is asked: CUSTOMER_NAME_TAKEN). A denial says
+  made from the request; if that name is another customer's, Close switches to Debt on that exact guest, using the database's
+  `debt_request` refusal detail or effective-name match, and keeps **Their full name** open across typing and across a second
+  clash until the bill closes, the window reopens, or the request is taken back: CUSTOMER_NAME_TAKEN, `bill.seat-name.test.ts`). A denial says
   so. **✕** takes the request back while the bill is open (remove_debt_request), waiting, confirmed or denied; a shared
   phone is erased. "Your customers" below lists the customers without the app, as before. Close is refused, each in its
   own words: DEBT_NOT_ASKED (an amount typed for the guest chosen, not asked yet), DEBT_NOT_CONFIRMED (a guest still waiting),

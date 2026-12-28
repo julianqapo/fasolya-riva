@@ -94,10 +94,10 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
           is_done: boolean; created_at: string; product: { name: LocalText } | { name: LocalText }[] | null; staff: StaffName | StaffName[] | null }[]>(client.from("reservation_order")
           .select("id, parent_order_id, id_product, quantity, price_sell, note, is_done, created_at, product:product!reservation_order_product_fkey(name), staff:staff!reservation_order_staff_fkey(username, is_admin)")
           .eq("id_reservation", id).eq("is_deleted", false).order("id").range(from, from + PAGE - 1))).then(fullLines),
-        allPages((from) => rows<{ id: number; type: string; payment_method: string | null; amount: number | string; id_currency: number; is_change: boolean;
+        allPages((from) => rows<{ id: number; type: string; payment_method: string | null; amount: number | string; id_currency: number; exchange_rate: string; is_change: boolean;
           id_payment_transaction: number | null; id_reversed_transaction: number | null; created_at: string; amount_in_base_currency: number | string;
           id_business_customer: number | null; note: string | null; customer: { name: string } | { name: string }[] | null }[]>(client.from("reservation_transaction")
-          .select("id, type, payment_method, amount, id_currency, is_change, id_payment_transaction, id_reversed_transaction, created_at, amount_in_base_currency, id_business_customer, note, customer:business_customer!reservation_transaction_customer_fkey(name)")
+          .select("id, type, payment_method, amount, id_currency, exchange_rate::text, is_change, id_payment_transaction, id_reversed_transaction, created_at, amount_in_base_currency, id_business_customer, note, customer:business_customer!reservation_transaction_customer_fkey(name)")
           .eq("id_reservation", id).order("id").range(from, from + PAGE - 1))),
         rows<{ type: "amount" | "percent"; value: number | string } | null>(client.from("reservation_discount")
           .select("type, value").eq("id_reservation", id).maybeSingle()),
@@ -122,7 +122,7 @@ export function supabaseBills(client: SupabaseClient, onLoginGone: (code: string
           currency: cur.find((c) => c.id === m.id_currency) ?? base, isChange: m.is_change, isReversal: m.id_reversed_transaction !== null,
           cancelled: reversed.has(m.id), createdAt: new Date(m.created_at), base: Number(m.amount_in_base_currency),
           customer: m.id_business_customer !== null ? { id: m.id_business_customer, name: one(m.customer)?.name ?? "" } : null,
-          note: m.note, idPayment: m.id_payment_transaction })),
+          note: m.note, idPayment: m.id_payment_transaction, rate: String(m.exchange_rate) })),
         currencies: on, base,
         // only rates into the base count: a base switched later leaves old rows into the old base (fn_current_rate)
         rates: Object.fromEntries(rates.filter((r) => r.id_currency_to === base.id && r.id_currency_from !== base.id).map((r) => [r.id_currency_from, String(r.rate)])),

@@ -25,6 +25,8 @@ const marks: HelpMark[] = [
   { id: "items-count" },
   { id: "to-stock" },
   { id: "todays-rate", needs: ["corrections"] },
+  { id: "fix-change-currency" },
+  { id: "fix-change-exact" },
   { id: "fix-save", needs: ["corrections"] },
 ];
 

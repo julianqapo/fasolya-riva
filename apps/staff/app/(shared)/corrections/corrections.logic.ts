@@ -19,7 +19,7 @@ import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { correctionsHelp } from "./corrections.help.ts";
-import { billShown, canRevalue, tabMoreThanBack } from "./corrections.pin.ts";
+import { activeChangeOf, activeChangesOf, billShown, canRevalue, fixNetDelta, parseChangeAmount, tabMoreThanBack } from "./corrections.pin.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
 import { countsChanged } from "../../nav-counts.logic.ts";
@@ -27,7 +27,7 @@ import { countsChanged } from "../../nav-counts.logic.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["PRODUCT_REMOVED", "NUMBER_TOO_BIG", "HYBRID_READ_ONLY", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "CURRENCY_INACTIVE", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "CHANGE_NEEDS_CASH", "CUSTOMER_INACTIVE", "DEBT_ALREADY_PAID", "ALREADY_CANCELLED", "RATE_MISSING", "AMOUNT_REQUIRED",
+const KNOWN = ["PRODUCT_REMOVED", "NUMBER_TOO_BIG", "HYBRID_READ_ONLY", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NEGATIVE_VALUE", "NOT_FOUND", "CURRENCY_INACTIVE", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "CHANGE_NEEDS_CASH", "CUSTOMER_INACTIVE", "DEBT_ALREADY_PAID", "ALREADY_CANCELLED", "RATE_MISSING", "AMOUNT_REQUIRED",
   "ITEMS_REQUIRED", "CUSTOMER_REMOVED", "REFUND_MORE_THAN_PAID", "BILL_CHANGED", "MORE_THAN_OWED", "TAB_MORE_THAN_BACK", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -82,8 +82,10 @@ export function useCorrections(t: T, language: Language) {
   // tab: per person on the bill's tab, whether money back comes off their tab (ticked unless staff untick them) and how much
   // (empty: as much as they still owe of what goes back)
   // idCurrency: the currency money goes back in (REFUND CURRENCY RULE, 0276); null until staff choose one: the base currency
+  // payCurrency / changeAmount / changeCurrency: Fix a payment's currency and cash change given back (0447)
   const [form, setForm] = useState({ amount: "", method: "cash" as PaymentMethod, note: "", back: {} as Record<number, number>, toStock: true,
-    tab: {} as Record<number, { off?: boolean; amount?: string }>, todaysRate: false, idCurrency: null as number | null });
+    tab: {} as Record<number, { off?: boolean; amount?: string }>, todaysRate: false, idCurrency: null as number | null,
+    payCurrency: null as number | null, changeAmount: "", changeCurrency: null as number | null });
   // REQUEST KEY RULE: one key per action on one thing (a bill's money back, its items back, a payment's fix),
   // kept in memory until that action is saved, also when its window is closed and opened again; "Try again" reuses it. Why one
   // per thing (2026-12-15): one key for the whole page was cleared by any other save. Example: 5,000 back on bill 12
@@ -146,14 +148,38 @@ export function useCorrections(t: T, language: Language) {
   const detailError = detailRecord.error ? errorKey(errorCode(detailRecord.error)) : null;
   const reloadDetail = detailRecord.reload;
 
+  const defaultChangeCur = useCallback((payCurId: number) => {
+    if (!detail) return null;
+    if (payCurId !== detail.base.id) return detail.base.id;
+    return detail.currencies.find((c) => c.id !== payCurId && (c.isBase || detail.rates[c.id] !== undefined))?.id ?? null;
+  }, [detail]);
   const open = useCallback((w: Asked, from: DOMRect | null) => {
     if (w.kind !== "overpayment_back" && shownId === null) return;   // no bill on screen: nothing to correct
     setProblem(null); setOrigin(from);
     setWin(w.kind === "overpayment_back" ? w : { ...w, bill: shownId! });
+    const oldChange = w.kind === "fix" ? activeChangeOf(w.money, detail?.money ?? []) : null;
     setForm({ amount: w.kind === "fix" ? amountText(w.money.amount) : w.kind === "overpayment_back" ? amountText(w.overpaid) : "",
       method: w.kind === "fix" ? w.money.method ?? "cash" : "cash",
-      note: "", back: {}, toStock: true, tab: {}, todaysRate: false, idCurrency: null });
-  }, [shownId]);
+      note: "", back: {}, toStock: true, tab: {}, todaysRate: false, idCurrency: null,
+      payCurrency: w.kind === "fix" ? w.money.currency.id : null,
+      changeAmount: oldChange ? amountText(Math.abs(oldChange.amount)) : "",
+      changeCurrency: w.kind === "fix" ? (oldChange ? oldChange.currency.id : defaultChangeCur(w.money.currency.id)) : null });
+  }, [shownId, detail, defaultChangeCur]);
+  const setFixCurrency = useCallback((id: number) => {
+    setForm((f) => ({ ...f, payCurrency: id,
+      ...(f.changeCurrency === id ? { changeAmount: "", changeCurrency: defaultChangeCur(id) } : {}) }));
+    setProblem(null);
+  }, [defaultChangeCur]);
+  const setTodaysRate = useCallback((on: boolean) => {
+    setForm((f) => {
+      if (!on || win?.kind !== "fix") return { ...f, todaysRate: on };
+      const oldChange = activeChangeOf(win.money, detail?.money ?? []);
+      return { ...f, todaysRate: true, payCurrency: win.money.currency.id,
+        changeAmount: oldChange ? amountText(Math.abs(oldChange.amount)) : "",
+        changeCurrency: oldChange ? oldChange.currency.id : defaultChangeCur(win.money.currency.id) };
+    });
+    setProblem(null);
+  }, [win, detail, defaultChangeCur]);
   const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // the message after saving also says exactly what to hand over, in the currency chosen (REFUND CURRENCY RULE): the database
@@ -239,10 +265,25 @@ export function useCorrections(t: T, language: Language) {
     if (typeof parts === "string") return setProblem(parts);
     // today's rate when the payment or a linked change row is in another currency (WRONG RATE CORRECTION RULE)
     const todaysRate = form.todaysRate && canRevalue(m, detail?.money ?? []);
-    // what goes back goes back in the payment's own currency, the way it was paid
+    const oldChanges = activeChangesOf(m, detail?.money ?? []);
+    const payCurId = todaysRate ? m.currency.id : (form.payCurrency ?? m.currency.id);
+    const changeAmt = todaysRate ? 0 : form.method === "cash" ? parseChangeAmount(form.changeAmount) : 0;
+    if (changeAmt === null) return setProblem("INVALID_VALUE");
+    const changeCurId = changeAmt > 0 ? form.changeCurrency : null;
+    const net = !todaysRate && detail
+      ? fixNetDelta(m, oldChanges, { idCurrency: payCurId, amount, changeAmount: changeAmt, changeIdCurrency: changeCurId }, detail)
+      : null;
+    const settleWay = net ? (net.delta < 0 ? "write_off" as const : net.delta > 0 ? form.method : null) : undefined;
+    const sendChange = oldChanges.length > 0 || changeAmt > 0;
+    const edit = todaysRate ? undefined : {
+      paymentIdCurrency: payCurId === m.currency.id ? null : payCurId,
+      ...(settleWay !== undefined ? { settleWay } : {}),
+      ...(sendChange ? { changeAmount: changeAmt, changeIdCurrency: changeCurId } : {}),
+    };
+    // what goes back goes back in the payment's currency, the way it was paid
     const what = `fix:${m.id}`;
-    await run(() => db.corrections.fixPayment(keyFor(what), m.id, form.method, amount, m.amount, m.currency.id, form.note, parts, todaysRate), t("toast.fixed"), what);
-  }, [win, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
+    await run(() => db.corrections.fixPayment(keyFor(what), m.id, form.method, amount, m.amount, payCurId, form.note, parts, todaysRate, edit), t("toast.fixed"), what);
+  }, [win, detail, form, run, db, t]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveOverpaymentBack = useCallback(async () => {
     if (win?.kind !== "overpayment_back" || !detail) return;
@@ -269,6 +310,7 @@ export function useCorrections(t: T, language: Language) {
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     win, origin, open, close, busy, problem, frozen,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
+    setFixCurrency, setTodaysRate,
     setBack: (idLine: number, n: number) => { setForm((f) => ({ ...f, back: { ...f.back, [idLine]: n } })); setProblem(null); },
     saveMoneyBack, saveItemsBack, saveFix, saveOverpaymentBack,
     overpaid: overpaid ?? [], currencyOf: (id: number) => currencies.find((c) => c.id === id) ?? null,

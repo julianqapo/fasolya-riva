@@ -60,7 +60,10 @@ export function ownDatabase(adminUrl: string): OwnDatabase {
   };
   return {
     read: () => as(async (c) => {
-      const built = (await c.query("SELECT pg_catalog.to_char(min(applied_at) AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS') AS b FROM public.schema_migration")).rows[0].b as string | null;
+      // always migration #1's timestamp (never the earliest applied_at across all rows): a later update run while the
+      // PC's clock is behind install time (e.g. a dead clock battery after a power cut) would otherwise record an earlier
+      // applied_at, change this PC's secret/id, and permanently mark it SERVER_REPLACED
+      const built = (await c.query("SELECT pg_catalog.to_char(applied_at AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS') AS b FROM public.schema_migration ORDER BY version ASC LIMIT 1")).rows[0]?.b as string | null | undefined;
       if (!built) throw new Error("this PC's database was never built");
       const r = (await c.query(`SELECT b.id, b.organization_slug AS slug, t.name AS type, b.sync_type::text AS sync_type, s.id_local_server::text AS pc,
           COALESCE(s.is_replaced, false) AS replaced, COALESCE(s.is_lockdown_mode, false) AS locked

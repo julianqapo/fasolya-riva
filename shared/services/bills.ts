@@ -29,10 +29,11 @@ export type BillLine = { id: number; idProduct: number; name: LocalText; quantit
   isDone: boolean; createdAt: Date };
 
 /** One money row of a bill: a payment, a debt, a write-off, a refund, a tip… `cancelled`: a reversal row undid it.
- *  `base`: the amount in the base currency; `customer`: whose tab a debt, a debt paid back or a debt forgiven is on. */
+ *  `base`: the amount in the base currency; `rate`: exact decimal exchange rate saved on the row (exchange_rate::text);
+ *  `customer`: whose tab a debt, a debt paid back or a debt forgiven is on. */
 export type BillMoney = { id: number; type: string; method: PaymentMethod | null; amount: number; currency: Currency;
   isChange: boolean; isReversal: boolean; cancelled: boolean; createdAt: Date; base: number; customer: { id: number; name: string } | null;
-  note?: string | null; idPayment?: number | null };
+  note?: string | null; idPayment?: number | null; rate?: string };
 
 export type Discount = { type: "amount" | "percent"; value: number };
 
