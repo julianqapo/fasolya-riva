@@ -3,7 +3,7 @@
 // menu (the login): two labelled rows split by a line, Theme (Light, Dark, Automatic) and Language. The same choices as the
 // user card's window, saved the same way in this browser (boot.ts, stored.ts), so a person who picks Arabic and Dark here
 // finds them again next time, before and after logging in.
-import { SunMoon } from "lucide-react";
+import { ChevronDown, SunMoon } from "lucide-react";
 import { useAppearance } from "../appearance.tsx";
 import { useLanguage } from "../language.tsx";
 import { LANGUAGES, type Language } from "../i18n.ts";
@@ -33,9 +33,12 @@ export function PreferencesBar({ t }: { t: (key: string) => string }) {
       </div>
       <div className={styles.row}>
         <label className={styles.label} htmlFor="preferences-language"><span>{t("language")}</span></label>
-        <select id="preferences-language" className={styles.language} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-          {Object.entries(LANGUAGES).map(([code, l]) => <option key={code} value={code}>{l.name}</option>)}
-        </select>
+        <span className={styles.languageWrap}>
+          <select id="preferences-language" className={styles.language} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+            {Object.entries(LANGUAGES).map(([code, l]) => <option key={code} value={code}>{l.name}</option>)}
+          </select>
+          <span className={styles.languageChevron} aria-hidden><Icon icon={ChevronDown} size={16} /></span>
+        </span>
       </div>
     </section>
   );

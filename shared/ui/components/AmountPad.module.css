@@ -11,14 +11,16 @@
 .value:focus { outline: none; }
 .value::placeholder { color: var(--text-muted); }
 .currency { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
-.codes { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 4px; }
+.codes { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 8px; }
+.touch .codes { row-gap: 16px; }
 .code { min-height: 34px; padding-inline: 12px; border-radius: 17px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 .code:active { transform: scale(0.95); }
 .code:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .codeOn { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
-.touch .code { min-height: 40px; }
+.touch .code { position: relative; isolation: isolate; min-height: 36px; }
+.touch .code::after { content: ""; position: absolute; inset: -8px 0; z-index: -1; }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 /* the keys' box (it folds away on a phone when the window needs the room): it clips while it glides, so its 6px of room
    keeps the keys' shadows and focus rings whole (rule 14); the pad's 4px gap + 6px = the 10px between amount and keys */

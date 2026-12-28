@@ -8,7 +8,7 @@
   background: var(--bg-surface); overflow: hidden; }
 .ptop { flex: none; padding-block: 0; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
 .nb { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 34px; color: var(--accent-primary-text); font-size: 17px; min-width: 0; }
-.bk { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; text-align: start; overflow-wrap: anywhere; cursor: pointer; border: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; padding: 0; }
+.bk { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; text-align: start; overflow-wrap: break-word; cursor: pointer; border: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; padding: 0; }
 .nbt { display: flex; gap: 8px; align-items: center; flex: none; }
 .lt { margin: 0; font-size: clamp(22px, 6vw, 32px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; color: var(--text-primary); }
 /* on the buttons' row the title takes the room left and wraps, never pushing the buttons off */
@@ -36,7 +36,11 @@
 .tab { flex: 1 1 0; min-width: 0; padding: 0 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500;
   color: var(--text-secondary); text-align: center; text-decoration: none;
   transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
-.tab span { max-width: 100%; overflow-wrap: anywhere; line-height: 1.15; }
+.tab span { max-width: 100%; overflow-wrap: break-word; line-height: 1.15; }
+@media (max-width: 360px) {
+  .tabs { margin-inline: 8px; padding-inline: 4px; }
+  .tab { font-size: 11px; padding: 0 2px; }
+}
 /* the open tab sits on a solid orange pill, as the tablet's tabs and the sidebar mark it (owner, 2026-12-20; CLAUDE.md
    section 6: "the chosen tab sits on an orange pill"); 4px from the bar's edges, its touch still 52px tall */
 .tab.on { color: var(--on-accent-primary); background: var(--accent-primary); border-radius: 26px; margin-block: 4px; }
@@ -70,8 +74,9 @@
     grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
 }
 @media (max-width: 820px) {
+  .cshell[data-layout="tablet"] .ctop { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .cshell[data-layout="tablet"] .ctabs { justify-self: center; }
   .cshell[data-layout="tablet"] .ctabs a { padding: 8px 12px; font-size: 14px; }
-  .cshell[data-layout="tablet"] .ctools { gap: 12px; }
 }
 .avMe { display: grid; cursor: pointer; }
 /* the page takes the whole width and height of the screen (owner, 2026-11-29: "take the full width"; before, it stopped
@@ -209,6 +214,8 @@
   .psub, .chead p { display: none; }
   .ptools { padding-bottom: 4px; row-gap: 8px; }
   .tabs { height: 52px; margin-bottom: max(env(safe-area-inset-bottom), 8px); }
+  .tab { gap: 2px; }
+  .tab svg { width: 20px; height: 20px; }
   .cshell[data-layout="tablet"] .ctop { min-height: 52px; height: auto; }
   .chead { padding: 8px 0 4px; }
   .cdetail { margin-top: 8px; }

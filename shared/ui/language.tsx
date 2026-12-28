@@ -30,6 +30,7 @@ export function LanguageProvider({ businessType, shopPc = false, fixed, onChoose
   const value = useMemo<LanguageValue>(() => ({
     language, businessType, shopPc,
     setLanguage(l) {
+      applyLanguage(document.documentElement, l);
       store(l);
       // the text cross-fades in 200ms while the layout mirrors, instead of jumping (ui-instructions.txt section 6)
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches)

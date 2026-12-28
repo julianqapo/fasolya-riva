@@ -1,8 +1,8 @@
 /* shared/ui/components/BackLink.module.css — the staff app's Back (BackLink.tsx): the Bill's design, which already lifted
    on hover and sank when pressed (DEPTH AND SHADOWS). Tokens only. */
-.back { position: relative; isolation: isolate; flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 30px;
+.back { position: relative; isolation: isolate; flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 4px; min-height: 30px;
   padding-inline: 8px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--accent-primary-text); font: inherit;
-  font-weight: 600; cursor: pointer;
+  font-weight: 600; overflow-wrap: break-word; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .icon { position: relative; isolation: isolate; flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0;
   border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); cursor: pointer;

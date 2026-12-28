@@ -15,7 +15,7 @@
 .chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; }
 .grid { display: grid; gap: 12px; align-items: start; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
-.ticket { display: flex; flex-direction: column; border-radius: 12px; background: var(--bg-card); overflow: hidden; }
+.ticket { display: flex; flex-direction: column; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); box-shadow: var(--elev-1); overflow: hidden; }
 .ticketHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px; border-bottom: 1px solid var(--border-hairline); }
 .title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .wait { flex: none; font-size: 12px; font-weight: 500; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
@@ -56,7 +56,7 @@
 .phone .line { font-size: 15px; padding: 12px 12px; }
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
-.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
+.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 
 /* the new-order alert (kitchen.alert.ts): the button before the "?", the line until sound is allowed, the soft flash */
@@ -67,7 +67,7 @@
 .headIcon:active { transform: scale(0.94); }
 .headIcon:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .soundLine { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 8px 16px 0;
-  padding: 8px 12px; border-radius: 12px; background: var(--bg-card); color: var(--text-secondary); font-size: 13px; }
+  padding: 8px 12px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); box-shadow: var(--elev-1); color: var(--text-secondary); font-size: 13px; }
 /* soft: the accent at a fifth of its strength, three gentle pulses over the chosen seconds; taps go through it */
 .flash { position: fixed; inset: 0; z-index: 50; pointer-events: none; background: var(--accent-primary); opacity: 0;
   animation-name: kitchenFlash; animation-timing-function: ease-in-out; animation-fill-mode: forwards; }
@@ -76,3 +76,4 @@
 @media (prefers-reduced-motion: reduce) { .flash { animation: none; opacity: 0.12; } }
 .form { display: grid; gap: 12px; }
 .windowActions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-height: 500px) { .legend { padding: 4px 16px; } }

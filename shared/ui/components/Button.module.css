@@ -3,7 +3,7 @@
    unslop pass: orange words on every quiet button put eight orange things on the Menu page, so orange stopped meaning
    "press here"). Tokens only. */
 .button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%;
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 8px; max-width: 100%;
   min-height: 34px; padding: 4px 16px; border-radius: 10px; border: 1px solid transparent;
   font-size: 14px; font-weight: 600; line-height: 1.25; text-align: center; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),

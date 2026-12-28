@@ -9,7 +9,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   next first frame; saving it on the account is the page's job through `onChoose` (`savedMode` in `theme.ts` says
   what to save: color_mode).
 - `language.tsx` — `LanguageProvider` (the business type) and `useT(pageWords)`: the page's words, then the shared ones.
-  Switching sets `lang` and `dir` on `<html>`, with no reload.
+  Switching applies `lang` and `dir` on `<html>` synchronously before updating state, with no reload, so layout animations
+  measure the new reading direction on the same frame.
 - `stored.ts` — a remembered value read without a hydration mismatch (the built page and the first frame use the
   fallback; `boot.ts` already drew the remembered theme and language before the first frame).
 - `useLayoutClass.ts` — phone, tablet or desktop, live (`useLayoutClass`), plus live viewport dimensions (`useViewport`,
@@ -129,10 +130,13 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   its content changes (the login card when the form switches). Both set `flexShrink: 0` so tight flex columns never
   squash banners or notices to 0px. Used for every error box, the reason field under a
   left-out item, and the login forms.
-- `Select` — the dropdown, matching `Input` (label always shown, the ring on focus); `placeholder` for a choice the
-  person must make themselves (the base currency at sign-up).
+- `Select` — the dropdown, matching `Input` (label always shown, the ring on focus), with `appearance: none` and
+  `::picker-icon { display: none }` so only the shared Lucide chevron renders across browsers (matching `Table`'s pickers,
+  `AppearanceCard` and `PreferencesBar`); `placeholder` for a choice the person must make themselves (the base currency at
+  sign-up).
 - `SearchField` — the staff app's one search field (owner, 2026-12-09): Apple's grey field with its magnifier, small in the
-  top bar (each page gives the `width` that fits its bar), `wide` under a large title on a tablet and a phone, `fold` to
+  top bar (each page gives the `width` that fits its bar), `wide` under a large title on a tablet and a phone (with a
+  hairline border and card surface so it stays clearly visible on Light `--bg-surface` backgrounds as well as Dark), `fold` to
   only its icon in a narrow top bar (Floor: the field drops under it when tapped). Under a finger it takes a 48px touch that
   does not show; the keyboard ring shows on the whole field. Why: six pages each built their own and they had drifted (the
   Bill's corners 8px, the others 7px), so a fix in one never reached the others. A test refuses a page that builds its own.
@@ -174,7 +178,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   screen readers; `touch` makes the row 48px. The help check treats it as a button (it needs a `data-help`). Why shared:
   a page never builds its own input.
 - `TileStrip` / `TileAdd` — a page's sections or filters in its top bar, as Apple's segmented switch: a grey strip, each
-  option a name and its count, the chosen one solid orange (`--accent-primary` with `--on-accent-primary` text) that glides from option to option; with more options than room it
+  option a name and its count, the chosen one solid orange (`--accent-primary` with `--on-accent-primary` text) that glides from option to option (and resets its `layoutId` when `<html dir>` flips or the strip resizes/wraps, so the active pill never sticks on a stale offset); with more options than room it
   wraps onto another line, never sliding with an option cut at its edge (owner, 2026-11-30, STRICT SCREEN RULES 14;
   replaced: it slid sideways inside itself), and takes the whole width on a phone. `TileAdd` is the "+" at its end. Both need a `data-help` (the help check treats them as buttons). The Menu's sections use it.
 - `StatusPill` — a status: dot and word on the accent's tint, never color alone; a change cross-fades its colors and
@@ -184,7 +188,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   order changes; rows loaded together arrive 20ms apart (at most 10 steps). Inside `AnimatePresence mode="popLayout"`.
 - `Toast` — `ToastProvider` and `useToast()(text)`: short messages, from the top on large screens and from the bottom
   on phones (above the action bar), 4 seconds with a line showing the time left, tap to close, at most three.
-- `Skeleton` and `Loading` — solid pulsing placeholders the shape of what is coming, then the content fades in.
+- `Skeleton` and `Loading` — solid pulsing placeholders the shape of what is coming, then the content fades in. Defaults to
+  `--bg-canvas` so placeholders stay clearly visible on white Light-theme `--bg-surface`/`--bg-card` containers; containers
+  whose own background is `--bg-canvas` (such as Admin Overview's count tiles) override `--skeleton-fill: var(--bg-surface)`.
 - Shadows (DEPTH AND SHADOWS): four heights in `base.css` (`--elev-1` resting, `--elev-2` lifted, `--elev-3`
   floating, `--elev-4` modals), made from each theme's `shadow` token, stronger in dark themes. Kept soft and thin: the
   hairline does most of the work. Button, Modal, Toast, the segmented switch and the cards use them; a component never
@@ -201,7 +207,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   until the amount is tapped; a phone window uses it when it needs the room (the Bill's extra question and debt). Why: the
   window then fits a 390x844 phone without scrolling (rule 15).
 - `Choice` — pills to pick one of a few (paid by, percent or amount, how a bill is closed): every choice in view, one
-  tap. `fill` makes one row across the width; `segmented` draws it as a segmented switch (a grey strip with 4px of room, the chosen one solid orange, which slides to the next one chosen: owner, 2026-12-07, orange 2026-12-20; the customer app's How you order, Theme and the table's tabs, as designed); an option's `count` adds a small pill after its words (Chat 1); `hideLabel` keeps the label for screen readers only, for pills that
+  tap. `fill` makes one row across the width; `segmented` draws it as a segmented switch (a grey strip with 4px of room, the chosen one solid orange, which slides to the next one chosen and resets its `layoutId` on `<html dir>` flips and strip resizes: owner, 2026-12-07, orange 2026-12-20; the customer app's How you order, Theme and the table's tabs, as designed); an option's `count` adds a small pill after its words (Chat 1); `hideLabel` keeps the label for screen readers only, for pills that
   name themselves. Pages give it a `data-help` (help check: like a button).
 - `view-only.ts` (`ViewOnlyProvider`, `useViewOnly`) — a view-only screen (CLAUDE.md section 2: a hybrid business on its
   cloud address, whose data is written on its shop computer and whose cloud copy refuses writes). The staff shell turns it

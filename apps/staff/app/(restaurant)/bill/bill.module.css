@@ -22,9 +22,9 @@
 /* a card holds the dish (it opens its photos), its + and, once the dish is under "Not sent yet", its stepper under it; the card is not one
    button, since the stepper's buttons cannot sit inside another button */
 .dish { display: flex; flex-direction: column; border-radius: 10px; background: var(--bg-card); color: var(--text-primary);
-  border: 1px solid transparent; transition: transform var(--dur-instant) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+  border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); transition: transform var(--dur-instant) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .dishOn { border-color: var(--accent-primary); }   /* in "Not sent yet": its edge in the accent, as a chosen chip */
-@media (hover: hover) { .dish:hover { box-shadow: var(--elev-1); } }
+@media (hover: hover) { .dish:hover { box-shadow: var(--elev-2); } }
 .dish:has(button.dishTap:active) { transform: scale(0.97); }
 .dishTap { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: 62px; padding: 8px; border: 0; border-radius: 10px;
   background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; touch-action: manipulation; }
@@ -97,10 +97,10 @@ div.dishTap { cursor: default; }
 .totButton:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .big { align-items: baseline; font-size: 20px; font-weight: 600; color: var(--text-primary); }
 /* Pay as wide as its word, Send (or Close bill) the rest */
-.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 0 16px 16px; }
+.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px 8px; padding: 0 16px 16px; }
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
-.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
+.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 /* tablet: touch-sized words */
 .touchPage .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
@@ -148,7 +148,7 @@ div.dishTap { cursor: default; }
 .change { display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--accent-secondary-tint);
   color: var(--accent-secondary-text); font-weight: 600; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
-.fact { display: grid; gap: 2px; padding: 12px 16px; border-radius: 10px; background: var(--bg-surface); color: var(--text-primary); }
+.fact { display: grid; gap: 2px; padding: 12px 16px; border-radius: 10px; background: var(--bg-canvas); color: var(--text-primary); }
 /* the Close window's Total / Paid / Still to settle: always one row of three, small, so the parts below stay in view */
 .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr)); gap: 8px; }
 .totals .fact { min-width: 0; padding: 8px 12px; font-size: 15px; overflow-wrap: anywhere; }
@@ -179,7 +179,7 @@ div.dishTap { cursor: default; }
 .touchPage .cartOpen { min-height: 50px; font-size: 15px; }
 /* on a touch screen (a tablet, the phone's bill sheet) 32px circles, their touch area 48px */
 @media (pointer: coarse) { .stepperSmall .step { width: 32px; height: 32px; border-radius: 16px; } }
-.customers { display: grid; gap: 8px; max-height: min(260px, 24dvh); overflow: auto; padding: 2px; }
+.customers { display: grid; grid-auto-rows: max-content; align-content: start; gap: 8px; max-height: min(260px, 24dvh); overflow: auto; padding: 2px; }
 .customer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 48px; padding: 8px 16px; border-radius: 10px;
   border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
@@ -211,7 +211,7 @@ div.dishTap { cursor: default; }
 /* under "In the kitchen" when the bill has nothing yet: in line with the section titles */
 .emptyLine { margin: 0; padding: 2px 16px 12px; font-size: 13px; color: var(--text-secondary); }
 /* the phone's sheet: "Wants bill" and Move above the bill, word-wide at the reading end */
-.sheetTools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); }
+.sheetTools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); }
 /* the Move window: the free tables as small cards */
 .moveGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px; }
 .moveTable { min-height: 64px; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-card); box-shadow: var(--elev-1);

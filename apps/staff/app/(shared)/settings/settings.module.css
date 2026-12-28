@@ -23,13 +23,13 @@
 .listCount { font-size: 12px; color: var(--text-secondary); }
 /* edge to edge in the part's own colour, rows split by hairlines (owner, 2026-12-20: "same colour, the app should be consistent") */
 .inset { margin-inline: -16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); }
-.insetRow { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+.insetRow { width: 100%; min-height: 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .insetRow:active { transform: scale(0.99); }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.sel { background: var(--accent-primary-tint); }
-.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.rowText { flex: 1 1 120px; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .chev { display: grid; color: var(--text-muted); }
 /* closing the business: set apart at the foot, in red */
 .danger { flex: none; padding: 16px; background: var(--bg-surface); border-top: 1px solid var(--border-hairline); }
@@ -51,15 +51,15 @@
 .key { color: var(--text-secondary); }
 .switchRow { flex: 1; min-width: 0; }
 .switchRow > :first-child { flex: 1; }
-.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
+.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
-.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
+.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 /* the windows */
 .form { container-type: inline-size; display: grid; gap: clamp(12px, 1.4dvh, 16px); }
 .pair { display: grid; gap: 12px; }
-@container (min-width: 380px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@container (min-width: 440px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 /* the payment gateway window's three steps: numbered, one short line each */
 .steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--text-primary); }
 .stepLink { color: var(--accent-primary); font-weight: 600; }
@@ -81,11 +81,11 @@
    (the switch keeps 4px round itself for its focus ring) */
 .searchRow { width: calc(100% + 8px); margin-inline: -4px; font-size: 13px; }
 .searchRow > :first-child { flex: 1; text-align: start; }
-.cardActs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }   /* two buttons never touch (rule 19) */
+.cardActs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px 8px; margin-top: 8px; }   /* two buttons never touch (rule 19) */
 .partBody .danger { padding: 0; border: 0; background: transparent; }
 /* the location window: the city found, or the cities matching what is typed */
-.picked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 16px; border-radius: 10px; background: var(--bg-surface); }
-.cityList { display: grid; max-height: min(200px, 26dvh); overflow: auto; border-radius: 10px; }
+.picked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 16px; border-radius: 10px; background: var(--bg-canvas); }
+.cityList { display: grid; grid-auto-rows: max-content; align-content: start; max-height: min(200px, 26dvh); overflow: auto; border-radius: 10px; }
 .cityRow { display: flex; align-items: baseline; gap: 8px; min-height: 40px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; }
 .cityRow:hover { background: var(--bg-canvas); }
@@ -95,8 +95,9 @@
 
 /* the Preferences part (owner, 2026-12-13): the theme, the language and this device's notifications in one card, as in the
    user card's window */
-.prefs { display: flex; flex-direction: column; gap: 12px; max-width: 480px; padding: 16px; border-radius: 12px; background: var(--bg-card); }
+.prefs { display: flex; flex-direction: column; gap: 12px; max-width: 480px; padding: 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); box-shadow: var(--elev-1); }
 @media (max-height: 500px) {
+  .legend { padding: 4px 16px; }
   .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
   .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
 }

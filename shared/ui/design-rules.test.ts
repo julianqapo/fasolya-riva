@@ -250,3 +250,32 @@ test("every segmented switch is one radio group", () => {
       assert.ok(line.includes('role="radio"') && line.includes("aria-checked=") && !line.includes("aria-pressed"), `${file}: ${line.trim()}`);
   }
 });
+
+// Light-theme visibility & live direction/resize guards (2026-12-28):
+// 1. Skeletons default to --bg-canvas so they stay visible on white Light-theme --bg-surface/--bg-card backgrounds;
+//    containers whose own background is --bg-canvas (like Admin Overview's count tiles) override --skeleton-fill.
+test("Skeleton stays visible on Light surfaces and on canvas count tiles", () => {
+  const skel = readFileSync("shared/ui/components/Skeleton.module.css", "utf8");
+  assert.match(skel, /background:\s*var\(--skeleton-fill,\s*var\(--bg-canvas\)\)/,
+    "Skeleton.module.css must default to var(--bg-canvas) so Light-theme placeholders are visible on --bg-surface cards");
+  const overview = readFileSync("apps/admin/app/overview/overview.module.css", "utf8");
+  assert.match(overview, /\.number\s*\{[^}]*--skeleton-fill:\s*var\(--bg-surface\)/,
+    "Admin overview .number sits on --bg-canvas and must override --skeleton-fill to var(--bg-surface)");
+});
+
+// 2. SearchField .wide must keep a visible border so it never blends invisibly into Light --bg-surface containers.
+test("SearchField .wide keeps a visible hairline border", () => {
+  const sf = readFileSync("shared/ui/components/SearchField.module.css", "utf8");
+  assert.match(sf, /\.wide\s*\{[^}]*border:\s*1px solid var\(--border-hairline\)/,
+    "SearchField.module.css .wide must declare a 1px solid var(--border-hairline) border");
+});
+
+// 3. TileStrip and Choice segmented indicators must reset layoutId when <html dir> flips or the strip resizes,
+//    so the orange active pill never sticks on a stale LTR/RTL or single-row offset.
+test("TileStrip and Choice reset segmented layoutId on direction flip and resize", () => {
+  for (const file of ["shared/ui/components/TileStrip.tsx", "shared/ui/components/Choice.tsx"]) {
+    const src = readFileSync(file, "utf8");
+    assert.match(src, /ResizeObserver/, `${file} must observe strip width changes so wrapped layoutId indicators re-anchor`);
+    assert.match(src, /attributeFilter:\s*\["dir"\]/, `${file} must observe <html dir> flips so layoutId indicators re-anchor on LTR/RTL switch`);
+  }
+});

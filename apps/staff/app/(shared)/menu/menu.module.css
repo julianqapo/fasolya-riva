@@ -1,6 +1,6 @@
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
-.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
+.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 
 /* the product form */
@@ -58,7 +58,7 @@
 /* .choices / .choice: the same rounded list inside a window (Sections), named apart so the window's rows read as one list */
 /* edge to edge in the part's own colour, rows split by hairlines (owner, 2026-12-20: "same colour, the app should be consistent") */
 .inset { margin-inline: -16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); }
-.choices { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
+.choices { border-radius: 12px; overflow: hidden; background: var(--bg-canvas); border: 1px solid var(--border-hairline); }
 .insetRow, .choice { width: 100%; min-height: 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
@@ -82,7 +82,7 @@
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
 .row > span:not(.value) { color: var(--text-secondary); }
 .value { color: var(--text-primary); text-align: end; overflow-wrap: anywhere; }
-.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
+.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
 
 /* The product's photos in the detail column (at most 3, the main one first), and the photo windows (as designed in the
    studio, owner 2026-11-27). A tile lifts on hover and sinks when pressed (DEPTH AND SHADOWS). */
@@ -129,6 +129,7 @@
 @media (max-height: 500px) {
   .chips { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior: contain; padding: 4px 16px; }
   .chips > * { flex: none; }
+  .legend { padding: 4px 16px; }
   .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
   .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
 }

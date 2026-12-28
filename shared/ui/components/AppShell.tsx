@@ -181,7 +181,7 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
         {!compact && n.group && n.group !== nav[i - 1]?.group && <span className={styles.group}>{n.group}</span>}
         <Link href={n.href} className={[styles.link, n.active && styles.active].filter(Boolean).join(" ")}
           aria-current={n.active ? "page" : undefined} title={compact ? n.label : undefined} onClick={(e) => go(e, n.href)}>
-          {n.active && <m.span layoutId={`nav-active-${compact ? "rail" : "list"}`} className={styles.indicator}
+          {n.active && <m.span key={rtl ? "rtl" : "ltr"} layoutId={`nav-active-${compact ? "rail" : "list"}-${rtl ? "rtl" : "ltr"}`} className={styles.indicator}
             transition={{ duration: duration.base / 1000, ease: easing.inOut }} aria-hidden />}
           {/* the upright tablet's rail shows each page's name under its icon, so no icon has to be guessed; a menu the
               person collapsed shows the icons only (the name stays for screen readers and as the hover title) */}

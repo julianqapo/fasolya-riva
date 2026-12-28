@@ -102,6 +102,26 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-28 (Round 2 — production readiness scan across all four apps: `shared/ui/`, Website, Admin, Customer, Staff): verified all
+four production builds (`build:website`, `build:admin`, `build:staff`, `build:customer`), ran a deep static layout/token audit,
+and swept all screens and interactive modals live in **Light theme**, **Kurdish (`ku`)**, and **Syriac (`syr`)** across
+320×568, 360×600, 667×375, 768×1024, 900×768, 1200×700, and 1280×800. Found and fixed across 57 code files: synchronous `<html dir>`
+update in `LanguageProvider` plus `ResizeObserver`/`MutationObserver` `layoutId` resets in `TileStrip`, `Choice`, and `AppShell`
+so orange pills never stick on live LTR↔RTL switches or multi-row wrap resizes; `Skeleton` default fill switched to `--bg-canvas`
+(with `--skeleton-fill: var(--bg-surface)` on Admin Overview's `--bg-canvas` count tiles) so Light-theme loading bars are no
+longer invisible white-on-white; crisp borders/shadows added to `SearchField` `.wide`, `Table` `.pick`, and Light-theme cards/tiles/
+tickets across Staff (`floor`, `bill`, `kitchen`, `dashboard`, `settings`, `customers`, `expenses`, `inventory`, `menu`, `supplier`);
+unified `<select>` chrome (`appearance: none`, `::picker-icon { display: none }`, single Lucide chevron) across `Select`, `Table`,
+`AppearanceCard`, and `PreferencesBar`; fixed `/bookings/` `667×375` empty-state clipping behind `.legend` (and compacted `.empty`/
+`.legend` + `InstallGuide` banner on `<= 500px` heights across all Staff pages), `/suppliers/supplier/` `320×568` crushed `Edit`
+button (`BackLink` shrink + `Button` `flex-shrink: 0`), Website `768–1024px` Kurdish top-bar `70px` specificity overflow, Customer
+`320×568` order-sheet Back button mid-word wrap and `768×1024` `.ctop` touch gap, touch wrap row-gaps (16px/24px) across wrapped
+buttons/radios/`AmountPad` currency codes, grid `grid-auto-rows: max-content` on scrollable modal/login grids, missed Staff
+`.insetRow` wrapping, and invalid nested `<label>` on `supplier.lines.tsx`. Added regression guards in `shared/ui/design-rules.test.ts`
+and re-verified every fix live across all four apps (`0` horizontal overflows, `0` overlaps/clipping, single clean select chevrons,
+and clean LTR↔RTL pill tracking). Not checked: `scripts/ui-sweep.js` directly inside the built-in browser tool, conditional offline/
+shop-pc overlays visually, and physical phones/tablets (e.g., iOS/Android font rendering and native keyboard behavior).
+
 2026-12-28, full screen-size compatibility pass across all four apps (`shared/ui/`, Website, Admin, Customer, Staff — all 39 screens,
 public and signed-in on the local dev servers against the development cloud database): bounding-box geometry and visual screenshots at
 320×568, 360×600, 667×375, 768×500, 768×1024, 817×835, 844×390, 960×768, 1024×600, 1024×768, 1200×400, 1200×700, 1280×800 and

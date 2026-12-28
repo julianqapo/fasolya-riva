@@ -5,7 +5,7 @@
 // the sidebar. Replaced 2026-12-13, owner: a "Reduce animations" switch sat between them; the device's setting does it.)
 import { useAppearance } from "../appearance.tsx";
 import { useLanguage } from "../language.tsx";
-import { SunMoon } from "lucide-react";
+import { ChevronDown, SunMoon } from "lucide-react";
 import { Icon } from "./Icon.tsx";
 import { LANGUAGES, type Language } from "../i18n.ts";
 import styles from "./AppShell.module.css";
@@ -31,10 +31,13 @@ export function AppearanceCard({ t }: { t: (key: string) => string }) {
           <Icon icon={SunMoon} />{t("automatic")}
         </button>
       </div>
-      <select className={styles.language} value={language} aria-label={t("language")}
-        onChange={(e) => setLanguage(e.target.value as Language)}>
-        {Object.entries(LANGUAGES).map(([code, l]) => <option key={code} value={code}>{l.name}</option>)}
-      </select>
+      <span className={styles.languageWrap}>
+        <select className={styles.language} value={language} aria-label={t("language")}
+          onChange={(e) => setLanguage(e.target.value as Language)}>
+          {Object.entries(LANGUAGES).map(([code, l]) => <option key={code} value={code}>{l.name}</option>)}
+        </select>
+        <span className={styles.languageChevron} aria-hidden><Icon icon={ChevronDown} size={16} /></span>
+      </span>
     </div>
   );
 }

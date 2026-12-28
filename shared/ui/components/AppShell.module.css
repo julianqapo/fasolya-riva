@@ -69,7 +69,7 @@
 .rail .linkInside { flex-direction: column; gap: 2px; }
 .rail .linkIcon { width: 36px; height: 28px; border-radius: 9px; }
 .rail .indicator { background: transparent; }
-.railLabel { font-size: 11px; line-height: 1.15; text-align: center; overflow-wrap: break-word; }
+.railLabel { max-width: 100%; font-size: 11px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 /* collapsed by the person: icons only, as STRICT SCREEN RULES 3 says; the names under them made the rail look crowded
    (owner, 2026-12-20). The name stays for screen readers */
 /* icons only need no 84px: 64px, rows as wide as their icon's touch area */
@@ -80,7 +80,7 @@
 /* "Install app": a menu row like the pages', drawn as a button (it opens a window, not a page) */
 .installRow { inline-size: 100%; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; text-align: start; }
 /* the user card: who is signed in; tapped, the look, the language and Log out */
-.you { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px; border: 0; border-radius: 12px;
+.you { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px; border: 0; border-radius: 12px;
   background: var(--bg-canvas); color: var(--text-primary); text-align: start; cursor: pointer;
   transition: transform var(--dur-instant) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .you:hover { box-shadow: var(--elev-1); } }
@@ -138,7 +138,7 @@
 /* the page's tools under the phone's large title (a switch, then its buttons) wrap as a row with 8px between them, lined up
    on their middles (STRICT SCREEN RULES 19, 21). Before, they ran together as plain inline boxes: Expenses' Kinds and
    + Expense touched, 6px out of line, 2px under the switch (owner, 2026-12-01). */
-.phoneTools { padding-top: 8px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.phoneTools { padding-top: 8px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 8px; }
 .phoneMain { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
 /* the page's main action floats above the tab bar, within the thumb's reach */
 /* no card of its own: the buttons float at the reading end, as Apple's do; a bar that shows something (the Bill's total)
@@ -151,7 +151,7 @@
 .actionBar > :not(button) { flex: 1; }
 /* buttons wider than the screen wrap to a second row instead of spilling off its start (STRICT SCREEN RULES 14). Why:
    an invoice's Discount, Pay and Receive stock started 25px off a 390px phone (2026-12-19). A bar that fits is unchanged */
-.actionBar { flex-wrap: wrap; row-gap: 8px; }
+.actionBar { flex-wrap: wrap; row-gap: 16px; }
 /* the tab bar: frosted, a hairline on top, icons with their names; the chosen tab's icon sits on an orange pill */
 .tabBar { flex: none; z-index: 10; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 8px 8px;
   padding-bottom: max(8px, env(safe-area-inset-bottom));
@@ -185,7 +185,13 @@
   transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .segmentOption[aria-checked="true"] { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); font-weight: 600; }
 .segmentOption:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.language { min-height: 44px; max-width: 100%; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-input); background: var(--bg-canvas); color: var(--text-primary); }
+.languageWrap { position: relative; display: grid; max-width: 100%; }
+.language { width: 100%; height: 44px; min-height: 44px; max-width: 100%; padding-block: 0; padding-inline: 12px 36px; border-radius: 10px;
+  border: 1px solid var(--border-input); background: var(--bg-canvas); background-image: none; color: var(--text-primary); font: inherit;
+  -webkit-appearance: none; -moz-appearance: none; appearance: none; cursor: pointer; }
+.language::picker-icon { display: none; }
+.language:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.languageChevron { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); pointer-events: none; display: grid; }
 /* short landscape viewports: less important lines step aside and bars compact so content still fits (FITS THE SCREEN) */
 @media (max-height: 500px) {
   .topBar .subtitle, .phoneHead .subtitle { display: none; }

@@ -239,8 +239,8 @@ function ZoneConfirm({ t, s, touch }: { t: T; s: LoginState; touch: boolean }) {
     <Modal open={s.confirming} onClose={s.closeConfirm} help={null} icon={Clock} title={t("zone.title")} context={t("business.title")}
       closeLabel={t("close")}
       footer={<>
-        <Button type="button" data-help="obvious" onClick={s.closeConfirm} disabled={s.busy}>{t("zone.back")}</Button>
-        <Button type="button" variant="primary" data-help="zone-create" loading={s.busy} disabled={!s.zoneConfirmed}
+        <Button type="button" touch={touch} data-help="obvious" onClick={s.closeConfirm} disabled={s.busy}>{t("zone.back")}</Button>
+        <Button type="button" variant="primary" touch={touch} data-help="zone-create" loading={s.busy} disabled={!s.zoneConfirmed}
           onClick={s.confirmCreate}>{t("business.create")}</Button>
       </>}>
       <div className={styles.zone}>

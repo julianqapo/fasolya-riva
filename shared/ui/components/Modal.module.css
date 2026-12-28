@@ -32,13 +32,13 @@
 .back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .body { padding: 16px 16px; overflow: auto; color: var(--text-secondary); }
 /* the footer band: the window's actions, set apart from the content */
-.footer { flex: none; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 12px 16px;
+.footer { flex: none; display: flex; flex-wrap: wrap; gap: 16px 8px; justify-content: flex-end; padding: 12px 16px;
   background: var(--window-footer, var(--bg-canvas));   /* the design's grouped grey; an app whose dark grey fill is lighter sets --window-footer */
   border-top: 1px solid var(--border-hairline); }
 /* WORD-WIDE BUTTONS (owner, 2026-11-27: "no button should be that big"): a window's buttons are as wide as their words,
    at the reading end, as in Apple's windows. Element selectors under .footer outweigh any page class, so no page can
    stretch them; a page's own row of buttons inside the footer is lined up the same way. */
-.footer > div { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; }
+.footer > div { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 8px; justify-content: flex-end; }
 .footer button { flex: 0 0 auto; width: auto; }
 .close { flex: none; width: 32px; height: 30px; border-radius: 7px; border: 0; background: transparent;
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;

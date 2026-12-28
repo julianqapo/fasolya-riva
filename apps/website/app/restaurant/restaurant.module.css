@@ -6,7 +6,7 @@
 /* ===== Tablet and large screen ===== */
 .shell { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-surface); }
 .top { flex: none; height: 64px; display: flex; align-items: center; gap: 20px; padding: 0 28px; border-bottom: 1px solid var(--border-hairline); }
-.shell[data-layout="tablet"] .top { height: 70px; gap: 16px; padding: 0 20px; }
+.shell[data-layout="tablet"] .top { min-height: 70px; height: auto; gap: 16px; padding: 0 20px; }
 .brand { display: flex; align-items: center; gap: 12px; color: var(--text-primary); min-width: 0; }
 .brand i { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; display: block; box-shadow: var(--elev-1); }   /* the shared AppLogo fills it */
 .brand b { display: block; font-size: 19px; font-weight: 600; line-height: 1.1; }
@@ -30,19 +30,19 @@
 .help { flex: none; }
 /* tablets and narrower desktops: compact smoothly so brand, tabs and tools never overlap or push "?" off-screen */
 @media (max-width: 1260px) {
-  .shell .top { gap: 12px; padding: 0 16px; }
-  .shell .tabs button { padding: 8px 12px; font-size: 13px; }
+  .shell .top, .shell[data-layout="tablet"] .top { gap: 12px; padding: 0 16px; }
+  .shell .tabs button, .shell[data-layout="tablet"] .tabs button { padding: 8px 12px; font-size: 13px; }
   .shell .tools { gap: 8px; }
   .shell .choices, .shell .link { padding: 4px 12px; font-size: 14px; }
 }
 @media (max-width: 1080px) {
   .shell .brand > span { display: none; }
   .shell .brand { flex: none; }   /* the logo is never squeezed under the tabs */
-  .shell .tabs button { padding: 4px 10px; }
+  .shell .tabs button, .shell[data-layout="tablet"] .tabs button { padding: 4px 10px; }
   .shell .tabs svg { display: none; }   /* room for Download and Start free: the tabs keep their words */
 }
 @media (max-width: 860px) {
-  .shell .top { height: auto; min-height: 60px; flex-wrap: wrap; padding: 8px 12px; row-gap: 8px; }
+  .shell .top, .shell[data-layout="tablet"] .top { height: auto; min-height: 60px; flex-wrap: wrap; padding: 8px 12px; row-gap: 8px; }
   .shell .tabs { order: 3; flex: 1 1 100%; justify-content: center; }
   .shell .tools { margin-inline-start: auto; }
 }
@@ -137,12 +137,13 @@
 .featureColumn { min-height: 0; display: flex; flex-direction: column; gap: clamp(8px, 1.4dvh, 12px); }
 /* the four groups: a segmented switch, the chosen one solid orange (owner, 2026-12-20: one look for every segmented switch: 4px of room, the chosen one solid orange) */
 /* each group as wide as its words, sharing what is left, so a long word ("Customers") is never cut */
-.groups { flex: none; display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-canvas); }
-.groups button { flex: 1 1 auto; min-height: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; font: inherit; font-size: 13px;
-  font-weight: 600; color: var(--text-secondary); cursor: pointer; line-height: 1.15; overflow-wrap: anywhere;   /* a word that does not fit wraps, never cut (STRICT SCREEN RULES 14) */
+.groups { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-canvas); }
+.groups button { flex: 1 1 auto; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 7px; background: transparent; font: inherit; font-size: 13px;
+  font-weight: 600; color: var(--text-secondary); cursor: pointer; line-height: 1.15; overflow-wrap: break-word;   /* a word that does not fit wraps, never cut (STRICT SCREEN RULES 14) */
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .groups button.on { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); }
 .groups button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.shell[data-layout="tablet"] .groups, .pshell .groups { row-gap: 16px; }
 .shell[data-layout="tablet"] .groups button, .pshell .groups button { position: relative; isolation: isolate; min-height: 36px; }
 .featureList { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: clamp(4px, 0.6dvh, 8px); padding: 2px; }
 .featureRow { display: flex; align-items: center; gap: 12px; padding: clamp(4px, 1dvh, 8px) 12px; border: 1px solid transparent;
@@ -263,8 +264,14 @@
   border-bottom: 1px solid var(--border-hairline); }
 .pbody { flex: 1 0 auto; min-height: auto; overflow: visible; padding-top: 12px; }
 .phoneTabs { position: sticky; bottom: max(env(safe-area-inset-bottom), 12px); z-index: 10; margin-bottom: max(env(safe-area-inset-bottom), 12px); }
+@media (max-width: 360px) {
+  .phoneTabs { margin-inline: 8px; padding-inline: 4px; }
+  .phoneTabs button { font-size: 10px; }
+}
 /* short landscape phones: unstick the large title block so the scrolling page stays readable */
 @media (max-height: 500px) {
   .ptop { position: static; }
   .phoneTabs { height: 52px; bottom: max(env(safe-area-inset-bottom), 8px); margin-bottom: max(env(safe-area-inset-bottom), 8px); }
+  .phoneTabs button { min-height: 44px; gap: 2px; }
+  .phoneTabs svg { width: 18px; height: 18px; }
 }

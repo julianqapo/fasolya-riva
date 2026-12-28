@@ -32,9 +32,9 @@ export function PaperLines({ t, language, touch, paper, products, productsFailed
   return (
     <div className={styles.paper}>
       <div className={styles.finder}>
-        <label className={styles.searchField}><Icon icon={Search} size={18} />
+        <div className={styles.searchField}><Icon icon={Search} size={18} />
           <Input label={t("find_product")} touch={touch} value={paper.search} enterKeyHint="done"
-            onChange={(e) => paper.setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); paper.enter(); } }} /></label>
+            onChange={(e) => paper.setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); paper.enter(); } }} /></div>
         <Button touch={touch} data-help="paper-scan" onClick={() => paper.openScan("add")}><Icon icon={ScanBarcode} />{t("scan")}</Button>
         <Button touch={touch} data-help="paper-new" disabled={!sections?.length} onClick={paper.addNew}><Icon icon={Plus} />{t("new_product")}</Button>
       </div>

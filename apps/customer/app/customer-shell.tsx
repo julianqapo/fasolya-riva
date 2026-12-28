@@ -188,7 +188,7 @@ function MemberShell({ p }: { p: ShellProps }) {
             <Link key={tb.href} href={tb.href} className={`${styles.tab} ${on === tb.href ? styles.on : ""}`} data-help="tabs"
               aria-current={on === tb.href ? "page" : undefined}>
               {tb.href === "/account" && session?.profile && session.profile.photoChoice !== "none" ? <Avatar profile={session.profile} url={photoUrl} size="tab" /> : <Icon icon={tb.icon} size={25} />}
-              {p.t(tb.key)}
+              <span>{p.t(tb.key)}</span>
             </Link>
           ))}
         </nav>

@@ -49,10 +49,10 @@
 .warnText { color: var(--danger-text); font-size: 13px; padding: 8px 0; }
 .switchRow { flex: 1; min-width: 0; }
 .switchRow > :first-child { flex: 1; }
-.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
+.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
-.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
+.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 .legendWarn { margin-inline-start: auto; color: var(--danger-text); }
 /* the business's one "Print cancelled dishes" switch, at the reading end of the row (CANCEL TICKET RULE) */
@@ -64,7 +64,7 @@
 .hint { margin: 0; font-size: 13px; color: var(--text-secondary); }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
 @media (max-height: 500px) {
-  .legend { max-height: 96px; overflow-y: auto; overscroll-behavior: contain; }
+  .legend { padding: 4px 16px; max-height: 96px; overflow-y: auto; overscroll-behavior: contain; }
   .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
   .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
 }

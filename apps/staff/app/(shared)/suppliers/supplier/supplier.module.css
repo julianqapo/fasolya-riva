@@ -41,7 +41,7 @@
 .paid { color: var(--accent-secondary-text); } .paid .dot { background: var(--accent-secondary); }
 .open { color: var(--text-secondary); } .open .dot { background: var(--text-muted); }
 .badge { display: inline-flex; align-items: center; gap: 4px; justify-self: start; width: max-content; padding: 2px 8px; border-radius: 999px;
-  font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--bg-surface); }
+  font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--bg-canvas); }
 .badge.overdue { background: var(--accent-highlight-tint); }
 .badge.paid { background: var(--accent-secondary-tint); }
 /* a row in its state's colour; the chosen row keeps the table's own tint */
@@ -119,10 +119,10 @@
 .row:focus-visible, .pick:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .cancelled { opacity: 0.55; }
 .cancelled .amount { text-decoration: line-through; }
-.docIcon { flex: none; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; background: var(--bg-surface); color: var(--text-secondary); }
-.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
+.docIcon { flex: none; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; background: var(--bg-canvas); color: var(--text-secondary); }
+.acts { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border-hairline); }
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28) */
-.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
+.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 
 /* ===== the windows ===== */
@@ -171,7 +171,7 @@
   background: var(--bg-card); }
 .searchField { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
 .searchField > :last-child { flex: 1; min-width: 0; }
-.found { display: grid; gap: 8px; padding: 2px; max-height: clamp(120px, 26dvh, 280px); overflow: auto; overscroll-behavior: contain; }
+.found { display: grid; grid-auto-rows: max-content; align-content: start; gap: 8px; padding: 2px; max-height: clamp(120px, 26dvh, 280px); overflow: auto; overscroll-behavior: contain; }
 .found > * { flex-shrink: 0; }
 .pending { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--accent-highlight-tint);
   color: var(--accent-highlight-text); font-size: 13px; overflow-wrap: anywhere; }
@@ -188,7 +188,7 @@
 .newTag { flex: 1; font-size: 13px; font-weight: 600; color: var(--accent-primary); }
 /* two fields to a row when the window is wide enough, one column on very narrow phones so date/barcode never crush */
 .lineNew, .lineFields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-@container (min-width: 380px) {
+@container (min-width: 440px) {
   .lineNew, .lineFields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .lineNew > :first-child { grid-column: 1 / -1; }
 }
@@ -215,6 +215,7 @@
 .camLine { margin: 0; text-align: center; font-size: 13px; color: var(--text-secondary); }
 .camError { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
 @media (max-height: 500px) {
+  .legend { padding: 4px 16px; }
   .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
   .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
 }

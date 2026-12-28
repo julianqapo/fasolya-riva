@@ -20,7 +20,7 @@
   background-size: 1px 100%, 1px 100%, 100% 1px, 100% 1px; background-repeat: no-repeat;
   background-position: 33.333% 0, 66.667% 0, 0 33.333%, 0 66.667%; }
 .edControls { display: grid; gap: 12px; align-content: start; min-inline-size: 0; }
-.edTools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.edTools { display: flex; flex-wrap: wrap; gap: 16px 8px; align-items: center; }
 .edOther { position: relative; display: inline-flex; align-items: center; gap: 8px; min-block-size: 34px; padding-inline: 12px;
   margin-inline-start: auto; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-canvas);
   color: var(--text-primary); font-size: 14px; font-weight: 500; cursor: pointer;

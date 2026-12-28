@@ -33,6 +33,7 @@
 /* the orange part behind the chosen one's words; it slides to the next choice (Choice.tsx: layoutId) */
 .thumb { position: absolute; inset: 0; z-index: -1; border-radius: 7px; background: var(--accent-primary); box-shadow: var(--elev-1); }
 .seg .touch { min-height: 36px; }
+.seg:has(.touch) { row-gap: 16px; }
 /* a count after an option's words (Chat 1): a small accent pill */
 .count { flex: none; font-style: normal; font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px;
   background: var(--accent-primary); color: var(--on-accent-primary); }

@@ -20,13 +20,13 @@
 .listCount { font-size: 12px; color: var(--text-secondary); }
 /* edge to edge in the part's own colour, rows split by hairlines (owner, 2026-12-20: "same colour, the app should be consistent") */
 .inset { margin-inline: -16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); }
-.insetRow { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+.insetRow { width: 100%; min-height: 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .insetRow:active { transform: scale(0.99); }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.sel { background: var(--accent-primary-tint); }
-.rowText { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.rowText { flex: 1 1 120px; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .chev { display: grid; color: var(--text-muted); }
 /* the phone: one level at a time, sliding in */
 .level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -40,14 +40,15 @@
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; min-height: 44px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
-.key { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--text-secondary); }
+.key { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; color: var(--text-secondary); }
 .value { min-width: 0; text-align: end; overflow-wrap: anywhere; }
 .old { color: var(--text-muted); text-decoration: line-through; }
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
-.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
+.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 @media (max-height: 500px) {
+  .legend { padding: 4px 16px; }
   .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
   .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
 }
