@@ -52,13 +52,16 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
       return { base: cur.find((c) => c.isBase) ?? cur[0], rows, total: page.total, counts: page.counts, batches: Number(page.batches),
         value: num(page.value), costsSeen: page.costs_seen };
     },
-    // the newest `want` batches (100 a read: the shop PC's cap) and stock outs (50 a page, list_stock_outs), every read at
-    // once, and how many of each there are
+    // Live batches (item_left > 0) first in FEFO order — expired and soonest-expiring first, then oldest without expiry
+    // (sql/RULES.md: record_write_off; fn_place_order_line) — followed by depleted batches (item_left <= 0), newest first,
+    // 100 a read (the shop PC's cap), plus stock outs (50 a page, list_stock_outs), and how many of each there are.
     async product(idProduct, want = { batches: DETAIL_PAGE, outs: DETAIL_PAGE }) {
-      const [batchPages, batchTotal, outPages, cur] = await Promise.all([
+      const cols = "id, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency, inv_num, supplier:supplier!invoice_supplier_fkey(name))";
+      const [livePages, batchTotal, outPages, cur] = await Promise.all([
         Promise.all(reads(want.batches, PAGE).map((from) => rows<BatchRow[]>(client.from("product_finish")
-          .select("id, id_invoice, quantity, item_left, expiry_date, created_at, invoice:invoice!product_finish_invoice_fkey(id_currency, inv_num, supplier:supplier!invoice_supplier_fkey(name))")
-          .eq("id_product", idProduct).order("created_at", { ascending: false }).order("id", { ascending: false })
+          .select(cols).eq("id_product", idProduct).gt("item_left", 0)
+          .order("expiry_date", { ascending: true, nullsFirst: false })
+          .order("created_at", { ascending: true }).order("id", { ascending: true })
           .range(from, Math.min(from + PAGE, want.batches) - 1)))),
         rows<number | null>(client.from("product_finish").select("id", { count: "exact", head: true }).eq("id_product", idProduct)
           .then((r) => ({ data: r.count, error: r.error }))),
@@ -66,15 +69,26 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
           { p_id_product: idProduct, p_offset: offset }))),
         currencies(),
       ]);
+      const liveRows = once(livePages.flat());
+      const needEmpty = liveRows.length < want.batches && (batchTotal === null || liveRows.length < batchTotal)
+        ? want.batches - liveRows.length : 0;
+      const emptyPages = needEmpty > 0
+        ? await Promise.all(reads(needEmpty, PAGE).map((from) => rows<BatchRow[]>(client.from("product_finish")
+          .select(cols).eq("id_product", idProduct).lte("item_left", 0)
+          .order("created_at", { ascending: false }).order("id", { ascending: false })
+          .range(from, Math.min(from + PAGE, needEmpty) - 1))))
+        : [];
+      const batchRows = once([...liveRows, ...emptyPages.flat()]);
       // costs only through read_costs, one read per 100 batches (it takes at most 1000 ids); a login without the right sees
       // none (the stock still shows)
-      const costs = (await Promise.all(batchPages.filter((p) => p.length).map((p) => call<{ id: number; cost: number | string;
+      const costChunks = reads(batchRows.length, PAGE).map((from) => batchRows.slice(from, from + PAGE));
+      const costs = (await Promise.all(costChunks.filter((p) => p.length).map((p) => call<{ id: number; cost: number | string;
         cost_base: number | string; total_cost: number | string | null }[]>("read_costs", { p_kind: "batch", p_ids: p.map((b) => b.id) })
         .catch((e) => { if (errorCode(e) === "NO_PERMISSION") return []; throw e; })))).flat();
       const base = cur.find((c) => c.isBase) ?? cur[0];
       const cost = new Map(costs.map((c) => [c.id, c]));
       return {
-        batches: once(batchPages.flat()).map((b) => {
+        batches: batchRows.map((b) => {
           const c = cost.get(b.id);
           const q = Number(b.quantity);
           return { id: b.id, idInvoice: b.id_invoice, invoiceNumber: one(b.invoice)?.inv_num ?? null,
@@ -96,8 +110,9 @@ export function supabaseInventory(client: SupabaseClient, onLoginGone: (code: st
     async cancelMovement(requestKey, id, note) {
       await call("cancel_movement", { p_id_product_finish_movement: id, p_note: note?.trim() || null, p_request_key: requestKey });
     },
-    async correct(idBatch, quantity, totalCost, note) {
-      await call("correct_batch", { p_id_product_finish: idBatch, p_quantity: quantity, p_total_cost: totalCost, p_note: note?.trim() || null });
+    async correct(idBatch, quantity, totalCost, note, expiry) {
+      await call("correct_batch", { p_id_product_finish: idBatch, p_quantity: quantity, p_total_cost: totalCost, p_note: note?.trim() || null,
+        ...(expiry !== undefined ? { p_expiry_date: expiry, p_set_expiry: true } : {}) });
     },
     async removeBatch(idBatch) { await call("delete_unused_batch", { p_id_product_finish: idBatch }); },
   };

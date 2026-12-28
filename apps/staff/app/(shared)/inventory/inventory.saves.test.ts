@@ -137,3 +137,23 @@ test("a window keeps the product it was opened for: its name, its unit and the L
 test("a refusal leaves the fields open; only no answer locks them", () => {
   assert.match(logic, /else if \(what\) keys\.current\.failed\(what, c\); setFrozen\(keys\.current\.frozen\(\)\);/);
 });
+
+// sql/RULES.md (record_write_off): batches list live stock first (expired and soonest-expiring first, matching FEFO),
+// so opening a product auto-selects the expired/oldest live batch rather than the newest fresh delivery, and the Stock out
+// window identifies the exact batch it targets (invoice/source, date, expiry/expired warning, and quantity left).
+test("batches load live expired/soonest-expiring first and Stock out shows which batch is targeted", () => {
+  const svc = read("shared/services/supabase/inventory.ts");
+  const productFn = svc.slice(svc.indexOf("async product("), svc.indexOf("async setLowLimit("));
+  assert.match(productFn, /\.gt\("item_left", 0\)\s*\.order\("expiry_date", \{ ascending: true, nullsFirst: false \}\)/,
+    "live batches load first, expired and soonest-expiring at the top");
+  assert.match(productFn, /\.lte\("item_left", 0\)\s*\.order\("created_at", \{ ascending: false \}\)/,
+    "depleted batches follow newest first");
+  assert.match(logic, /w\.kind === "loss" && w\.batch\.isExpired \? "write_off" : "damaged"/,
+    "Stock out defaults to Expired when opened on an already-expired batch");
+  const windows = read("apps/staff/app/(shared)/inventory/inventory.windows.tsx");
+  const lossModal = windows.slice(windows.indexOf('open={w?.kind === "loss"}'), windows.indexOf('open={w?.kind === "movement"}'));
+  assert.match(lossModal, /batchLabel\(t, batch, language\)/, "Stock out shows the batch label (invoice/supplier or made here)");
+  assert.match(lossModal, /shortDay\(batch\.createdAt, language\)/, "Stock out shows when the batch was received");
+  assert.match(lossModal, /t\("expired_on"/, "Stock out highlights an expired batch");
+  assert.match(lossModal, /t\("expires"/, "Stock out shows expiry date when present");
+});

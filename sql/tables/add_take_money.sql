@@ -8,13 +8,14 @@
 -- -amount_in_base_currency
 -- -id_reversed_transaction
 -- -is_tip_payout
+-- -payment_method
 -- -note
 -- -created_at
 --
 -- EXISTS ON:     both, synced
 -- PURPOSE:       Cash put into the drawer (positive) or taken out (negative), always cash, e.g.
---                change money at opening, cash taken to the bank, tips handed to staff
---                (is_tip_payout). Append-only.
+--                change money at opening, cash taken to the bank; plus tips handed to staff
+--                (is_tip_payout = true), which may be cash, card or transfer (0444, TIP RULE). Append-only.
 -- USED BY:       drawer page (record_add_take_money: 'cash_drawer'; cancel_add_take_money:
 --                'cancel_cash_drawer'); drawer reports.
 -- RELATIONSHIPS:
@@ -29,9 +30,10 @@
 --     Type: bigint.
 --   -amount (numeric(19,3), never 0. positive = money put into the drawer, negative = money taken out. The app sets the sign from the Put / Take button, the user always types a positive number)
 --   -amount_in_base_currency (numeric(19,3), BASE currency. Filled by trg_<table>_fill_base, rounded (see ROUNDING RULE). The app never sends it.)
---   -id_reversed_transaction (nullable. if this row cancels a mistake, points to the original. Trigger fills id_currency, exchange_rate, id_staff and is_tip_payout from the original and sets amount = original.amount × -1, see REVERSAL RULE)
+--   -id_reversed_transaction (nullable. if this row cancels a mistake, points to the original. Trigger fills id_currency, exchange_rate, id_staff, is_tip_payout and payment_method from the original and sets amount = original.amount × -1, see REVERSAL RULE)
 --     Type: bigint.
 --   -is_tip_payout (boolean, NOT NULL, default false. true when this take-out is tip money handed to staff; it lowers business_summary.tips (TIP RULE). A cancellation row copies the original's.)
+--   -payment_method (payment_method ENUM: 'cash' | 'card' | 'transfer', NOT NULL, default 'cash'. Always 'cash' for drawer cash in/out; tip payouts (is_tip_payout = true) may be 'cash', 'card' or 'transfer' (0444). Only 'cash' rows move business_summary.balance (PAYMENT METHOD RULE). A cancellation row copies the original's.)
 --   note                     (text)
 --   created_at               (timestamptz)
 -- TRIGGERS:
@@ -51,6 +53,8 @@
 --   CHECK (amount <> 0)
 --   CHECK (is_tip_payout = false OR amount < 0 OR id_reversed_transaction IS NOT NULL)
 --     handing tips out takes money out; only its cancellation puts it back (TIP RULE).
+--   CHECK (payment_method = 'cash' OR is_tip_payout)
+--     cash in/out is always cash; only tip payouts (and their reversals) may be card or transfer (0444).
 --   UNIQUE (id_business, id_reversed_transaction)   -- a row can be cancelled only once
 --   FOREIGN KEY (id_business, id_reversed_transaction) REFERENCES add_take_money(id_business, id)
 --     per business: every local server starts ids at 1, so a global UNIQUE would
@@ -78,7 +82,7 @@
 --       original.amount_in_base_currency × -1.
 --
 --   Drawer cash in currency C =
---     SUM(add_take_money.amount WHERE id_currency = C)
+--     SUM(add_take_money.amount WHERE id_currency = C AND payment_method = 'cash')
 --   + SUM(reservation_transaction.amount WHERE id_currency = C
 --         AND type IN ('payment','refund','debt_payment','tip','overpayment') AND payment_method = 'cash')
 --   - SUM(expenditure.amount WHERE id_currency = C AND payment_method = 'cash')
@@ -98,6 +102,7 @@ CREATE TABLE public.add_take_money (
   amount_in_base_currency numeric(19,3)         NOT NULL,
   id_reversed_transaction bigint         NULL,
   is_tip_payout           boolean        NOT NULL DEFAULT false,
+  payment_method          public.payment_method NOT NULL DEFAULT 'cash',
   note                    text           NULL,
   created_at              timestamptz    NOT NULL DEFAULT pg_catalog.now(),
   CONSTRAINT add_take_money_pkey PRIMARY KEY (id_business, id),
@@ -113,6 +118,7 @@ CREATE TABLE public.add_take_money (
   CONSTRAINT add_take_money_base_sign_check CHECK (
     (amount >= 0 AND amount_in_base_currency >= 0) OR (amount < 0 AND amount_in_base_currency <= 0)),
   CONSTRAINT add_take_money_tip_check CHECK (NOT is_tip_payout OR amount < 0 OR id_reversed_transaction IS NOT NULL),
+  CONSTRAINT add_take_money_method_check CHECK (payment_method = 'cash' OR is_tip_payout),
   -- *_finite: a real number. NaN orders above every number, so it passes every "> 0" check (REQUEST VALIDATION RULE)
   CONSTRAINT add_take_money_exchange_rate_finite CHECK (exchange_rate <> 'NaN'::numeric AND exchange_rate <> 'Infinity'::numeric AND exchange_rate <> '-Infinity'::numeric)
 );

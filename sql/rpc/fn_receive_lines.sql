@@ -25,7 +25,7 @@
 --            new product's section FOR SHARE, then the batches (their triggers lock the invoice): business → product →
 --            menu section → batch → invoice, the rule's order
 -- CHECKS:    the shape of every line before anything is read: an object of only the keys above, a known product or a new
---            one (never both), numbers as numbers, an expiry that is a day (INVALID_VALUE); quantity above 0 and total 0 or
+--            one (never both), numbers as numbers, an expiry that is a day (INVALID_VALUE) in 2000–2199 (EXPIRY_INVALID, 0446); quantity above 0 and total 0 or
 --            more (NEGATIVE_VALUE); NUMBER LIMIT RULE (fn_check_quantity, fn_check_amount); a new product needs
 --            'manage_menu' (NO_PERMISSION), a name of the four languages filled in one (INVALID_VALUE, NAME_REQUIRED), the
 --            unit piece, kilo or litre (INVALID_VALUE, UNIT RULE, 0366) and a
@@ -38,7 +38,7 @@
 --            product and product_finish
 -- CALLED BY: create_invoice_with_stock, receive_stock_lines
 -- ACCESS:    internal, never granted. SET search_path = ''.
--- ERRORS:    INVALID_VALUE, NEGATIVE_VALUE, QUANTITY_DECIMALS, NUMBER_TOO_BIG, AMOUNT_DECIMALS, NO_PERMISSION, NAME_REQUIRED,
+-- ERRORS:    INVALID_VALUE, EXPIRY_INVALID (0446), NEGATIVE_VALUE, QUANTITY_DECIMALS, NUMBER_TOO_BIG, AMOUNT_DECIMALS, NO_PERMISSION, NAME_REQUIRED,
 --            NOT_FOUND, PRODUCT_IS_PREPARED, BARCODE_INVALID, BARCODE_TAKEN, PRODUCT_HAS_BARCODE, SUPPLIER_REMOVED and
 --            SUBSCRIPTION_EXPIRED (by the tables)
 
@@ -100,6 +100,9 @@ BEGIN
       END IF;
       IF v_bad THEN
         PERFORM public.fn_raise('INVALID_VALUE', pg_catalog.format('line %s: the expiry is a day, YYYY-MM-DD', i), 'invoice', p_id_invoice);
+      END IF;
+      IF v_d NOT BETWEEN DATE '2000-01-01' AND DATE '2199-12-31' THEN
+        PERFORM public.fn_raise('EXPIRY_INVALID', pg_catalog.format('line %s: an expiry day from 2000 to 2199', i), 'invoice', p_id_invoice);
       END IF;
     END IF;
     IF e ->> 'barcode' IS NOT NULL AND e ->> 'barcode' !~ '^[0-9A-Za-z._-]{3,64}$' THEN

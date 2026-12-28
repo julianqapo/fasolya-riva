@@ -103,6 +103,10 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
               <Choice label={t("what")} value={s.form.way} data-help="cash-way" touch={touch} fill hideLabel={compact} onPick={(v) => s.setForm("way", v)}
                 options={[{ id: "in", label: t("way.in"), icon: ArrowDownToLine }, { id: "out", label: t("way.out"), icon: ArrowUpFromLine },
                   { id: "tips", label: t("way.tips"), icon: HandCoins }]} />
+              <Reveal show={s.form.way === "tips"} gap={12}>
+                <Choice label={t("paid_by")} value={s.form.method} data-help="cash-method" touch={touch} fill hideLabel={compact} onPick={(v) => s.setForm("method", v)}
+                  options={METHODS.map((m) => ({ id: m.id, label: t(`method.${m.id}`), icon: m.icon }))} />
+              </Reveal>
               {!compact && <p className={styles.hint}>{t(`way_hint.${s.form.way}`)}</p>}
               {drawerNow && <div className={styles.fact}><span>{t(s.form.way === "tips" ? "tips_now" : "drawer_now")}</span>
                 <strong className="numeric">{money(s.form.way === "tips" ? drawerNow.tips : drawerNow.balance, drawerNow.currency, language)}</strong></div>}
@@ -125,7 +129,7 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
             <div className={styles.fact}><span>{t("amount")}</span><strong className="numeric">
               {w.kind === "cancel_expense" ? money(w.expense.amount, w.expense.currency, language) : money(Math.abs(w.move.amount), w.move.currency, language)}</strong></div>
             <Input label={t("why_optional")} touch={touch} maxLength={200} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />
-            <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("cancel_warning")}</p>
+            <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t(w.kind === "cancel_cash" && w.move.method !== "cash" ? "cancel_warning_tips_non_cash" : "cancel_warning")}</p>
             <Problem t={t} code={s.problem} />
           </div>
         )}

@@ -35,8 +35,9 @@
 --                   to staff (TIP RULE): SUM of the native amount of 'tip' rows (any payment
 --                   method) plus add_take_money rows with is_tip_payout = true (negative), in
 --                   this currency. Never below 0 (trg_business_summary_no_negative_tips).)
---     Why apart from balance: tips are the staff's money. balance still counts cash tips,
---     because the cash is in the drawer; tips says how much of it belongs to the staff.
+--     Why apart from balance: tips are the staff's money (collected by cash, card or transfer).
+--     balance counts only cash tips and cash tip payouts, because only cash is physically in the
+--     drawer; card and transfer tips and tip payouts move tips only (0444, TIP RULE).
 --   -debt          (numeric(19,3) cache, THIS ROW'S currency. NEVER written by the app.
 --                   written ONLY by fn_business_summary_recompute.
 --                   truth = SUM(business_supplier_summary.total_due
@@ -106,7 +107,7 @@
 --              d_customer_debt (BASE, base row) = amount_in_base_currency if type = 'debt',
 --                          - amount_in_base_currency if type IN ('debt_payment','debt_write_off')
 --           C: d_balance = - amount, if type IN ('payment','refund') AND payment_method = 'cash'
---           D: d_balance = amount;  d_tips = amount, if is_tip_payout
+--           D: d_balance = amount, if payment_method = 'cash';  d_tips = amount, if is_tip_payout
 --           E: d_balance = - amount, if payment_method = 'cash'
 --         A cancellation row has the opposite sign of the row it cancels, so its delta undoes
 --         that row exactly. Nothing is updated when every delta is 0 (e.g. a card payment).

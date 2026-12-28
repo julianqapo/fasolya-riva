@@ -268,6 +268,7 @@
   "field.password_changed": "وشەی نهێنی گۆڕا",
   "field.phone_number": "تەلەفۆن",
   "field.inv_num": "ژمارەی پسوولە",
+  "field.expiry_date": "بەرواری بەسەرچوون",
   "value.unit.portion": "بەش",
   "value.unit.piece": "دانە",
   "value.unit.kg": "کیلۆگرام",

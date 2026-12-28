@@ -125,9 +125,10 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     (`disconnect_local_server`, owner's email login, 0409): it removes the PC from the business and cuts off its printing and
     tablet relay immediately, while reminding the owner to tap **Sign out this PC** on the PC's setup page to erase its local
     files too. Beside it, **Switch to the shop PC** opens its window: the cloud stops taking
-    orders while the PC copies the business, then staff work on the PC's address (request_mode_switch); off until the owner's
-    POS login is set. Example: Ali sets up the new mini-PC at 09:10; Riva, at home, sees "Ali asked 09:10", approves, then
-    switches; ten minutes later the restaurant works on the PC even with the internet down. On the shop PC's own address the
+    orders while the PC copies the business, warns not to switch while operating and to finish all open bills and waiting
+    orders first (outside opening hours), then staff work on the PC's address (request_mode_switch); off until the owner's
+    POS login is set (the page's help step 4 says the same). Example: Ali sets up the new mini-PC at 09:10; Riva, at home, sees "Ali asked 09:10", approves, then
+    switches outside opening hours; ten minutes later the restaurant works on the PC even with the internet down. On the shop PC's own address the
     card says to do this on the cloud address (CLOUD_ONLY).
     While that switch is still going on, **Go back to the cloud** opens its window (red): the switch stops and the cloud takes
     orders again at once; what was ordered on the PC since then is lost and entered again here, and the PC must be approved
@@ -140,7 +141,9 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
     RULE point 11, 0307). Why: a payment finishing in the middle of a move reached no bill. Example: Sara is on ZainCash's page
     when Riva taps Move back to the cloud; her 18,000 lands on table 4's bill first, then the shop locks.
     On a business working on its shop PC, **Move back to the cloud** opens its window (red: from then
-    on the shop needs the internet to take orders): the PC sends every change still waiting; orders pause for a few minutes at the end;
+    on the shop needs the internet to take orders): the PC sends every change still waiting, then the cloud takes over;
+    a warning instructs not to move while operating and to finish all open bills and waiting orders first, outside opening
+    hours (the page's help shows the same warning);
     then staff log in again at the same address and the PC keeps printing (request_mode_switch('cloud'), the owner's email
     login; SYNC BARRIER, AFTER THE MOVE). It stays open
     on the view-only cloud address: the owner can ask only there. Example: Riva stops using her shop PC at 23:00; her last

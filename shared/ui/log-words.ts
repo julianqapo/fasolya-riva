@@ -19,7 +19,7 @@ export const FIELDS = ["amount", "price", "total", "total_cost", "quantity", "no
   "printer", "paper_mm",
   // 2026-12-07: these showed their database names ("booked for", "settled") in English on every screen
   "booked_for", "settled", "order_type", "language", "unit", "is_prepared", "is_discharged", "number", "password_changed", "phone_number",
-  "inv_num"];
+  "inv_num", "expiry_date"];
 /** Internal row numbers, whole rows and file paths are left out of a change's detail (the currency is shown by its code). */
 export const HIDDEN_FIELD = (k: string) => k === "old_value" || k === "new_value" || k === "reversed_by" || k === "cloud_path" || k === "local_path"
   || (k.startsWith("id_") && k !== "id_currency");

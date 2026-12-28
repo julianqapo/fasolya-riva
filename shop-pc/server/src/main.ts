@@ -124,7 +124,8 @@ process.on("unhandledRejection", (e) => failed("a background job", e));
 // the sync worker a change was queued
 let lifecycle: Lifecycle | null = null;
 // the PC's clock against the cloud's (clock.ts, LOCAL CLOCK RULE)
-const clock = config.cloudUrl ? startClock({ cloudUrl: config.cloudUrl, file: join(config.dataDir, "last-time"), onChange: () => lifecycle?.clockChanged(),
+const clock = config.cloudUrl ? startClock({ cloudUrl: config.cloudUrl, file: join(config.dataDir, "last-time"),
+  onChange: () => lifecycle?.clockChanged(), onTrusted: () => lifecycle?.clockTrusted(),
   correct: installed && process.platform === "win32" ? () => runCommand("w32tm.exe", ["/resync", "/rediscover"]) : undefined,
   warn: async (here, real) => { const id = pairing?.identity(); if (id) await logClockDrift(db, id.id_business, here, real); return !!id; } }) : null;
 /** The time staff logins and this PC's own cloud logins are judged with, in seconds: right also while the PC's clock is not (clock.ts, point 5). */
@@ -159,7 +160,8 @@ const cloud = cloudAs("server"), syncCloud = cloudAs("sync");
 const zone = createBusinessZone({ adminUrl: config.adminDbUrl, cloud });   // for the tickets
 // the cloud's time also while this PC's clock is wrong (clock.ts): the approval time it gives the cloud, and the 12 hours it
 // looks back over, are on the cloud's clock (the audit's 11, 2026-12-14)
-const orders = cloud ? createOrders({ db, cloud, now: () => new Date(clock?.loginNow() ?? Date.now()) }) : undefined;
+const orders = cloud ? createOrders({ db, cloud, now: () => new Date(clock?.loginNow() ?? Date.now()),
+  onStuckChange: (id_business) => live.deliver({ id_business, table: "reservation_order_pending", op: "UPDATE" }) }) : undefined;
 // a hybrid tablet's push sign-up, passed on for the staff member this PC checked (push.ts)
 const push = cloud ? createPushRelay({ db, cloud }) : undefined;
 // a hybrid tablet's debt requests, passed on to the cloud, and the cloud's answers for closing a bill (debts.ts)
@@ -179,6 +181,7 @@ const printers = createPrinters({ helperDir: join(config.dataDir, "usb-printing"
 if (pairing && cloud && syncCloud) {
   lifecycle = startLifecycle({ db, dbUrl: config.dbUrl, adminUrl: config.adminDbUrl, migrationsDir: config.migrationsDir, pairing, cloud, syncCloud,
     version: config.version,
+    clockTrusted: clock ? () => clock.trusted() : undefined,
     send: printers.send, zone, photos: photoStore, onCloudChange: (c) => live.deliver(c),
     onOlder: () => void updates?.check(),
     onOtherBusiness: () => { console.log("this PC serves another business now: starting the program again for it"); void stop(SWAP); },

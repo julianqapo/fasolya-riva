@@ -271,6 +271,7 @@
   "field.password_changed": "Password changed",
   "field.phone_number": "Phone",
   "field.inv_num": "Invoice number",
+  "field.expiry_date": "Expiry date",
   "value.unit.portion": "Portion",
   "value.unit.piece": "Piece",
   "value.unit.kg": "Kilogram",

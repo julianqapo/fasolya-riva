@@ -9,10 +9,10 @@ export type ExpenseType = { id: number; name: string };
 /** An expense. `cancelled`: a reversal row undid it (the reversal rows themselves are left out). */
 export type Expense = { id: number; idType: number; amount: number; currency: Currency; method: PaymentMethod; recipient: string | null;
   note: string | null; cancelled: boolean; createdAt: Date };
-/** Cash in the drawer in one currency, and how much of it is the staff's tips. */
+/** Cash in the drawer in one currency, and the staff's tips not yet handed out in that currency (cash, card or transfer). */
 export type Drawer = { currency: Currency; balance: number; tips: number };
-/** Cash put in (amount > 0) or taken out (< 0); a tip payout is tips handed to staff. */
-export type CashMove = { id: number; amount: number; currency: Currency; isTipPayout: boolean; note: string | null; cancelled: boolean; createdAt: Date };
+/** Cash put in (amount > 0) or taken out (< 0), always cash; a tip payout (isTipPayout) may be cash, card or transfer (0444). */
+export type CashMove = { id: number; amount: number; currency: Currency; isTipPayout: boolean; method: PaymentMethod; note: string | null; cancelled: boolean; createdAt: Date };
 
 export type ExpensesData = { base: Currency; currencies: Currency[]; types: ExpenseType[]; drawer: Drawer[]; moves: CashMove[] };
 
@@ -41,8 +41,9 @@ export interface ExpensesDb {
   /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, INSUFFICIENT_FUNDS, NOT_FOUND, REQUEST_KEY_REUSED. The same
    *  key again ("Try again" after a lost reply) returns the first result instead of ALREADY_CANCELLED (0248). */
   cancelExpense(requestKey: string, id: number, note: string): Promise<void>;
-  /** amount > 0 puts cash in, < 0 takes it out. Errors: INVALID_VALUE (0, or tips put in), INSUFFICIENT_FUNDS, TIPS_EXCEEDED. */
-  moveCash(requestKey: string, amount: number, idCurrency: number, isTipPayout: boolean, note: string | null): Promise<void>;
+  /** amount > 0 puts cash in, < 0 takes it out (always cash); tip payouts may be cash, card or transfer (default "cash").
+   *  Errors: INVALID_VALUE (0, tips put in, or non-tip non-cash), INSUFFICIENT_FUNDS (cash), TIPS_EXCEEDED. */
+  moveCash(requestKey: string, amount: number, idCurrency: number, isTipPayout: boolean, note: string | null, method?: PaymentMethod): Promise<void>;
   /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, NOT_FOUND, REQUEST_KEY_REUSED. The same
    *  key again ("Try again" after a lost reply) returns the first result instead of ALREADY_CANCELLED (0248). */
   cancelCash(requestKey: string, id: number, note: string): Promise<void>;

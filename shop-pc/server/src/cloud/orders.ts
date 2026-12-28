@@ -17,9 +17,12 @@
 //   Between 2 and 3 the reply can be lost, or the power cut: the cloud says approved and the bill has nothing. The APPROVAL
 //   CHECK (every 5 minutes and on each reconnection) and the waiter's next Accept compare the two databases: each dish the cloud
 //   approved in the last 12 hours that has no line here goes on the bill. A line staff cancelled counts as placed, so it never
-//   comes back (ONE LINE PER APP DISH, 0265). One this database then refuses (the table's bill closed meanwhile) shows on the
-//   Online orders page as "not on a bill", for 12 hours. Nothing is remembered outside the databases (owner, 2026-12-09;
-//   replaced: a file, app-order-accepting.json, then the program's memory, which a restart lost).
+//   comes back (ONE LINE PER APP DISH, 0265). While Steps 1–3 run, a per-product lock on this PC serializes those product ids
+//   with local table sales (`send_order`), price/menu edits (`set_product_price`, `update_product`), and other approvals, so
+//   another tablet cannot grab the last unit during the split-second cloud call. If the bill still permanently refuses a dish
+//   (e.g. closed table or sold out after a lost reply), it shows on the Online orders page as "not on a bill" for 12 hours and
+//   is NOT retried while it stays stuck, so returning stock never silently resurrects an old handled order. Nothing is remembered
+//   outside the databases (owner, 2026-12-09; replaced: a file, app-order-accepting.json, then the program's memory, which a restart lost).
 //   reads of reservation_order_pending and customer → passed on to the cloud, after the same permission the cloud's own
 //     staff policy needs (DELIVERY READ RULE; customer_staff_read), limited to this PC's business.
 // The PC answers one business only (BUSINESS ISOLATION RULE): the tablet's login, the device token and every read are that one.
@@ -53,8 +56,8 @@ export const CLOUD_TABLES = new Set(["reservation_order_pending", "customer"]);
 const JOINABLE = new Set(["product", "reservation", "place"]);
 const READ_PARAMS = new Set(["select", "order", "limit", "offset", "or"]);
 const APPROVE = "SELECT public.approve_online_order($1, $2, $3::jsonb, $4::public.order_type, $5::uuid, $6, $7, $8, $9) AS r";
-/** The cloud's approved dishes are compared this far back; a dish the bill keeps refusing is shown, and tried again, this
- *  long; then the customer is long gone. */
+/** The cloud's approved dishes are compared this far back; a dish the bill permanently refused is shown as a conflict card
+ *  this long without being retried, then the customer is long gone. */
 const STUCK_FOR_MS = 12 * 60 * 60_000;
 /** Undoes the TRY (step 1) after its checks passed. */
 const UNDO = Symbol("undo");
@@ -74,15 +77,51 @@ export class OrderError extends Error {
 const say = (m: string) => console.log(`app orders: ${m}`);
 /** A refusal of the database itself (a 5-character SQLSTATE), not a database that did not answer. */
 const refusedByDb = (e: unknown) => { const c = (e as { code?: unknown }).code; return typeof c === "string" && c.length === 5; };
+/** Transient PostgreSQL SQLSTATE classes (connection, deadlock/serialization, resource limits, lock wait, statement timeout /
+ *  shutdown, system I/O): never a permanent dish conflict, always retried on the next check. */
+const TRANSIENT_SQLSTATE = /^(08|40|53|55|57|58)/;
+/** A permanent bill refusal (closed bill, sold out, price changed): shown as a dish conflict, never retried while stuck, and
+ *  never holds a move. SYNC_LOCKDOWN (0443) and transient PostgreSQL failures are temporary, never dish conflicts. */
+const permanentBillRefusal = (e: unknown) =>
+  refusedByDb(e) && !TRANSIENT_SQLSTATE.test((e as { code: string }).code) && codeOf(e) !== "SYNC_LOCKDOWN";
 
 /** now: the right time (the program gives clock.ts's, the cloud's while this PC's clock is wrong). Why: approved_at goes to the
  *  cloud and the APPROVAL CHECK compares it with the cloud's own times, so this PC's wrong clock would date the approval wrong
  *  and look over the wrong 12 hours (the audit's 11, 2026-12-14). Example: the PC 20 minutes behind dated Sara's 21:00 order
  *  20:40, and a gift wish approved at 00:10 on the 1st counted for the month before. */
-export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Date }) {
+export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Date; onStuckChange?: (idBusiness: number) => void }) {
   const now = deps.now ?? (() => new Date());
   const busy = new Map<string, Promise<unknown>>();   // one answer per order at a time on this PC (two tablets, a retry, the check)
   const stuck = new Map<string, Stuck[]>();
+  // Per-product lock queue on this PC: serializes Steps 1–3 of an online approval with local table sales (`send_order`),
+  // price/menu edits (`set_product_price`, `update_product`), and other approvals touching the SAME product id(s), so another
+  // tablet cannot grab the last unit during the split-second cloud call. Always acquired in ascending id order (deadlock-free).
+  const productLocks = new Map<number, Promise<unknown>>();
+
+  /** Runs `run` while holding exclusive in-process locks on every valid product id in `ids` (sorted ascending, deduplicated).
+   *  Unrelated products never wait; empty `ids` runs immediately; every lock is released in `finally`. */
+  async function withProducts<T>(ids: readonly number[], run: () => Promise<T>): Promise<T> {
+    const sorted = [...new Set(ids.filter((id) => Number.isSafeInteger(id) && id > 0))].sort((a, b) => a - b);
+    if (!sorted.length) return run();
+    const releases: (() => void)[] = [];
+    try {
+      for (const id of sorted) {
+        const prev = productLocks.get(id);
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        const tail = (prev ?? Promise.resolve()).then(() => gate);
+        productLocks.set(id, tail);
+        releases.push(() => {
+          release();
+          if (productLocks.get(id) === tail) productLocks.delete(id);
+        });
+        if (prev) await prev;
+      }
+      return await run();
+    } finally {
+      for (let i = releases.length - 1; i >= 0; i--) releases[i]();
+    }
+  }
 
   /** One answer per order at a time, whoever asks: the tablets and the check. */
   const serial = <T>(group: string, run: () => Promise<T>): Promise<T> => {
@@ -154,27 +193,44 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
   /** Step 3: the dishes on the bill; a retry adds nothing twice (approve_online_order, RETRY). */
   const putOn = (claims: object, inputs: unknown[]) => asPc<{ id_reservation: number; approved: number[] }>(claims, APPROVE, inputs);
 
-  /** One order: each dish the cloud approved in the last STUCK_FOR_MS that has no line here goes on a bill now, as the staff
-   *  member who approved it. Throws when the cloud cannot be read or the database refuses (shown as stuck, tried again at the
-   *  next look). */
-  async function finish(biz: number, group: string) {
+  /** One order: each dish the cloud approved in the last STUCK_FOR_MS that has no line here and was not already refused goes
+   *  on a bill now, as the staff member who approved it. A dish the bill already permanently refused stays in `stuck` as a
+   *  conflict card for STUCK_FOR_MS and is never retried, so returning stock never silently resurrects an old handled order.
+   *  Throws when the cloud cannot be read or the database refuses a newly tried dish. */
+  async function finish(biz: number, group: string, notify = false) {
     const rows = await readGroup(biz, group);
     const approved = rows.filter((r) => r.status === "approved" && r.approved_at !== null
       && now().getTime() - Date.parse(r.approved_at) <= STUCK_FOR_MS);
     const placed = await placedOf(biz, approved.map((r) => r.id));
     const missing = approved.filter((r) => !placed.has(r.id));
-    stuck.delete(group);
-    let result: { id_reservation: number; approved: number[] } | null = null, failed: unknown = null;
-    for (const staff of new Set(missing.map((r) => r.id_staff_approved))) {
-      const mine = missing.filter((r) => r.id_staff_approved === staff);
+    const prevById = new Map((stuck.get(group) ?? []).map((s) => [s.row.id, s]));
+    const kept: Stuck[] = [];
+    const toPlace: Pending[] = [];
+    for (const row of missing) {
+      const was = prevById.get(row.id);
+      if (was) kept.push({ group, row, at: was.at });
+      else toPlace.push(row);
+    }
+    if (kept.length) stuck.set(group, kept);
+    else stuck.delete(group);
+    let result: { id_reservation: number; approved: number[] } | null = null, failed: unknown = null, addedStuck = false;
+    for (const staff of new Set(toPlace.map((r) => r.id_staff_approved))) {
+      const mine = toPlace.filter((r) => r.id_staff_approved === staff);
       try {
-        result = await putOn({}, await inputsFor(biz, Number(staff), mine, rows));
+        result = await withProducts(mine.map((r) => Number(r.id_product)), async () =>
+          putOn({}, await inputsFor(biz, Number(staff), mine, rows)));
         say(`order ${group}: approved on the cloud, now on bill #${result.id_reservation}`);
       } catch (e) {
-        if (refusedByDb(e)) stuck.set(group, [...stuck.get(group) ?? [], ...mine.map((row) => ({ group, row, at: Date.parse(row.approved_at!) }))]);
-        failed ??= e;
+        // permanent bill refusal -> conflict card, never retried; SYNC_LOCKDOWN / transient DB errors stay un-stuck so the move
+        // waits and the next check retries them (0443)
+        if (permanentBillRefusal(e)) {
+          stuck.set(group, [...stuck.get(group) ?? [], ...mine.map((row) => ({ group, row, at: Date.parse(row.approved_at!) }))]);
+          addedStuck = true;
+        }
+        if (failed === null || (permanentBillRefusal(failed) && !permanentBillRefusal(e))) failed = e;
       }
     }
+    if (addedStuck && notify) deps.onStuckChange?.(biz);
     if (failed !== null) throw failed;
     return result;
   }
@@ -199,7 +255,7 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
 
   async function answer(claims: Claims, biz: number, group: string, rejected: { id: number; reason: string }[]) {
     // an earlier Accept of this order the cloud approved while the bill never got it: finished first
-    const earlier = await finish(biz, group);
+    const earlier = await finish(biz, group, true);
 
     // 0. FETCH: the rows themselves, from the cloud; nothing about the order comes from the tablet
     const rows = await readGroup(biz, group);
@@ -222,53 +278,66 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
       return { rejected: [...rejectedIds] };
     }
 
-    // 1. TRY here: the bill's own checks answer before the customer is told anything; nothing is saved
-    const f = ticked[0];
-    try {
-      await tryOn(claims, await inputsFor(biz, claims.id_staff, ticked, rows));
-    } catch (e) {
-      // a refusal of the database is logged like any failed call (WHO LOGS A FAILED ACTION)
-      if (refusedByDb(e)) {
-        await logFailedCall(deps.db, "approve_online_order", { p_order_group: group, p_lines: ticked.map((r) => r.id) }, claims, e as DbFailure)
-          .catch(() => undefined);
+    // Hold per-product locks across Steps 1–3 so no local table sale (`send_order`), price/menu edit, or second online
+    // approval for the same product(s) can grab the last unit between Step 1's check and Step 3's save.
+    return withProducts(ticked.map((r) => Number(r.id_product)), async () => {
+      // 1. TRY here: the bill's own checks answer before the customer is told anything; nothing is saved
+      const f = ticked[0];
+      try {
+        await tryOn(claims, await inputsFor(biz, claims.id_staff, ticked, rows));
+      } catch (e) {
+        // a refusal of the database is logged like any failed call (WHO LOGS A FAILED ACTION)
+        if (refusedByDb(e)) {
+          await logFailedCall(deps.db, "approve_online_order", { p_order_group: group, p_lines: ticked.map((r) => r.id) }, claims, e as DbFailure)
+            .catch(() => undefined);
+        }
+        // the order's own bill (the table, or a wish's wisher) is closed here: nobody is left to serve it, so it ends now (GIFT
+        // WISH RULE step 4, BILL CLOSED, ORDERS WAITING). A closed gifter's bill is left to the cloud, which opens the wish again
+        // when that bill arrives (GIFT WISH RULE step 5). Only the order's own bill: the accepted dishes' bill closing a moment ago
+        // ends nothing, the next Accept makes a new one.
+        if (codeOf(e) === "BILL_CLOSED" && f.id_reservation !== null && await billClosed(claims, f.id_reservation)) {
+          await setStatus(waiting.map((r) => ({ id: r.id, status: "expired" }))).catch(() => undefined);
+        }
+        throw e;
       }
-      // the order's own bill (the table, or a wish's wisher) is closed here: nobody is left to serve it, so it ends now (GIFT
-      // WISH RULE step 4, BILL CLOSED, ORDERS WAITING). A closed gifter's bill is left to the cloud, which opens the wish again
-      // when that bill arrives (GIFT WISH RULE step 5). Only the order's own bill: the accepted dishes' bill closing a moment ago
-      // ends nothing, the next Accept makes a new one.
-      if (codeOf(e) === "BILL_CLOSED" && f.id_reservation !== null && await billClosed(claims, f.id_reservation)) {
-        await setStatus(waiting.map((r) => ({ id: r.id, status: "expired" }))).catch(() => undefined);
+
+      // 2. CLOUD: each only if still waiting. A reply lost on the way back is finished by the APPROVAL CHECK (finish)
+      const after = await setStatus([...ticked.map((r) => ({ id: r.id, status: "approved", id_staff: claims.id_staff, approved_at: now().toISOString() })),
+        ...rejectItems]);
+      const approved = ticked.filter((r) => after.some((a) => a.id === r.id && a.status === "approved"));
+      // why a ticked dish was not approved a moment ago, each with its own code (CLEAR ERRORS): the customer cancelled it, it
+      // ran out of time, or another tablet answered it. Example: an order expires as Accept is tapped; the waiter must not be
+      // told the customer cancelled it.
+      const missed = ticked.filter((r) => !approved.includes(r)).map((r) => after.find((a) => a.id === r.id)?.status);
+      const why = missed.includes("cancelled") ? "CUSTOMER_CANCELLED" : missed.includes("expired") ? "ORDER_EXPIRED" : "ORDER_NOT_PENDING";
+      // never on the bill, nothing cooked
+      if (!approved.length) {
+        throw new OrderError(409, why, `${why}: none of it was approved just now; it is not on the bill`);
       }
-      throw e;
-    }
 
-    // 2. CLOUD: each only if still waiting. A reply lost on the way back is finished by the APPROVAL CHECK (finish)
-    const after = await setStatus([...ticked.map((r) => ({ id: r.id, status: "approved", id_staff: claims.id_staff, approved_at: now().toISOString() })),
-      ...rejectItems]);
-    const approved = ticked.filter((r) => after.some((a) => a.id === r.id && a.status === "approved"));
-    // why a ticked dish was not approved a moment ago, each with its own code (CLEAR ERRORS): the customer cancelled it, it
-    // ran out of time, or another tablet answered it. Example: an order expires as Accept is tapped; the waiter must not be
-    // told the customer cancelled it.
-    const missed = ticked.filter((r) => !approved.includes(r)).map((r) => after.find((a) => a.id === r.id)?.status);
-    const why = missed.includes("cancelled") ? "CUSTOMER_CANCELLED" : missed.includes("expired") ? "ORDER_EXPIRED" : "ORDER_NOT_PENDING";
-    // never on the bill, nothing cooked
-    if (!approved.length) {
-      throw new OrderError(409, why, `${why}: none of it was approved just now; it is not on the bill`);
-    }
-
-    // 3. BILL here: only what the cloud approved
-    let result: { id_reservation: number; approved: number[] };
-    try {
-      result = await putOn(claims, await inputsFor(biz, claims.id_staff, approved, rows));
-    } catch (e) {
-      // the cloud said approved, the bill refused (sold out in the second between): the card, and the check tries again
-      if (refusedByDb(e)) stuck.set(group, approved.map((row) => ({ group, row, at: Date.now() })));
-      throw e;
-    }
-    if (approved.length < ticked.length) {
-      throw new OrderError(409, why, `${why}: part of it was not approved just now; the rest is on bill #${result.id_reservation}`);
-    }
-    return { ...result, rejected: [...rejectedIds] };
+      // 3. BILL here: only what the cloud approved
+      let result: { id_reservation: number; approved: number[] };
+      try {
+        result = await putOn(claims, await inputsFor(biz, claims.id_staff, approved, rows));
+      } catch (e) {
+        // the cloud said approved, the bill refused: show the conflict card and never retry while stuck;
+        // SYNC_LOCKDOWN and transient DB errors are temporary, never dish conflicts (0443)
+        if (permanentBillRefusal(e)) {
+          const prev = stuck.get(group) ?? [];
+          const add = approved.filter((row) => !prev.some((s) => s.row.id === row.id))
+            .map((row) => ({ group, row, at: now().getTime() }));
+          if (add.length) {
+            stuck.set(group, [...prev, ...add]);
+            deps.onStuckChange?.(biz);
+          }
+        }
+        throw e;
+      }
+      if (approved.length < ticked.length) {
+        throw new OrderError(409, why, `${why}: part of it was not approved just now; the rest is on bill #${result.id_reservation}`);
+      }
+      return { ...result, rejected: [...rejectedIds] };
+    });
   }
 
   async function billClosed(claims: Claims, id: number) {
@@ -277,6 +346,9 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
   }
 
   return {
+    /** Serializes local RPCs (`send_order`, `set_product_price`, `update_product`) with in-flight hybrid online approvals on
+     *  the same product id(s), in ascending id order so unrelated products never wait and multi-item calls never deadlock. */
+    withProducts,
     /** approve_online_order_cloud on this PC: one order at a time, whatever tablet asks. */
     async approve(claims: Claims, body: Record<string, unknown>) {
       const biz = business(claims);
@@ -323,17 +395,18 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
       const groups = new Set(approved.filter((r) => !placed.has(r.id)).map((r) => r.order_group));
       let failed: unknown = null;
       for (const group of groups) {
-        try { await serial(group, () => finish(biz, group)); } catch (e) { if (failed === null || (refusedByDb(failed) && !refusedByDb(e))) failed = e; }
+        try { await serial(group, () => finish(biz, group)); } catch (e) { if (failed === null || (permanentBillRefusal(failed) && !permanentBillRefusal(e))) failed = e; }
       }
       for (const group of [...stuck.keys()]) if (!groups.has(group)) stuck.delete(group);
       if (failed !== null) throw failed;
     },
     stuck: () => [...stuck.values()].flat(),
     /** Before the move back to the cloud locks this PC (sync.ts): a look now, then true while an order the cloud approved may
-     *  still be on its way to a bill here. One the bill refused (stuck) does not hold the move: it never goes on a bill. */
+     *  still be on its way to a bill here (including when a newly-seen approved dish hits SYNC_LOCKDOWN, 0443). One the bill
+     *  permanently refused while unlocked (stuck) does not hold the move: it never goes on a bill. */
     async waiting() {
-      try { await this.check(); } catch (e) { return !refusedByDb(e); }   // no answer from the cloud: one may still be on its way
-      return false;   // every dish the cloud approved has a line here, or the bill refused it
+      try { await this.check(); } catch (e) { return !permanentBillRefusal(e); }   // cloud down or DB locked on an unplaced dish: still waiting
+      return false;   // every dish the cloud approved has a line here, or the bill permanently refused it
     },
 
     /** The Online orders page's cards: each dish the cloud approved that this PC's database refused to put on a bill. Staff
@@ -341,7 +414,8 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
     async conflicts(claims: Claims): Promise<Conflict[]> {
       const biz = business(claims);
       if (!(await mayHandleOrders(claims))) throw new OrderError(403, "NO_PERMISSION", "permission online_orders needed");
-      const all = [...stuck.values()].flat();
+      const cutoff = now().getTime() - STUCK_FOR_MS;
+      const all = [...stuck.values()].flat().filter((s) => s.at >= cutoff);
       if (!all.length) return [];
       const names = await asTablet<{ id: number; name: Record<string, string> }[] | null>(claims,
         "SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('id', p.id, 'name', p.name)) AS r FROM public.product p WHERE p.id_business = $1 AND p.id = ANY ($2::bigint[])",
@@ -377,7 +451,9 @@ export function keepOrdersLive(cloud: Cloud, orders: Orders, deliver: (c: { id_b
   const key = () => orders.stuck().map((d) => d.row.id).join(",");
   const check = () => {
     const before = key();
-    void orders.check().then(() => { if (key() !== before) tell("UPDATE"); }, (e) => jobFailed(say, "the check of the app orders", e));
+    void orders.check()
+      .catch((e) => jobFailed(say, "the check of the app orders", e))
+      .finally(() => { if (key() !== before) tell("UPDATE"); });
   };
   const tell = (op: "INSERT" | "UPDATE" | "DELETE") => {
     const biz = cloud.businessId();

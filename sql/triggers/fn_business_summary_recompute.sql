@@ -30,7 +30,7 @@ BEGIN
   ELSIF TG_TABLE_NAME = 'invoice_transaction' THEN
     IF NEW.type IN ('payment', 'refund') AND NEW.payment_method = 'cash' THEN d_balance := -NEW.amount; END IF;
   ELSIF TG_TABLE_NAME = 'add_take_money' THEN
-    d_balance := NEW.amount;
+    IF NEW.payment_method = 'cash' THEN d_balance := NEW.amount; END IF;
     IF NEW.is_tip_payout THEN d_tips := NEW.amount; END IF;
   ELSIF TG_TABLE_NAME = 'expenditure' THEN
     IF NEW.payment_method = 'cash' THEN d_balance := -NEW.amount; END IF;

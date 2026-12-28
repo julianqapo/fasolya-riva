@@ -16,6 +16,7 @@ const marks: HelpMark[] = [
   { id: "kind-remove", needs: ["expenses"] },
   { id: "cash-add", needs: ["cash_drawer"] },
   { id: "cash-way" },
+  { id: "cash-method" },
   { id: "cash-move" },
   { id: "cancel-confirm", needs: ["cancel_expense", "cancel_cash_drawer"] },
   { id: tableHelp.id },
@@ -34,5 +35,5 @@ export const expensesHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("expense", 5), q("cash", 4), q("tips", 3), q("cancel", 3, true), q("kinds", 4, true), q("supplier", 1), q("failed", 3)],
+  questions: [q("expense", 5), q("cash", 4), q("tips", 4), q("cancel", 3, true), q("kinds", 4, true), q("supplier", 1), q("failed", 3)],
 };

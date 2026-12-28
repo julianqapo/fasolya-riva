@@ -28,7 +28,7 @@ type Row = { id: number; id_business: number; order_group: string; status: strin
 
 const rows: Row[] = [];
 const reads: { table: string; search: string }[] = [];
-const cloudState = { business: 1 as number | null, down: false, downOnSet: false, loseReply: false, beforeSet: null as null | (() => void) };
+const cloudState = { business: 1 as number | null, down: false, downOnSet: false, loseReply: false, beforeSet: null as null | (() => void | Promise<void>) };
 // the real ids of the dev database persist between runs, so every waiting order gets an id never used before
 let nextId = Date.now() * 1000;   // by the millisecond: two runs in the same second must not share ids
 
@@ -55,7 +55,7 @@ const fakeCloud: Cloud = {
   async rpc<T>(name: string, body: Record<string, unknown>) {
     assert.equal(name, "set_pending_order_status");
     if (cloudState.down || cloudState.downOnSet) throw new CloudError("CLOUD_UNREACHABLE", 502);
-    cloudState.beforeSet?.();
+    await cloudState.beforeSet?.();
     const items = body.p_items as { id: number; status: string; id_staff?: number; approved_at?: string; reason?: string }[];
     for (const x of items) {
       const r = rows.find((y) => y.id === x.id && y.id_business === cloudState.business);
@@ -342,6 +342,24 @@ test("the cloud approved, then the bill refuses it (the table paid meanwhile): a
   assert.equal(await restarted.waiting(), false, "a dish the bill refused never holds the move back to the cloud");
 });
 
+test("SYNC_LOCKDOWN on an unplaced approved order holds the move until unlocked and never marks it stuck (0443)", { skip }, async () => {
+  reset();
+  const o = order([{ quantity: 1 }]);
+  cloudState.loseReply = true;
+  await approve(o.group);
+  cloudState.loseReply = false;
+  assert.deepEqual(await linesOn([o.rows[0].id]), [], "setup: approved on the cloud, not on a local bill yet");
+  await admin.query("UPDATE public.business_sync SET is_lockdown_mode = true WHERE id_business = 1");
+  try {
+    assert.equal(await orders.waiting(), true, "SYNC_LOCKDOWN holds the move back to the cloud");
+    assert.ok(!orders.stuck().some((x) => x.row.id === o.rows[0].id), "never marked as a dish conflict");
+  } finally {
+    await admin.query("UPDATE public.business_sync SET is_lockdown_mode = false WHERE id_business = 1");
+  }
+  assert.equal(await orders.waiting(), false, "once unlocked, the dish goes on a bill and waiting clears");
+  assert.equal((await linesOn([o.rows[0].id])).length, 1, "on the bill once lockdown lifted");
+});
+
 test("the customer cancels, or the order expires, at the same second: never on the bill, the stock never moves, the waiter is told", { skip }, async () => {
   reset();
   const o = order();
@@ -429,4 +447,40 @@ test("live: a change on the cloud reaches this business's screens; a reconnectio
   assert.deepEqual(told, [{ id_business: 1, table: "reservation_order_pending", op: "INSERT" }, { id_business: 1, table: "reservation_order_pending", op: "UPDATE" }]);
   assert.equal(checks, 1);
   stop();
+});
+
+test("per-product lock prevents table send_order from stealing the last unit during Step 2 (no conflict card, no ghost bill)", { skip }, async () => {
+  reset();
+  // Read current Cola (1000) stock so the test works regardless of how many units earlier runs left
+  const curLeft = Number((await admin.query("SELECT item_left FROM public.product WHERE id_business = 1 AND id = 1000")).rows[0].item_left);
+  const opened = await (await post("/rest/v1/rpc/open_bill", { p_request_key: randomUUID(), p_id_place: null, p_order_type: "takeaway" }, owner)).json();
+  const o = order([{ id_product: 1000, quantity: curLeft }]);
+  let tableSend: Promise<Response> | null = null;
+  cloudState.beforeSet = async () => {
+    // Launch a table send_order for the exact same last units while Step 2 is talking to the cloud
+    tableSend = post("/rest/v1/rpc/send_order", {
+      p_request_key: randomUUID(),
+      p_id_reservation: opened.id_reservation,
+      p_lines: [{ id_product: 1000, quantity: 1 }],
+    }, owner);
+    await new Promise((r) => setTimeout(r, 30));
+  };
+  const approved = await approve(o.group);
+  assert.equal(approved.status, 200, await approved.clone().text());
+  const sent = await tableSend!;
+  assert.equal(await codeOf(sent), "INSUFFICIENT_STOCK", "table send_order waited for online approval and cleanly saw 0 left");
+  assert.equal((await linesOn([o.rows[0].id])).length, 1, "online order placed cleanly");
+  assert.equal(orders.stuck().some((s) => s.row.id === o.rows[0].id), false, "no conflict card created");
+
+  // Restock so later tests or runs still have Colas, and verify a permanently refused stuck dish never resurrects on restock
+  const o2 = order([{ id_product: 1000, quantity: 1 }]);
+  o2.rows[0].status = "approved";
+  o2.rows[0].id_staff_approved = Number((await admin.query("SELECT id FROM public.staff WHERE id_business = 1 AND is_admin")).rows[0].id);
+  o2.rows[0].approved_at = new Date().toISOString();
+  await assert.rejects(orders.check(), "with 0 left, check() refuses o2 and marks it stuck");
+  assert.equal(orders.stuck().some((s) => s.row.id === o2.rows[0].id), true);
+  assert.equal((await post("/rest/v1/rpc/receive_stock", { p_request_key: randomUUID(), p_id_product: 1000, p_quantity: 10, p_total_cost: 10 * 750,
+    p_id_invoice: 1000 }, owner)).status, 200);
+  await orders.check();
+  assert.deepEqual(await linesOn([o2.rows[0].id]), [], "restocking must never silently resurrect a stuck refused order");
 });

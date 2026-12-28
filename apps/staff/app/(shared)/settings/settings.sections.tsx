@@ -608,8 +608,8 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           onClick={() => void s.movePc()}>{t("shoppc.move")}</Button>}>
         <div className={styles.form}>
           <p className={styles.hint}>{t("shoppc.move_what")}</p>
-          <p className={styles.hint}>{t("shoppc.move_pause")}</p>
-          <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.move_after")}</p>
+          <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.move_pause")}</p>
+          <p className={styles.hint}>{t("shoppc.move_after")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
@@ -632,6 +632,7 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           onClick={() => void s.switchPc()}>{t("shoppc.switch")}</Button>}>
         <div className={styles.form}>
           <p className={styles.hint}>{t("shoppc.switch_what")}</p>
+          <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.switch_pause")}</p>
           <p className={styles.hint}>{t("shoppc.switch_after")}</p>
           {!s.pc?.ownerPosLogin && <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("shoppc.need_pos")}</p>}
           <Problem t={t} code={s.problem} />

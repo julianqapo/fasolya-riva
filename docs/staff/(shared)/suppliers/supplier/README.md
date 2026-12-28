@@ -38,8 +38,8 @@ type uses it.
   before it; the
   money rows (a cancelled one struck through; a tap cancels it); **Discount**, **Pay** and **Receive stock** under it.
 - **One line of the invoice (owner, 2026-12-19: everything about an invoice is done from its invoice):** a tap on a line
-  opens its window: Bought, Total and In stock, and **Delete**, **Correct** and **Return**. Each opens its own window with
-  Back to the line: Correct (the right quantity and the paper's total on the pad: correct_batch, receive_stock); Return (how
+  opens its window: Bought, Total, In stock and Expiry, and **Delete**, **Correct** and **Return**. Each opens its own window with
+  Back to the line: Correct (the right quantity, expiry date and the paper's total on the pad: correct_batch, receive_stock); Return (how
   many went back to the supplier: record_return_to_supplier, stock_loss; the invoice goes down by what they cost); Delete (a
   line saved by mistake: delete_unused_batch, receive_stock). Why here: the invoice was entered on this page, so staff look
   for its fixes here. Example: 10 kg of rice on invoice 12 should have been 8; staff open invoice 12, tap the rice line,
@@ -73,7 +73,8 @@ type uses it.
   Why: shown only as "the first one", it changed under the open window when the list was read again. Example: filter Open,
   invoice 12 paid in full, the answer lost; the re-read list dropped it and "Try again" recorded the payment on invoice 15.
 - A due day outside 2000 to 2199 is said before it is sent (DUE_DATE_INVALID); the table refuses it too
-  (invoice_due_date_range).
+  (invoice_due_date_range). An expiry date outside 2000 to 2199 is likewise refused before sending (EXPIRY_INVALID) and
+  by the database (fn_product_finish_expiry_range, 0446).
 - Every add, payment, cancel and discount removal carries a request key; "Try again" saves it once (REQUEST KEY RULE).
   Each action has its own key (one per supplier for a new invoice; one per invoice for its stock, its money and its discount's removal; one per payment for its
   cancel); a save forgets only its own

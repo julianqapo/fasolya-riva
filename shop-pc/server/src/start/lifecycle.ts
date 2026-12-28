@@ -80,7 +80,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
   /** the saved pre-hybrid cloud Log cutoff (download.ts, 0410); a test passes its own, for the same reason */
   logDownloadUntil?: typeof logDownloadUntil;
   /** the sync worker (sync.ts); a test passes its own so replaced/closed teardown can be verified without a database */
-  startSync?: typeof startSync }) {
+  startSync?: typeof startSync;
+  /** true once the cloud verified this PC's OS clock is within 5 minutes of real time (clock.ts: trusted); guards hourly.ts */
+  clockTrusted?: () => boolean }) {
   const say = opts.log ?? ((m: string) => console.log(`shop PC: ${m}`));
   const p = opts.pairing;
   let progress: Progress | null = null, problem: string | null = null, preparing = false, sync: Sync | null = null, stopped = false;
@@ -111,8 +113,9 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     if (opts.photos) photoWork = startPhotoWorker({ db: opts.db, cloud: opts.cloud, idBusiness: id.id_business, store: opts.photos,
       report: (x) => opts.cloud.rpc("report_local_server", { p_copied: null, p_to_copy: null, p_unsent: null, p_photos_fetched: x.fetched,
         p_photos_to_fetch: x.to_fetch, p_photos_sent: x.sent, p_photos_to_send: x.to_send }) });
-    // the nightly recount, the monthly figures, the clean-ups (hourly.ts): for a hybrid business only this PC does them
-    hourly = startHourly({ adminUrl: opts.adminUrl, db: opts.db, cloud: opts.cloud, idBusiness: id.id_business });
+    // the nightly recount, the monthly figures, the clean-ups (hourly.ts): for a hybrid business only this PC does them;
+    // time-sensitive steps wait until the PC's clock is verified against the cloud (clock.ts: trusted)
+    hourly = startHourly({ adminUrl: opts.adminUrl, db: opts.db, cloud: opts.cloud, idBusiness: id.id_business, clockTrusted: opts.clockTrusted });
     void copyLog(id.id_business, sync);
     opts.onReady();
   }
@@ -396,6 +399,8 @@ export function startLifecycle(opts: { db: Database; dbUrl: string; adminUrl: st
     },
     /** The PC's clock jumped (clock.ts): its cloud logins' end is looked at again now, not in half an hour. */
     clockChanged() { void look(); },
+    /** The PC's OS clock is now verified against the cloud (clock.ts): run any waiting nightly recount and cleanup now. */
+    clockTrusted() { hourly?.wake(); },
     /** Check now on the setup page: did the owner ask to switch to this PC? */
     check: look,
     ready: () => p.stage() === "ready",

@@ -155,7 +155,7 @@ export function DrawerDetail({ t, language, s, touch }: P) {
                 onClick={(e) => s.open({ kind: "cancel_cash", move: m }, e.currentTarget.getBoundingClientRect())}>
                 <span className={styles.rowText}>
                   <span>{t(m.isTipPayout ? "way.tips" : m.amount > 0 ? "way.in" : "way.out")}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
-                  <span className={styles.subCell}>{[when(m.createdAt, language), m.note ? isolate(m.note) : ""].filter(Boolean).join(" · ")}</span>
+                  <span className={styles.subCell}>{[when(m.createdAt, language), m.isTipPayout ? t(`method.${m.method}`) : "", m.note ? isolate(m.note) : ""].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className={`numeric ${styles.amount} ${m.amount < 0 ? styles.out : ""}`}>{m.amount > 0 ? "+" : "−"}{money(Math.abs(m.amount), m.currency, language)}</span>
               </button>

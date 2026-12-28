@@ -78,6 +78,56 @@ SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-0000000009
   format($$SELECT public.set_pending_order_status('[{"id":%s,"status":"rejected","id_staff":5003,"reason":"sold out"}]')$$, :q10_b),
   'Q10 allowed: the hybrid local server rejects an app order');
 SELECT is((SELECT status::text FROM public.reservation_order_pending WHERE id_business = 901 AND id = :q10_b), 'rejected', 'Q10 the hybrid reject is saved');
+-- Q10 (0443): while a mode switch is requested (switch_requested_to set), set_pending_order_status refuses 'approved'
+-- with SYNC_LOCKDOWN and saves nothing (also in a mixed batch with a reject), while rejecting and expiring stay allowed;
+-- another business's move (902) never blocks 901, and cancelling the move allows approving again
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'on_site')$$,
+  'Q10 (0443) setup: fourth waiting order');
+SELECT max(id) AS q10_d FROM public.reservation_order_pending WHERE id_business = 901 \gset
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'on_site')$$,
+  'Q10 (0443) setup: fifth waiting order');
+SELECT max(id) AS q10_e FROM public.reservation_order_pending WHERE id_business = 901 \gset
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'on_site')$$,
+  'Q10 (0443) setup: sixth waiting order');
+SELECT max(id) AS q10_f FROM public.reservation_order_pending WHERE id_business = 901 \gset
+-- (A) 902 moving never blocks 901 from approving
+UPDATE public.business_sync SET switch_requested_to = 'cloud' WHERE id_business = 902;
+SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  format($$SELECT public.set_pending_order_status('[{"id":%s,"status":"approved","id_staff":5003}]')$$, :q10_f),
+  'Q10 (0443) (A) 902 moving does not block 901 from approving');
+UPDATE public.business_sync SET switch_requested_to = NULL WHERE id_business = 902;
+-- 901 requests move back to the cloud: approving is refused atomically, rejecting and expiring stay allowed
+SELECT atk.allowed(atk.owner_email(901), $$SELECT public.request_mode_switch('cloud')$$, 'Q10 (0443) setup: 901 asks to move back to cloud');
+SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  format($$SELECT public.set_pending_order_status('[{"id":%s,"status":"approved","id_staff":5003}]')$$, :q10_c), 'SYNC_LOCKDOWN',
+  'Q10 (0443) approving during a move back to cloud is refused with SYNC_LOCKDOWN');
+SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  format($$SELECT public.set_pending_order_status('[{"id":%s,"status":"rejected","id_staff":5003,"reason":"no ice"},{"id":%s,"status":"approved","id_staff":5003}]')$$, :q10_d, :q10_c),
+  'SYNC_LOCKDOWN', 'Q10 (0443) a mixed reject+approve batch during a move is refused atomically: neither row changes');
+SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  format($$SELECT public.set_pending_order_status('[{"id":%s,"status":"rejected","id_staff":5003,"reason":"sold out"}]')$$, :q10_d),
+  'Q10 (0443) rejecting alone stays allowed during a move');
+SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  format($$SELECT public.set_pending_order_status('[{"id":%s,"status":"expired"}]')$$, :q10_e),
+  'Q10 (0443) expiring a closed-bill order stays allowed during a move');
+-- also refused while switching to hybrid (e.g. during download freeze before hybrid_started)
+UPDATE public.business_sync SET switch_requested_to = 'hybrid' WHERE id_business = 901;
+SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  format($$SELECT public.set_pending_order_status('[{"id":%s,"status":"approved","id_staff":5003}]')$$, :q10_c), 'SYNC_LOCKDOWN',
+  'Q10 (0443) approving while switch_requested_to = hybrid is also refused with SYNC_LOCKDOWN');
+-- once the move is cancelled, approving works again
+UPDATE public.business_sync SET switch_requested_to = 'cloud' WHERE id_business = 901;
+SELECT atk.allowed(atk.owner(901), $$SELECT public.cancel_move_to_cloud()$$, 'Q10 (0443) setup: cancel the move');
+SELECT atk.allowed(atk.cust(atk.c(1)), $$SELECT public.checkout_order(gen_random_uuid(), 901, '[{"id_product":5000,"quantity":1}]', 'on_site')$$,
+  'Q10 (0443) setup: seventh waiting order after cancel');
+SELECT max(id) AS q10_g FROM public.reservation_order_pending WHERE id_business = 901 \gset
+SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  format($$SELECT public.set_pending_order_status('[{"id":%s,"status":"approved","id_staff":5003}]')$$, :q10_g),
+  'Q10 (0443) approving is allowed again after cancelling the move');
+SELECT is((SELECT array_agg(status::text ORDER BY id) FROM public.reservation_order_pending
+            WHERE id_business = 901 AND id IN (:q10_d, :q10_e, :q10_f, :q10_g)),
+  ARRAY['rejected', 'expired', 'approved', 'approved'],
+  'Q10 (0443) allowed transitions saved their expected statuses');
 -- switching back to cloud finishes step 2 for the line already on a bill, from the line itself, and nothing else
 UPDATE public.business_sync SET switch_requested_to = 'cloud' WHERE id_business = 901;
 SELECT atk.allowed(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), $$SELECT public.switch_step('finish_to_cloud')$$,
@@ -197,9 +247,17 @@ SELECT atk.refused(atk.staff(901, 5001), 'CALL public.run_daily_jobs()', '42501'
 SELECT atk.refused(atk.owner(901), 'CALL public.run_daily_jobs()', '42501', 'M02 the owner runs the nightly job');
 SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'), 'CALL public.run_daily_jobs()', '42501',
   'M02 a local server login on the cloud runs the nightly job');
-SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing', 'fasolya_payments']) r
+SELECT is((SELECT count(*) FROM unnest(ARRAY['anon', 'authenticated', 'fasolya_login', 'fasolya_billing', 'fasolya_payments', 'fasolya_local_server']) r
             WHERE has_function_privilege(r, 'public.run_daily_jobs()', 'EXECUTE')), 0::bigint,
-  'M02 guard: no login role holds EXECUTE on the nightly job');
+  'M02 guard (0445): no login or local-server role holds EXECUTE on the nightly job');
+-- M02 (0445): no login may read or tamper with daily_job_run (e.g. setting last_day in the future to suppress recounts)
+SELECT atk.refused(atk.owner(901), $$UPDATE public.daily_job_run SET last_day = DATE '2099-01-01' WHERE id_business = 901$$, '42501',
+  'M02 (0445) owner cannot tamper with daily_job_run.last_day');
+SELECT atk.refused(atk.server(901, 'server', 'bbbbbbbb-0000-4000-8000-000000000901'),
+  $$UPDATE public.daily_job_run SET last_day = DATE '2099-01-01' WHERE id_business = 901$$, '42501',
+  'M02 (0445) local server token cannot tamper with daily_job_run.last_day');
+SELECT atk.refused(atk.anon(), 'SELECT * FROM public.daily_job_run', '42501',
+  'M02 (0445) anonymous cannot read daily_job_run');
 
 SELECT * FROM finish();
 ROLLBACK;

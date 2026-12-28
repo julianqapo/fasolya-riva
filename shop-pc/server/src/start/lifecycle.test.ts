@@ -32,7 +32,7 @@ function pretend(unsent: number) {
   return { db, cloud, watched, rpcs };
 }
 
-function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { logMaxId?: number; from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean>; logDownloadUntil?: () => Promise<number | null>; startSync?: (o: { onReplaced: () => void }) => { wake(): void; move(): null; stop(): Promise<void> }; onStopWork?: () => void; onSignOut?: () => void } = {}) {
+function setup(stage: string, unsent: number, syncType = "hybrid", more: { switchTo?: string | null; download?: () => Promise<{ rows: number; logMaxId: number }>; onOlder?: () => void; downloadLog?: (o: { logMaxId?: number; from?: number; onPage?: (next: number) => void }) => Promise<number | null>; logCopied?: () => Promise<boolean>; logDownloadUntil?: () => Promise<number | null>; startSync?: (o: { onReplaced: () => void }) => { wake(): void; move(): null; stop(): Promise<void> }; onStopWork?: () => void; onSignOut?: () => void; clockTrusted?: () => boolean } = {}) {
   const calls: string[] = [];
   const pairing = {
     stage: () => stage, state: () => ({ switch_requested_to: more.switchTo ?? null, sync_type: syncType, id_local_server: "pc",
@@ -45,7 +45,7 @@ function setup(stage: string, unsent: number, syncType = "hybrid", more: { switc
   const { db, cloud, watched, rpcs } = pretend(unsent);
   const life = startLifecycle({ send: async () => undefined, db, dbUrl: "", adminUrl: "postgres://nobody@127.0.0.1:1/none", migrationsDir: "", pairing, cloud, syncCloud: cloud, onReady: () => undefined, log: () => undefined,
     zone: async () => "Asia/Baghdad",
-    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never, logCopied: more.logCopied ?? (async () => false), logDownloadUntil: more.logDownloadUntil ?? (async () => null), startSync: more.startSync as never, onStopWork: more.onStopWork, onSignOut: more.onSignOut });
+    onOlder: more.onOlder, download: more.download as never, downloadLog: more.downloadLog as never, logCopied: more.logCopied ?? (async () => false), logDownloadUntil: more.logDownloadUntil ?? (async () => null), startSync: more.startSync as never, onStopWork: more.onStopWork, onSignOut: more.onSignOut, clockTrusted: more.clockTrusted });
   return { life, calls, watched, rpcs, setStage: (next: string) => { stage = next; } };
 }
 /** This PC's own database: it holds Riva's copy at that stage, or nothing. */
@@ -785,4 +785,21 @@ test("POST /setup/v1/sign-out: validates input; closed business signs out only o
   assert.deepEqual([remote.status, remote.body.code], [403, "OWNER_ONLY"]);
   const local = await call("POST", "/setup/v1/sign-out", {}, "localhost:3400", "127.0.0.1");
   assert.deepEqual([local.status, local.body.stage, signedOut], [200, "unpaired", 1]);
+});
+
+test("lifecycle.clockTrusted() wakes hourly jobs once the PC's clock is verified", async (t) => {
+  let trusted = false;
+  const { life, rpcs } = setup("ready", 0, "hybrid", {
+    logCopied: async () => true,
+    startSync: () => ({ wake: () => undefined, move: () => null, stop: async () => undefined }),
+    clockTrusted: () => trusted,
+  });
+  t.after(() => life.stop());
+  for (let i = 0; i < 40 && !rpcs.includes("list_deleted_customers"); i++) await new Promise((r) => setTimeout(r, 10));
+  const before = rpcs.filter((x) => x === "list_deleted_customers").length;
+  assert.ok(before >= 1, "initial hourly round ran step 3");
+  trusted = true;
+  life.clockTrusted();
+  for (let i = 0; i < 40 && rpcs.filter((x) => x === "list_deleted_customers").length <= before; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(rpcs.filter((x) => x === "list_deleted_customers").length > before, "clockTrusted() triggered a fresh hourly round");
 });

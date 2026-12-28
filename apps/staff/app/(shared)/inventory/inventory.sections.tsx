@@ -17,7 +17,7 @@ import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/c
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { formatDateTime, formatMoney, formatNumber, formatQuantity, formatUnitCost, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
-import { DETAIL_PAGE, isLow, type StockItem } from "@fasolya/services/inventory";
+import { DETAIL_PAGE, isLow, type Batch, type StockItem } from "@fasolya/services/inventory";
 import { pickText } from "@fasolya/services/text";
 import type { InventoryState } from "./inventory.logic.ts";
 import styles from "./inventory.module.css";
@@ -67,12 +67,16 @@ function State({ t, x }: { t: T; x: StockItem }) {
 
 /** A batch's date ("2026-11-28") as the playground shows it: "28 Nov". A plain date has no time zone: it is read and
  *  shown as the same calendar day in UTC, so no device or business zone can move it to the day before. */
-const short = (iso: string, language: Language) => formatDateTime(new Date(`${iso}T12:00:00Z`), language, "UTC",
+export const short = (iso: string, language: Language) => formatDateTime(new Date(`${iso}T12:00:00Z`), language, "UTC",
   { day: "numeric", month: "short",
     // another year is said: "28 Nov" alone read the same for a batch a year past its date
     ...(iso.slice(0, 4) === dateField(new Date(), businessZone()).slice(0, 4) ? {} : { year: "numeric" }) });
 // moments (a batch received) in the business's own time zone (zone.ts), wherever the device is
-const shortDay = (d: Date, language: Language) => formatDateTime(d, language, businessZone(), { day: "numeric", month: "short" });
+export const shortDay = (d: Date, language: Language) => formatDateTime(d, language, businessZone(), { day: "numeric", month: "short" });
+/** One batch's label (shared by the batch list and the Stock out modal so both identify the same batch the same way). */
+export const batchLabel = (t: T, b: Batch, language: Language) => (b.idInvoice !== null
+  ? [b.invoiceNumber === null ? t("bought_plain") : t("bought", { n: formatNumber(b.invoiceNumber, language) }), b.supplier].filter(Boolean).join(" · ")
+  : t("made_here"));
 
 function Problem({ t, s, touch }: Omit<P, "language">) {
   return <div className={touch ? styles.empty : `${styles.empty} ${styles.problem}`} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError ?? "")}</p>
@@ -164,8 +168,9 @@ export function StockList({ t, language, s, touch, rtl, chosen = true }: P & { r
   );
 }
 
-/** The chosen product: its heading, Stock out for the chosen batch, its batches (newest first; tap one
- *  to choose it; corrections/deletes happen on the Supplier invoice page, 0371) and the stock taken out of them. */
+/** The chosen product: its heading, Stock out for the chosen batch, its batches (live batches first, expired and soonest-
+ *  expiring first, then depleted newest first; tap one to choose it; corrections/deletes happen on the Supplier invoice
+ *  page, 0371) and the stock taken out of them. */
 export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl: boolean } }) {
   const c = s.current;
   if (!c) return <aside className={styles.detail}><div className={styles.empty}><Icon icon={Boxes} /><p>{t("pick")}</p></div></aside>;
@@ -211,8 +216,7 @@ export function StockDetail({ t, language, s, touch, back }: P & { back?: { rtl:
             <AnimatePresence mode="popLayout" initial={false}>
               {d?.batches.map((b, i) => {
                 const share = b.quantity > 0 ? Math.min(1, Math.max(0, b.left / b.quantity)) : 0;
-                const name = b.idInvoice !== null
-                  ? [b.invoiceNumber === null ? t("bought_plain") : t("bought", { n: formatNumber(b.invoiceNumber, language) }), b.supplier].filter(Boolean).join(" · ") : t("made_here");
+                const name = batchLabel(t, b, language);
                 return (
                   <ListRow key={b.id} index={i}>
                     <button type="button" className={`${styles.batch} ${b0?.id === b.id ? styles.batchOn : ""} ${b.left <= 0 ? styles.batchEmpty : ""}`}

@@ -19,8 +19,8 @@ export function supabaseExpenses(client: SupabaseClient, onLoginGone: (code: str
         readCurrencies(client, rows),
         allPages((from) => rows<{ id: number; name: string }[]>(client.from("expenditure_type").select("id, name").eq("is_deleted", false).order("name").order("id").range(from, from + PAGE - 1))),
         allPages((from) => rows<{ id_currency: number; balance: number | string; tips: number | string }[]>(client.from("business_summary").select("id_currency, balance, tips").order("id_currency").range(from, from + PAGE - 1))),
-        allPages((from) => rows<{ id: number; id_currency: number; amount: number | string; is_tip_payout: boolean; note: string | null; id_reversed_transaction: number | null;
-          created_at: string }[]>(client.from("add_take_money").select("id, id_currency, amount, is_tip_payout, note, id_reversed_transaction, created_at")
+        allPages((from) => rows<{ id: number; id_currency: number; amount: number | string; is_tip_payout: boolean; payment_method: PaymentMethod; note: string | null; id_reversed_transaction: number | null;
+          created_at: string }[]>(client.from("add_take_money").select("id, id_currency, amount, is_tip_payout, payment_method, note, id_reversed_transaction, created_at")
           .order("created_at", { ascending: false }).order("id", { ascending: false }).range(from, from + PAGE - 1)), 400),
       ]);
       // a cash move shows in its own currency, also one turned off later; only the ones still on are offered for new money
@@ -36,7 +36,7 @@ export function supabaseExpenses(client: SupabaseClient, onLoginGone: (code: str
         drawer: summary.filter((d) => on.some((c) => c.id === d.id_currency)).map((d) => ({ currency: of(d.id_currency), balance: Number(d.balance), tips: Number(d.tips) }))
           .sort((a, b) => Number(b.currency.isBase) - Number(a.currency.isBase)),
         moves: moves.filter((m) => m.id_reversed_transaction === null).slice(0, 200).map((m) => ({ id: m.id, amount: Number(m.amount),
-          currency: of(m.id_currency), isTipPayout: m.is_tip_payout, note: m.note, cancelled: movesGone.has(m.id), createdAt: new Date(m.created_at) })),
+          currency: of(m.id_currency), isTipPayout: m.is_tip_payout, method: m.payment_method, note: m.note, cancelled: movesGone.has(m.id), createdAt: new Date(m.created_at) })),
       };
     },
     async page(q) {
@@ -62,9 +62,9 @@ export function supabaseExpenses(client: SupabaseClient, onLoginGone: (code: str
         p_payment_method: e.method, p_id_staff_receiver: null, p_recipient_name: e.recipient.trim() || null, p_note: e.note?.trim() || null });
     },
     async cancelExpense(requestKey, id, note) { await call("cancel_expenditure", { p_id: id, p_note: note.trim() || null, p_request_key: requestKey }); },
-    async moveCash(requestKey, amount, idCurrency, isTipPayout, note) {
+    async moveCash(requestKey, amount, idCurrency, isTipPayout, note, method = "cash") {
       await call("record_add_take_money", { p_request_key: requestKey, p_amount: amount, p_id_currency: idCurrency, p_is_tip_payout: isTipPayout,
-        p_note: note?.trim() || null });
+        p_note: note?.trim() || null, p_payment_method: method });
     },
     async cancelCash(requestKey, id, note) { await call("cancel_add_take_money", { p_id: id, p_note: note.trim() || null, p_request_key: requestKey }); },
   };

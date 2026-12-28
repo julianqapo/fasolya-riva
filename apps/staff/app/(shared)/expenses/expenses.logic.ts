@@ -152,7 +152,7 @@ export function useExpenses(t: T) {
   const saveCash = useCallback(async () => {
     const a = amount();
     if (!a) return setProblem("AMOUNT_REQUIRED");
-    await run(() => db.expenses.moveCash(keyFor("cash"), form.way === "in" ? a : -a, form.idCurrency, form.way === "tips", form.note || null), t(`toast.cash_${form.way}`), "cash");
+    await run(() => db.expenses.moveCash(keyFor("cash"), form.way === "in" ? a : -a, form.idCurrency, form.way === "tips", form.note || null, form.way === "tips" ? form.method : "cash"), t(`toast.cash_${form.way}`), "cash");
   }, [form, run, db, t]);
   const cancel = useCallback(async () => {
     if (win?.kind === "cancel_expense") {
@@ -186,7 +186,7 @@ export function useExpenses(t: T) {
     part, setPart,
     win, origin, open, close, kindsFromExpense, backToExpense, busy, problem, frozen,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
-      setForm((f) => ({ ...f, [k]: v, ...(k === "idCurrency" ? { amount: "" } : {}) })); setProblem(null);
+      setForm((f) => ({ ...f, [k]: v, ...(k === "idCurrency" ? { amount: "" } : {}), ...(k === "way" && v !== "tips" ? { method: "cash" as PaymentMethod } : {}) })); setProblem(null);
     },
     currency, saveExpense, saveCash, cancel,
     typeNames, setTypeName: (id: number, v: string) => { setTypeNames((n) => ({ ...n, [id]: v })); setProblem(null); },

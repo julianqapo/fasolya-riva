@@ -65,5 +65,5 @@ export const settingsHelp: PageHelp = {
   steps: [],
   notes: [],
   buttons: marks,
-  questions: [q("rate", 3), q("currency", 3, true), q("location", 3), q("pos", 3), q("pay", 4), q("pc", 4, true), q("cloud", 4), q("close", 2, true)],
+  questions: [q("rate", 3), q("currency", 3, true), q("location", 3), q("pos", 3), q("pay", 4), q("pc", 4, true), q("cloud", 4, true), q("close", 2, true)],
 };

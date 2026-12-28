@@ -8,7 +8,7 @@ What it is for: what the Expenses page needs from the database, as one interface
 - Writes, only through the database functions: `addType`/`updateType` (create_expenditure_type,
   update_expenditure_type), `addExpense` (record_expenditure: a named receiver, never a staff id the page was not given),
   `cancelExpense` (cancel_expenditure), `moveCash` (record_add_take_money: the sign from Put in / Take out, a tip payout
-  flagged), `cancelCash` (cancel_add_take_money).
+  flagged and given its payment method — cash, card or transfer, 0444; cash in/out is always cash), `cancelCash` (cancel_add_take_money).
 - `supabase/expenses.ts`, tested on real rows in `supabase/expenses.int.test.ts`: Riva's owner puts a float in the
   drawer on the development database, pays a cash and a transfer expense, hands out tips, and cancels it all; every
   check is against the drawer's real balance (the table's pages, INSUFFICIENT_FUNDS, TIPS_EXCEEDED, a kind's name used

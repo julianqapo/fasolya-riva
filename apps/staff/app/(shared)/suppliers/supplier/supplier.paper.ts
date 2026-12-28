@@ -37,7 +37,12 @@ export function twoReads() {
     return null;
   };
 }
-const goodDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
+/** A real calendar day the database takes (2000 to 2199: invoice_due_date_range, fn_product_finish_expiry_range). */
+export const goodDay = (d: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d < "2000-01-01" || d > "2199-12-31") return false;
+  const t = Date.parse(`${d}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+};
 /** What scanning or typing a code into the search means: only a code-looking text with no product name matching it.
  *  Why: a scanner gun types the code into the search, and "Rice" must still search rice. */
 const looksLikeCode = (text: string) => /^[0-9A-Za-z._-]{6,64}$/.test(text) && /\d/.test(text);

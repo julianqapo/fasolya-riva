@@ -81,6 +81,7 @@
 .list { display: grid; gap: 8px; }
 .list > * { min-width: 0; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.lineFacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .fact { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border-hairline);
   color: var(--text-secondary); font-size: 12px; }
 .fact strong { color: var(--text-primary); font-size: clamp(14px, 2dvh, 17px); white-space: nowrap; }

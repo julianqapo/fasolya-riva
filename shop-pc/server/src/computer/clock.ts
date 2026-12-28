@@ -25,6 +25,13 @@
 //      certificate, then says it is 13 hours later; every tablet was logged out, and again after every login.
 //      The cost: a PC started years ahead logs everyone in on that date, and once more when its clock is right (as without
 //      internet); one started in the past goes by the last right time.
+//   7. Time-sensitive background jobs on a hybrid PC (hourly.ts: run_daily_jobs, make_monthly_snapshots, cleanup_sync_queue,
+//      cleanup_request_keys, fn_mark_closed_bills_printed) run only while trusted() is true: the cloud answered securely at
+//      least once since start, and the PC's OS clock is within 5 minutes of that real time (counted on with steady(), so an
+//      internet outage after verification still counts as trusted unless the OS clock drifts). Why: booting ahead of real time
+//      (before w32tm /resync finishes, offline, or on Linux) otherwise freezes wrong or future locked monthly snapshots (and
+//      syncs them to the cloud), stamps daily_job_run.last_day in the future, or deletes 30-day sync history prematurely.
+//      When trusted() transitions from false to true, onTrusted() wakes hourly.ts right away so missed work catches up.
 // Example: the power went out at night and Riva's PC woke up on 1 January 2020; she sold all day, and "today" showed 0.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { runCommand, type RunAsync } from "./awake.ts";
@@ -70,6 +77,8 @@ export function startClock(opts: { cloudUrl: string;
   warn: (here: Date, cloud: Date) => Promise<boolean>;
   /** the PC's clock jumped */
   onChange?: () => void;
+  /** the PC's OS clock was just verified within 5 minutes of the cloud's secure clock (wakes hourly.ts) */
+  onTrusted?: () => void;
   /** where the last right time is kept, so a restart knows it */
   file?: string;
   /** asks Windows to correct the clock now */
@@ -80,7 +89,7 @@ export function startClock(opts: { cloudUrl: string;
   type Said = { cloud: number; at: number } | null;   // the cloud's time, and our steady counter then
   let known: Said = null;   // its last secure answer
   let hint: Said = null;    // without a secure one since the start: what the plain address said, for the warning only (point 6)
-  let askedAt = -Infinity, warnedAt = -Infinity, offset = now() - steady(), busy = false;
+  let askedAt = -Infinity, warnedAt = -Infinity, offset = now() - steady(), busy = false, wasTrusted = false;
   const counted = (s: Said) => (s ? s.cloud + (steady() - s.at) : null);
   /** What the time really is, as far as this PC knows for sure: logins go by it. */
   const real = () => counted(known);
@@ -88,6 +97,8 @@ export function startClock(opts: { cloudUrl: string;
   const shown = () => real() ?? counted(hint);
   const off = (r: number | null) => r !== null && Math.abs(now() - r) > WRONG_MS;
   const wrong = () => off(shown());
+  /** True only once the cloud securely confirmed real time since start AND the OS clock is within 5 minutes of it (point 7). */
+  const trusted = () => { const r = real(); return r !== null && !off(r); };
   // the latest time known to have passed: the file's, or the clock's at this start; counted on from there
   let kept = 0;
   try { kept = Number(readFileSync(opts.file ?? "", "utf8")) || 0; } catch { /* none yet */ }
@@ -115,6 +126,9 @@ export function startClock(opts: { cloudUrl: string;
         if (t?.secure) { known = { cloud: t.time, at: steady() }; hint = null; } else if (t) hint = { cloud: t.time, at: steady() };
       }
       keep();
+      const ok = trusted();
+      if (ok && !wasTrusted) { wasTrusted = true; opts.onTrusted?.(); }
+      else if (!ok) wasTrusted = false;
       if (!wrong()) { warnedAt = -Infinity; return; }
       await opts.correct?.().catch(() => undefined);
       if (steady() - warnedAt >= 24 * 3_600_000) {
@@ -129,5 +143,5 @@ export function startClock(opts: { cloudUrl: string;
   void check();
   const timer = setInterval(() => void check(), 60_000);
   timer.unref();
-  return { wrong, loginNow, check, stop: () => clearInterval(timer) };
+  return { wrong, trusted, loginNow, check, stop: () => clearInterval(timer) };
 }

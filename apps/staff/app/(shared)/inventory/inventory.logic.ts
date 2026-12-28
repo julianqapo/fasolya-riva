@@ -25,7 +25,7 @@ import { useOnReturn } from "../../on-return.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["LIMIT_INVALID", "PRODUCT_REMOVED", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "QUANTITY_WHOLE", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
+const KNOWN = ["LIMIT_INVALID", "EXPIRY_INVALID", "PRODUCT_REMOVED", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "QUANTITY_WHOLE", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_STOCK", "INVALID_VALUE", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL",
   "MOVEMENT_LINKED", "BATCH_TOO_SMALL", "BATCH_BUSY", "OVERPAY", "SUPPLIER_REMOVED", "BATCH_HAS_MOVEMENTS", "PRODUCT_IS_PREPARED", "QUANTITY_REQUIRED",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "SERVER_REPLACED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -62,7 +62,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // a newer request makes an older one's answer stale (a search typed fast, a sort tapped twice)
   const asked = useRef(0);
   const [picked, setPicked] = useState<number | null>(null);
-  // the batch Stock out acts on (as designed: it sits under the product's heading); by default the newest that still holds some
+  // the batch Stock out acts on (as designed: it sits under the product's heading); by default the first live batch
+  // (expired / soonest-expiring first, matching FEFO and sql/RULES.md)
   const [chosen, setChosen] = useState<number | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
@@ -174,7 +175,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     if (!current) return;
     setProblem(null); setOrigin(from); setWin({ ...w, product: current });
     if (w.kind === "limit") setForm({ kind: "damaged", quantity: current.lowLimit === null ? "" : amountText(current.lowLimit), note: "" });
-    else setForm({ kind: "damaged", quantity: "", note: "" });
+    else setForm({ kind: w.kind === "loss" && w.batch.isExpired ? "write_off" : "damaged", quantity: "", note: "" });
   }, [current]);
   // 4: a window stays open while it saves (its Save shows it working; withTimeout ends it in 10 s). Why: closed at once, a
   // refused stock out showed no error, or its error landed in the next window opened. Example: product_finish.item_left 2,

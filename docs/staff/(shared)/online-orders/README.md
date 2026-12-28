@@ -52,7 +52,10 @@ even when the shop is offline; nothing touches money or stock until someone insi
   first and puts the dish on the bill second (owner, 2026-12-07); if the cloud's reply was lost and the table paid and left
   before the PC learned it, the customer's phone says approved and nothing comes. Example: at 21:00 the cloud approves Ali's
   tea but its reply is lost; Ali pays at 21:01; at 21:02 the PC's check finds the tea approved and the bill closed, and the
-  card appears. It stays 12 hours. On the cloud there is never this card: an approval there is one transaction.
+  card appears. It stays 12 hours and is never automatically retried while stuck, so new stock arriving later cannot silently
+  put an old refused order back onto a bill. While staff approve an online order on the shop PC, a per-product lock holds local
+  sales and price/menu edits on those same items for that fraction of a second so another tablet cannot grab the last unit
+  mid-approval. On the cloud there is never this card: an approval there is one transaction.
   (Replaced 2026-12-07: "Taken off the bill", for a dish the shop PC took off because the cloud said cancelled, rejected or
   expired after the bill had it.)
 
@@ -122,7 +125,8 @@ open order's panel), `online-orders.sections.tsx` (list, order, actions, reject 
 - Database: reads `reservation_order_pending` (its RLS: online_orders or the owner); reads the approved ones through
   `list_app_orders` (`customer_order_tracking`); writes only through `approve_online_order_cloud` (cloud mode),
   `set_order_status` and `cancel_online_order`. In hybrid mode the page on the shop PC makes the same calls, and the shop
-  PC does the steps itself (reads the order on the cloud, `approve_online_order` here, `set_pending_order_status` there:
+  PC does the steps itself (reads the order on the cloud, `approve_online_order` here, `set_pending_order_status` there —
+  approving pauses with `SYNC_LOCKDOWN` while a mode switch is in progress, 0443, while rejecting still works:
   shop-pc/server/README.md); this page on the cloud address is then view only (CLAUDE.md section 2), which comes with the
   adapter.
 

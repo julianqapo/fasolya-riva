@@ -1,7 +1,8 @@
 -- cancel_add_take_money(p_id bigint, p_note text DEFAULT NULL, p_request_key uuid DEFAULT NULL) RETURNS jsonb   [K]
 --
 -- RUNS ON:   both
--- PURPOSE:   Cancels a cash in / out with a reversal row (REVERSAL RULE: currency, rate and staff come from the original).
+-- PURPOSE:   Cancels a cash in / out or tip payout with a reversal row (REVERSAL RULE: currency, rate, staff, tip flag
+--            and payment method come from the original, 0444).
 -- INPUTS:    the row; a note; p_request_key (REQUEST KEY RULE, 0248): "Try again" after a lost reply returns the first result
 --            instead of ALREADY_CANCELLED. Last and with a default, so an app on the version before (no key) still cancels
 --            as before (Going back).

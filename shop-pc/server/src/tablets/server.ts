@@ -179,6 +179,38 @@ function needsDebts(e: unknown): number | null {
   } catch { return null; }
 }
 
+/** Product ids a local RPC touches that could race with an in-flight hybrid online-order approval (orders.ts):
+ *  send_order (takes stock), set_product_price (changes price_sell), update_product (toggles is_active / removes).
+ *  Defensive against arbitrary bodies (NOTHING STOPS THE PROGRAM): invalid or oversized inputs return [] so Postgres answers
+ *  its own error without acquiring locks. */
+export function productIdsForRpc(name: string, body: Record<string, unknown>): number[] {
+  const parseId = (v: unknown): number | null => {
+    if (typeof v === "number") return Number.isSafeInteger(v) && v > 0 ? v : null;
+    if (typeof v === "string" && /^[0-9]{1,16}$/.test(v)) {
+      const n = Number(v);
+      return Number.isSafeInteger(n) && n > 0 ? n : null;
+    }
+    return null;
+  };
+  if (name === "send_order") {
+    const lines = body.p_lines;
+    if (!Array.isArray(lines) || lines.length > 1000) return [];
+    const out: number[] = [];
+    for (const item of lines) {
+      if (item && typeof item === "object") {
+        const id = parseId((item as Record<string, unknown>).id_product);
+        if (id !== null) out.push(id);
+      }
+    }
+    return out;
+  }
+  if (name === "set_product_price" || name === "update_product") {
+    const id = parseId(body.p_id_product);
+    return id !== null ? [id] : [];
+  }
+  return [];
+}
+
 /** The test print's request, or null when it is not one: nothing in it is used before it is checked. */
 function readTest(raw: unknown): { id: string; name: string; text: string; paper_mm: number } | null {
   const b = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
@@ -359,22 +391,27 @@ export function createHandler(deps: Deps) {
       if (debts) await query("SELECT pg_catalog.set_config('app.bill_debts', $1, true)", [debts]);
       return (await query(c.sql, c.params)).rows[0]?.body as string | undefined;
     });
-    let out: string | undefined;
-    try {
-      out = await run().catch(async (e) => {
-        // a debt on a customer with the app: the database saved nothing and names the bill, the cloud says what its customers
-        // were asked and answered, and the call runs once more with that answer (DEBT CONFIRMED FIRST RULE,
-        // fn_debt_request_read). The cloud does not answer: the same refusal goes to the tablet, DEBT_NEEDS_INTERNET
-        const bill = needsDebts(e);
-        const requests = bill === null ? null : await deps.debts?.read(bill).catch((x) => { console.error(`debt requests of bill ${bill}:`, (x as Error).message); return null; });
-        if (!Array.isArray(requests)) throw e;
-        return run(JSON.stringify({ id_reservation: bill, requests }));
-      });
-    } catch (e) {
-      // the database undid the call; now it is logged in a transaction of its own (WHO LOGS A FAILED ACTION)
-      if (sqlState(e)) await logFailedCall(deps.db, name, body, claims, e as DbFailure);
-      throw e;
-    }
+    const execute = async () => {
+      try {
+        return await run().catch(async (e) => {
+          // a debt on a customer with the app: the database saved nothing and names the bill, the cloud says what its customers
+          // were asked and answered, and the call runs once more with that answer (DEBT CONFIRMED FIRST RULE,
+          // fn_debt_request_read). The cloud does not answer: the same refusal goes to the tablet, DEBT_NEEDS_INTERNET
+          const bill = needsDebts(e);
+          const requests = bill === null ? null : await deps.debts?.read(bill).catch((x) => { console.error(`debt requests of bill ${bill}:`, (x as Error).message); return null; });
+          if (!Array.isArray(requests)) throw e;
+          return run(JSON.stringify({ id_reservation: bill, requests }));
+        });
+      } catch (e) {
+        // the database undid the call; now it is logged in a transaction of its own (WHO LOGS A FAILED ACTION)
+        if (sqlState(e)) await logFailedCall(deps.db, name, body, claims, e as DbFailure);
+        throw e;
+      }
+    };
+    // Serialize local stock/price/menu changes on the same product(s) with any in-flight hybrid online-order approval
+    // (orders.ts) so another tablet cannot steal the last unit or flip the price between Step 1 and Step 3.
+    const productIds = deps.orders?.withProducts ? productIdsForRpc(name, body as Record<string, unknown>) : [];
+    const out = productIds.length ? await deps.orders!.withProducts(productIds, execute) : await execute();
     if (c.shape === "void") { res.writeHead(204, { "Cache-Control": "no-store" }).end(); return; }
     json(res, 200, out ?? "null");
   }

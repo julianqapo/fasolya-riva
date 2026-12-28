@@ -21,6 +21,19 @@ SELECT count(*) AS fixes FROM public.system_error_log WHERE id_business = 1 AND 
 CALL public.run_daily_jobs();   -- a second run the same day does nothing
 SELECT test.eq((SELECT count(*) FROM public.system_error_log WHERE id_business = 1 AND error_code = 'CACHE_CORRECTED'), :fixes::bigint, 'second run the same day fixes nothing');
 
+-- backward clock correction (0445): a future daily_job_run.last_day (stamped while a shop PC's clock was ahead before NTP
+-- stepped it back) is clamped back so nightly recounts and snapshots resume immediately instead of skipping until that future date
+UPDATE public.daily_job_run SET last_day = public.fn_business_today(1) + 40 WHERE id_business = 1;
+SET session_replication_role = replica;
+UPDATE public.product SET item_left = 777 WHERE id_business = 1 AND id = 1000;
+SET session_replication_role = origin;
+CALL public.run_daily_jobs();
+SELECT test.eq((SELECT item_left FROM public.product WHERE id_business = 1 AND id = 1000),
+  (SELECT SUM(item_left) FROM public.product_finish WHERE id_business = 1 AND id_product = 1000),
+  'backward clock correction (0445): future last_day clamped and stock fixed');
+SELECT test.eq((SELECT last_day FROM public.daily_job_run WHERE id_business = 1), public.fn_business_today(1) - 1,
+  'backward clock correction (0445): last_day reset to yesterday');
+
 -- ONE FAILURE STAYS ONE (0127): a fix that fails for business 1 is undone and logged, and business 2 after it is still
 -- checked. Before 0127 the error ended the whole job: business 2 was never reached and nothing was logged.
 UPDATE public.daily_job_run SET last_day = public.fn_business_today(id_business) - 2;   -- a new night for both

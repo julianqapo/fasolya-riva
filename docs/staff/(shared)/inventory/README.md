@@ -48,11 +48,12 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
     100 kg delivery said Low, and 2 kg of a 5 kg one did not; now 5 set for rice says Low at 5 kg.
 - **The chosen product (on the right):** its section and what it is kept in, its name, what is left and its value; then
   **Stock out**, a grey button for the chosen batch, and under it where a bought batch is corrected, returned or deleted;
-  its batches, newest first: invoice N and its supplier (the same number Suppliers shows; "Bought" for a login that may not read invoices, never "Invoice 0", owner, 2026-12-06) or made here, the date, a bar,
-  how many of how many, the cost of one unit and the expiry. A tap chooses a batch (an orange edge); the newest that
-  still holds some is chosen first. Under them the stock outs, each with its kind, how many and the note (a cancelled
-  one stays, faded).
-  - Batches and stock outs come 50 at a time, newest first, each with 50 more as the person scrolls to its end, and "All
+  its batches, live batches first with expired and soonest-expiring at the top (matching FEFO sales and sql/RULES.md `record_write_off`), then depleted batches newest first: invoice N and its supplier (the same number Suppliers shows; "Bought" for a login that may not read invoices, never "Invoice 0", owner, 2026-12-06) or made here, the date, a bar,
+  how many of how many, the cost of one unit and the expiry. A tap chooses a batch (an orange edge); the first live
+  batch (expired / soonest-expiring) is chosen by default. Under them the stock outs, each with its kind, how many and
+  the note (a cancelled one stays, faded).
+  - Batches (live expired/soonest-expiring first, then depleted newest first) and stock outs (newest first) come 50 at
+    a time, each with 50 more as the person scrolls to its end, and "All
     312 loaded" at the end (the shared `PageEnd`, shown only for a product with more than 50; STRICT SCREEN RULES 18,
     2026-12-11). The stock outs are read by `list_stock_outs`, which counts them and says which were cancelled; the
     batches straight from their table, 100 a read, with their count; a read again after a save keeps how many were
@@ -80,7 +81,9 @@ As designed in `parked/apple-design/` (owner, 2026-11-27).
   itself is still good, in the business's own day. Why: sales take the soonest expiry first, so an expired batch left on the shelf
   makes the counts drift. Example: 10 expired yogurts and 24 fresh, 5 fresh sold; writing off the 10 was refused, since 5 were
   counted as sold from them (sql/tables/product.sql: EXPIRED STOCK RULE, STAFF DUTY).
-- **Windows** (ADD AND CHANGE IN A WINDOW): stock out (why: damaged, expired or used; how many; a note), cancel a stock out
+- **Windows** (ADD AND CHANGE IN A WINDOW): stock out (identifies the targeted batch — invoice/supplier or made here,
+  date received, expiry or red expired warning, and remaining units; defaults reason to Expired when the batch is
+  already expired; why: damaged, expired or used; how many; a note), cancel a stock out
   (the units go back), and the Low limit.
   - Every window keeps the product it was opened for: its heading, its unit and what Save writes to are that product's, whatever
     the list behind it picks meanwhile (2026-12-15, inventory.saves.test.ts). Why: Made batch (gone since 0371) read the product picked at Save.

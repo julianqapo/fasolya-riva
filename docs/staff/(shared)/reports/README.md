@@ -16,7 +16,7 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   bills, discounts; only bills that had something on them count: an empty bill opened by mistake is not a sale; a bill counts when it was paid, not opened; a refund or items brought back later count on their own day, as a
   minus, never on the day the bill closed: REFUND DAY RULE. Example: 30,000 closed Monday, 10,000 back Wednesday: Monday
   30,000, Wednesday −10,000);
-  **Cash on hand** (the base currency's drawer; of which tips; each other currency's drawer); **You owe suppliers** (how
+  **Cash on hand** (the base currency's drawer; staff tips to hand out; each other currency's drawer); **You owe suppliers** (how
   many suppliers); **Customers owe you** (how many customers).
 - **At each month's end:** the shared Table (Month, Cash, Owed to suppliers, Tips, Customers owe), newest first with its
   arrow from the first load, sorted by the heading tapped, 50 at a time; a month in another currency names it under the

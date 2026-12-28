@@ -76,7 +76,8 @@
 --               when correct_batch changes the quantity or the total).
 --               Consumed by reservation_order.price_buy and Invoice.total_base.)
 --     Type: numeric(22,6) (UNIT COST RULE, 0349).
---   -expiry_date (date, nullable. Can be corrected after saving; it changes which batch
+--   -expiry_date (date, nullable, 2000-01-01 to 2199-12-31 by trg_product_finish_expiry_range_insert / _update (0446).
+--                 Can be corrected after saving via correct_batch (p_set_expiry = true); it changes which batch
 --                 sales take first, never the stock count (product.item_left).)
 --   created_at   (timestamptz) FIFO order for batches without an expiry date
 -- TRIGGERS:
@@ -99,6 +100,8 @@
 --                               (BATCH_NEEDS_INVOICE, STOCK FROM AN INVOICE RULE, 0371)
 --   trg_product_finish_quantity_whole  BEFORE INSERT OR UPDATE OF quantity → triggers/fn_quantity_whole_piece.sql: a piece
 --                               product's quantity is a whole number (QUANTITY_WHOLE, UNIT RULE, 0366)
+--   trg_product_finish_expiry_range_insert / _update  BEFORE INSERT / BEFORE UPDATE OF expiry_date (skip sync pushes)
+--                               → triggers/fn_product_finish_expiry_range.sql: expiry_date in 2000–2199 (EXPIRY_INVALID, 0446)
 -- FUNCTIONS:     rpc/receive_stock.sql, rpc/correct_batch.sql, rpc/delete_unused_batch.sql,
 --                rpc/fn_place_order_line.sql, rpc/record_damage.sql (and the other stock functions),
 --                rpc/read_costs.sql (reads the cost columns)

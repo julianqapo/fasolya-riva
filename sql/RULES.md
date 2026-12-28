@@ -81,10 +81,11 @@ PAYMENT METHOD RULE (closed decision): every money row that moves money says how
 payment_method (ENUM: 'cash', 'card', 'transfer'; 'transfer' covers bank transfers and mobile
 wallets).
   - Required on reservation_transaction rows of type 'payment', 'refund', 'debt_payment' and
-    'tip' (TIP RULE), on invoice_transaction rows of type 'payment' and 'refund', and on every
-    expenditure row. NULL on 'write_off', 'debt' and 'debt_write_off' rows, where no money
-    moves (a CHECK on each table).
-    add_take_money has none: putting money in or taking it out of the drawer is always cash.
+    'tip' (TIP RULE), on invoice_transaction rows of type 'payment' and 'refund', on every
+    expenditure row, and on every add_take_money row (0444: putting cash in or taking cash out
+    of the drawer is always 'cash' — held by add_take_money_method_check; tip payouts
+    (is_tip_payout = true) may be 'cash', 'card' or 'transfer'). NULL on 'write_off', 'debt'
+    and 'debt_write_off' rows, where no money moves (a CHECK on each table).
   - The app always sends it: the cashier picks it on the screen, with cash selected first. A
     cancellation row copies the original's method (REVERSAL RULE).
   - The drawer (business_summary.balance, and the insufficient-funds guard that reads it)
@@ -215,9 +216,13 @@ apart from the bill, from sales and from the business's own cash.
     every tip row, − every tip payout. It can never be lowered below 0
     (trg_business_summary_no_negative_tips: NEW.tips < 0 AND NEW.tips < OLD.tips, 0422;
     only the nightly recount app.reconcile = 'on' may write a negative true value). Handing
-    tips out is an add_take_money take-out with is_tip_payout = true.
-  - business_summary.balance (the drawer) still counts cash tips and cash payouts, because
-    the cash is physically there; a card tip raises tips but not the drawer.
+    tips out is an add_take_money take-out with is_tip_payout = true, in cash, card or
+    transfer (0444): cash payouts lower both business_summary.balance and tips; card and
+    transfer payouts lower tips only, leaving the cash drawer untouched so card/transfer tips
+    never falsely drain the drawer or get trapped when drawer cash is below tips.
+  - business_summary.balance (the drawer) counts cash tips and cash tip payouts only, because
+    only cash is physically in the drawer; card and transfer tips and tip payouts move tips
+    only (0444).
   - A tip may be added to a closed bill: it is not part of the bill's
     math, and a customer may leave one after paying.
   Why: without it, the extra of "keep the change" would stay on the bill as paid above its
@@ -988,7 +993,8 @@ WRITE-FLOW RULE:
     record_expenditure        → insert Expenditure (never for a supplier's invoice: that is
                                 record_invoice_payment, see Expenditure)
     record_add_take_money     → insert add_take_money (handing tips to staff sets
-                                is_tip_payout, TIP RULE)
+                                is_tip_payout and accepts cash, card or transfer, 0444, TIP RULE;
+                                non-tip drawer cash in/out is always cash)
     register_business         → creates a business and its base currency in one transaction
                                 (BUSINESS REGISTRATION RULE, next to the Business table)
     create_invoice            → checks the inputs and inserts the Invoice. It never touches the
@@ -1055,8 +1061,8 @@ WRITE-FLOW RULE:
                                 Why: a prepared dish never takes from stock, so a batch on it
                                 would show "Hummus: 20 left" forever, while the ingredient the
                                 worker meant (chickpeas) is 20 short.
-    correct_batch(id_product_finish, quantity, total_cost, note)
-                              → fixes a batch saved with the wrong quantity or total, even after
+    correct_batch(id_product_finish, quantity, total_cost, note, expiry_date, set_expiry)
+                              → fixes a batch saved with the wrong quantity, total or expiry date (0446), even after
                                 sales, and everything that came from it, in one transaction.
                                 BATCH CORRECTION RULE (closed decision):
                                 1. Locks, in the LOCK BEFORE READ order: every bill with a line
@@ -1065,7 +1071,11 @@ WRITE-FLOW RULE:
                                    appeared in between (a sale at the same second), it raises
                                    BATCH_BUSY and saves nothing; the screen says "Try again".
                                 2. Checks (REQUEST VALIDATION RULE): the batch is in this
-                                   business (NOT_FOUND); quantity > 0 and total >= 0; the new
+                                   business (NOT_FOUND); quantity > 0 and total >= 0; when
+                                   p_set_expiry is true and p_expiry_date is set, it is between
+                                   2000-01-01 and 2199-12-31 (EXPIRY_INVALID, 0446; also enforced
+                                   on product_finish by fn_product_finish_expiry_range, and by
+                                   receive_stock and fn_receive_lines); the new
                                    quantity is not smaller than what already left the batch,
                                    SUM(product_finish_movement.quantity) (BATCH_TOO_SMALL).
                                 3. Sets the flag app.correct_batch = 'on' for this transaction
@@ -1073,7 +1083,8 @@ WRITE-FLOW RULE:
                                    (trg_product_finish_lock_fields, trg_reservation_order_lock_fields)
                                    let quantity, total_cost (with the costs derived from them) and
                                    price_buy change only while it is on.
-                                4. UPDATE product_finish SET quantity, total_cost. Its triggers then
+                                4. UPDATE product_finish SET quantity, total_cost, expiry_date
+                                   (keeping the existing expiry_date when p_set_expiry is false). Its triggers then
                                    fix: item_left (= new quantity − what left), cost and cost_base
                                    (trg_product_finish_init_item_left, fn_product_finish_set_cost_base,
                                    BATCH TOTAL RULE),
@@ -1091,7 +1102,7 @@ WRITE-FLOW RULE:
                                    batch. fn_reservation_apply_line then fixes each active line's
                                    bill profit and final_profit.
                                 7. A Log row with the staff member, the old and the new quantity
-                                   and total.
+                                   and total, and expiry_date when changed (0446).
                                 What it never changes: what the customer owes or paid
                                 (reservation.total, final_total, paid come from price_sell); a
                                 prepared product's cost (product_prep.cost is typed by hand,
@@ -3136,6 +3147,10 @@ Approval order (Mode A):
      check of the bill answers (not enough stock, the price shown changed, the table's bill closed, a dish no longer sold)
      before the customer is told anything, and nothing is saved, printed or synced. Refused: the waiter sees why, and the
      cloud is not touched.
+     While steps 1–3 run on the shop PC, an in-process per-product lock (orders.ts `withProducts`, acquired in ascending
+     product-id order so multi-item calls cannot deadlock) serializes those product ids with local table sales (`send_order`),
+     price/menu edits (`set_product_price`, `update_product`), and concurrent online approvals on the same product(s), so
+     another tablet cannot grab the last unit or change the price during step 2's cloud call; unrelated products never wait.
      Why: otherwise a dish the shop cannot sell would show "approved" on the customer's phone, then nothing would come.
   2. CLOUD: set the ticked rows to status='approved' and the unticked rows to 'rejected' with the reason, each ONLY IF it is
      still waiting:
@@ -3147,10 +3162,13 @@ Approval order (Mode A):
      (the rest goes on the bill), or ORDER_EXPIRED when it ran out of time instead (each cause its own words, CLEAR ERRORS).
      Why: without the condition, a dish the customer cancelled a second earlier would be cooked and billed.
      The local server does this step with set_pending_order_status, which refuses a business that
-     is not hybrid (SYNC_NOT_HYBRID, 0078). Why: in Mode B approve_online_order_cloud sets the status
+     is not hybrid (SYNC_NOT_HYBRID, 0078) and refuses 'approved' items while a mode switch is in progress
+     (business_sync.switch_requested_to IS NOT NULL → SYNC_LOCKDOWN, 0443; rejecting and expiring stay allowed because
+     they never write to the shop PC's database). Why: in Mode B approve_online_order_cloud sets the status
      in the same transaction as the bill lines; without the refusal, the printer PC's login of a
-     cloud-mode business could mark an order approved that is on no bill. Example: Sara's 2 burgers
-     show "approved", no ticket prints, nobody is charged, and staff can no longer approve them.
+     cloud-mode business could mark an order approved that is on no bill, and during a move back to the cloud a waiter
+     approving an order right as the shop PC locks could leave it approved on the cloud with no bill or kitchen ticket.
+     Example: Sara's 2 burgers show "approved", no ticket prints, nobody is charged, and staff can no longer approve them.
   3. BILL here: approve_online_order puts only the dishes the cloud approved on one bill, each with
      id_reservation_order_pending = its pending row's id; their ticket prints. A retry adds nothing twice (ONE LINE PER APP
      DISH; approve_online_order step 1).
@@ -3164,12 +3182,17 @@ Approval order (Mode A):
          prints then. Example: Sara's burger is accepted, the power goes off before it is on the bill; when the PC is back
          and reaches the cloud, the burger goes on table 4's bill and prints;
        - a dish with a line, even one staff cancelled → nothing (ONE LINE PER APP DISH);
-       - the bill refuses them (the table paid and closed in the second between, the last one was sold): the Online orders
-         page shows "Approved in the app, but it could not go on the bill" for each dish (GET /orders/v1/conflicts, staff
-         with online_orders), with Open bill for a table's bill; staff add it by hand or call the customer. It is tried again
-         at each check and shown for 12 hours.
+       - the bill refuses them (the table paid and closed in the second between, the last one was sold after a lost reply):
+         the Online orders page shows "Approved in the app, but it could not go on the bill" for each dish
+         (GET /orders/v1/conflicts, staff with online_orders), with Open bill for a table's bill; staff add it by hand or call
+         the customer. Once permanently refused (closed bill, sold out, price changed — never temporary SYNC_LOCKDOWN or
+         transient Postgres timeouts/deadlocks), it stays shown for 12 hours and is NOT retried while stuck, so returning stock
+         never silently resurrects an already-handled order onto a ghost bill (replaced: "tried again at each check").
      Before the move back to the cloud locks the shop (SYNC BARRIER), the check runs and the lock waits while a dish the
-     cloud approved may still go on a bill here, or the cloud could not be read (sync.ts, appOrdersWaiting). Why: locked, the bill could no longer take it.
+     cloud approved may still go on a bill here, the cloud could not be read, or a newly-seen approved dish hits
+     SYNC_LOCKDOWN on a locked PC (sync.ts, appOrdersWaiting; 0443: SYNC_LOCKDOWN is never treated as a permanent dish
+     conflict, while dishes already permanently refused while unlocked stay in stuck and do not hold the move). Why: locked,
+     the bill could no longer take it.
      Example: a reply lost at 21:00, the owner moves back to the cloud at 21:01: Sara's phone says approved and no kitchen
      ever gets it.
   The cloud's own repairs for "a line on a bill whose order still waits" (BILL CLOSED, ORDERS WAITING's "already on the
@@ -4068,7 +4091,7 @@ ERROR LAYERS RULE (closed decision):
   MOVEMENT_LINKED (reversing a sale on its own; cancel the line), SPLIT_CHILD
   (cancelling a split child line on its own, SPLIT-PRINTING RULE), INSUFFICIENT_FUNDS (the drawer
   would go below 0, trg_business_summary_no_negative_balance), SYNC_LOCKDOWN (local server: the business is locked for a switch to cloud, or has
-  switched, fn_block_on_lockdown), REQUEST_KEY_MISSING and REQUEST_KEY_REUSED (a function that adds
+  switched, fn_block_on_lockdown; cloud: set_pending_order_status refusing 'approved' while a mode switch is in progress, 0443), REQUEST_KEY_MISSING and REQUEST_KEY_REUSED (a function that adds
   rows got no request key, or a key already used with other values, REQUEST KEY RULE),
   PERMISSION_NOT_HELD (set_staff_permission on a permission the caller does not hold
   themselves, GRANT LIMIT RULE), BUSINESS_TYPE_LOCKED (a business's type cannot change,
@@ -4372,7 +4395,7 @@ ERROR LAYERS RULE (closed decision):
 - Execution Frequency: Runs once a night per business, after its local midnight (Business.timezone, fn_business_today). The pg_cron job (cloud) or the shop PC's hourly job (hybrid, shop-pc/server/src/database/hourly.ts, also at every start of the program) runs every hour; it runs a business whose daily_job_run.last_day is before yesterday (MISSED NIGHT RULE). One step runs every hour for each business, whatever its last_day: closed bills' lines are marked printed after 7:00 (PRINT TICKET RULE, PRINTED BY 7 AM).
   Why: one fixed server time would be 3am for one business and the middle of the evening rush for another, and "yesterday" would be a different day for each.
 - MISSED NIGHT RULE (closed decision): a night the server was off is made up as soon as it is back; no day and no month is ever skipped.
-  - Each hourly run, per business: lock its daily_job_run row FOR UPDATE SKIP LOCKED (another run still busy with this business → skip it this hour), read last_day (LOCK BEFORE READ). If it is before yesterday: run the full check once (sections 1–4 below, FULL RECOUNT RULE), then set last_day = yesterday. One run covers any number of missed nights, because it recounts everything. A run that fails keeps last_day where it was, is logged (error_source 'cron_job'), and is tried again the next hour.
+  - Each hourly run, per business: lock its daily_job_run row FOR UPDATE SKIP LOCKED (another run still busy with this business → skip it this hour), read last_day (LOCK BEFORE READ). A last_day in the future (greater than yesterday, e.g. from a shop PC that booted ahead of real time before its clock was corrected, 0445) is clamped back to yesterday − 1 so recounts and monthly snapshots never stall until real time catches up. On a hybrid shop PC, `hourly.ts` also waits until `clock.trusted()` is true (the cloud securely confirmed the PC's OS clock within 5 minutes of real time) before running `run_daily_jobs` or `cleanup_sync_queue`, so a fast clock at boot never freezes wrong/future monthly snapshots or deletes 30-day sync history early. If last_day is before yesterday: run the full check once (sections 1–4 below, FULL RECOUNT RULE), then set last_day = yesterday. One run covers any number of missed nights, because it recounts everything. A run that fails keeps last_day where it was, is logged (error_source 'cron_job'), and is tried again the next hour.
   - ONE FAILURE STAYS ONE (0127): the job catches each failure itself, per step and per business (a find, a fix, the snapshot): the step is undone, logged as a critical 'cron_job' row for that business (its code, and the row for a fix), and the job goes on with that business's other fixes and then the next business. A business with a failure gets no snapshot (it would freeze a total the failed fix left wrong) and keeps last_day. On the local server a business that is switching to cloud or was replaced is skipped, not failed: its writes are refused (SYNC BARRIER), and the cloud runs it once the switch ends.
     Why: the job runs every business one after another. Before 0127 one error at Riva ended the whole run: Adam's café after her got no recount, no monthly snapshot and no cleanup, every hour, and nothing was logged.
   - Then the monthly snapshots: every finished month since the Business was created that has no monthly_business_summary_snapshot row yet is made (Periodic Data Snapshots). A month that already has its rows is never made again (Locked Periods).
@@ -4414,7 +4437,7 @@ ERROR LAYERS RULE (closed decision):
   Every SUM below is for this business only: WHERE id_business = p_id_business AND ...
   (BUSINESS ISOLATION RULE). C is one of this business's currencies.
   balance =COALESCE(SUM(reservation_transaction.amount), 0) WHERE type IN ('payment','refund','debt_payment','tip','overpayment') AND payment_method = 'cash' AND id_currency = C
-          + COALESCE(SUM(add_take_money.amount), 0) WHERE id_currency = C
+          + COALESCE(SUM(add_take_money.amount), 0) WHERE payment_method = 'cash' AND id_currency = C
           - COALESCE(SUM(expenditure.amount), 0) WHERE payment_method = 'cash' AND id_currency = C
           - COALESCE(SUM(invoice_transaction.amount), 0) WHERE type IN ('payment','refund') AND payment_method = 'cash' AND id_currency = C
   debt = COALESCE(SUM(business_supplier_summary.total_due), 0) WHERE id_currency = C
@@ -5298,7 +5321,8 @@ LOCK NAMES (closed decision): every advisory lock has its own name. Two locks wi
    They also count when nobody asks for the move any more while the business is still locked: the lock comes off.
    For the same reason finishing b after the cloud took over never runs the 5-minute unlock.
 BUILT (0171-0172, 2026-12-01): the owner's "Move back to the cloud" (Settings → General → Shop PC, request_mode_switch('cloud'),
-  the owner's email login; enabled on the view-only cloud address, it exists only there).
+  the owner's email login; enabled on the view-only cloud address, it exists only there). Do not move while operating:
+  wait until all open bills and waiting orders are finished, outside opening hours (warned in the modal and help).
   CANCEL THE MOVE (0285, 2026-12-11): until the cloud took over, the owner may take the request back (Settings → General → Shop PC,
   "Cancel the move", cancel_move_to_cloud: any owner login, since it switches nothing off; also after a refusal made before
   2026-12-19, step 4).
@@ -5385,7 +5409,7 @@ UNSENT CHANGES screen (closed decision): on a local server that was switched off
   reads in the Change history's words (shared/ui/log-words.ts), with the dish's name and the money's currency. Its
   "Start this PC again" leads to the setup page (TRYING HYBRID AGAIN), which the screen never covers.
   Why: "N changes never reached the cloud" alone tells staff that something is missing but not what. Example: table 5's bill, a yogurt delivery and a cleaning expense were saved on the switched-off server; with only "3 changes", staff would have to guess, and the yogurt delivery (stock and supplier debt) would likely be forgotten.
-Downtime: between steps 2 and 3 nobody can write, for as long as one business's download takes (usually minutes). Do the switch outside opening hours.
+Downtime: between steps 2 and 3 nobody can write, for as long as one business's download takes (usually minutes). Do not switch while operating: finish all open bills and waiting orders first, outside opening hours.
 Why this order: freezing first, then copying, then opening the local server means there is never a moment with two writers (RULE 1) and never a row that was written but not copied.
 
 -----------------------------------------------------------------------------
@@ -6146,7 +6170,7 @@ Reversal trigger for add_take_money:
 BEFORE INSERT on add_take_money, if id_reversed_transaction is set:
   look up original row
   reject if original is itself a reversal
-  overwrite id_business, id_currency, exchange_rate, id_staff, is_tip_payout from original
+  overwrite id_business, id_currency, exchange_rate, id_staff, is_tip_payout, payment_method from original
   set amount = original.amount × -1
   set amount_in_base_currency = original.amount_in_base_currency × -1
   (REVERSAL RULE below)

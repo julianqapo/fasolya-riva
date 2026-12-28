@@ -76,7 +76,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | pay / refund / write off | record_invoice_payment [K] | pay_suppliers | `OVERPAY` (except advance payment), `REFUND_TOO_BIG` | INVOICE SETTLEMENT RULE |
 | | cancel a supplier payment | cancel_invoice_transaction | cancel_supplier_payment | once; not a reversal | REVERSAL RULE |
 | Batch (stock) | receive | receive_stock [K] | receive_stock | not a prepared product, total ≥ 0, quantity > 0; the invoice matches the supplier's total | BATCH TOTAL RULE |
-| | correct | correct_batch | receive_stock | not below what left (`BATCH_TOO_SMALL`), `BATCH_BUSY`, `OVERPAY` | BATCH CORRECTION RULE |
+| | correct | correct_batch | receive_stock | not below what left (`BATCH_TOO_SMALL`), `BATCH_BUSY`, `OVERPAY`, expiry 2000–2199 (`EXPIRY_INVALID`) | BATCH CORRECTION RULE |
 | | delete unused | delete_unused_batch | receive_stock | no movement | SOFT-DELETE RULE |
 | | damage / write-off / return / consumption | record_damage, record_write_off, record_return_to_supplier, record_consumption [K] | stock_loss | that batch holds enough; return only on a purchase batch | WRITE-FLOW RULE |
 | | cancel a movement | cancel_movement | stock_loss | not a sold movement (`MOVEMENT_LINKED`), once; a wasted or broken damage can be undone | |
@@ -100,7 +100,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 | | deposit bill | open_booking_bill | take_orders | pending | |
 | | arrived | mark_booking_arrived | take_orders | pending; place free and available | |
 | | cancel / no-show | cancel_booking | take_orders | pending; deposit bill closed | |
-| Money (drawer) | money in / out, tip payout | record_add_take_money [K] | cash_drawer | drawer ≥ 0, tips ≥ 0 | TIP RULE |
+| Money (drawer) | money in / out, tip payout | record_add_take_money [K] | cash_drawer | drawer ≥ 0 (cash), tips ≥ 0; non-tip cash only (0444) | TIP RULE |
 | | cancel | cancel_add_take_money | cancel_cash_drawer | | |
 | Expense | type create / update | create_expenditure_type [K], update_expenditure_type | expenses | | |
 | | record / cancel | record_expenditure [K], cancel_expenditure | expenses / cancel_expense | drawer ≥ 0 for cash | |
@@ -129,7 +129,7 @@ view_reports, grant_permissions`. The owner holds all of them.
 |---|---|---|
 | push queued rows | apply_sync_batch | sync account of this business, active server |
 | mode-switch steps | switch_step | server, active |
-| online order status (hybrid) | set_pending_order_status | server, active, business hybrid (0078, Q10) |
+| online order status (hybrid) | set_pending_order_status | server, active, business hybrid (0078, Q10), not approving during mode switch (0443) |
 | print marks (cloud mode) | mark_lines_printed_cloud | server, active |
 | debt check | read_bill_debts | server, active |
 | debt requests for a tablet | list_bill_debts_server, ask_debt_server, remove_debt_request_server | server, active (the PC checked take_payment) |

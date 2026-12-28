@@ -41,14 +41,15 @@ export type LossKind = "damaged" | "write_off" | "consumed" | "returned_to_suppl
 export type Movement = { id: number; idBatch: number; type: LossKind | "sold"; quantity: number; note: string | null;
   cancelled: boolean; createdAt: Date };
 
-/** A product's batches and stock outs are read 50 at a time, newest first (STRICT SCREEN RULES 18, 2026-12-11). Why: they
- *  were read all at once. Example: a bakery records the flour it uses every day (product_finish_movement.type 'consumed');
- *  after a few years 3,000 rows did not come in one 10-second read, and Flour never opened. */
+/** A product's batches (live batches first, expired and soonest-expiring first, then depleted newest first) and stock
+ *  outs (newest first) are read 50 at a time (STRICT SCREEN RULES 18, 2026-12-11). Why: they were read all at once.
+ *  Example: a bakery records the flour it uses every day (product_finish_movement.type 'consumed'); after a few years
+ *  3,000 rows did not come in one 10-second read, and Flour never opened. */
 export const DETAIL_PAGE = 50;
 /** How many of each the screen shows: 50 at first, 50 more each time the person scrolls to the end of one. */
 export type DetailWant = { batches: number; outs: number };
-/** The chosen product's newest batches and stock outs (sales and the rows that cancel one left out), and how many of each
- *  there are. */
+/** The chosen product's batches (live soonest-expiry first, then depleted newest first) and stock outs (sales and the
+ *  rows that cancel one left out), and how many of each there are. */
 export type ProductDetail = { batches: Batch[]; batchTotal: number; movements: Movement[]; movementTotal: number };
 
 /** The Inventory table's columns the database sorts by (list_stock, TABLE READ RULE); cost and value only for a login that
@@ -66,8 +67,9 @@ export interface InventoryDb {
   /** One page of the Inventory table, sorted, filtered and counted by the database (list_stock, TABLE READ RULE).
    *  Errors: NO_PERMISSION (sort by cost or value without the cost permission), INVALID_VALUE. */
   list(q: StockQuery): Promise<StockPage>;
-  /** The product's newest batches and stock outs, as many as `want` asks (50 of each when left out), and how many of each
-   *  there are (list_stock_outs). Errors: NOT_FOUND (a product not in this business). */
+  /** The product's batches (live expired/soonest-expiring first, then depleted newest first) and newest stock outs, as
+   *  many as `want` asks (50 of each when left out), and how many of each there are (list_stock_outs). Errors: NOT_FOUND
+   *  (a product not in this business). */
   product(idProduct: number, want?: DetailWant): Promise<ProductDetail>;
   /** The number at which it is Low, or null for no warning (set_low_stock_limit, 0353). Sent again it changes nothing, so it
    *  needs no request key. Errors: NEGATIVE_VALUE, QUANTITY_DECIMALS, NUMBER_TOO_BIG, NOT_FOUND, NO_PERMISSION. */
@@ -78,8 +80,9 @@ export interface InventoryDb {
   /** Errors: ALREADY_CANCELLED, ALREADY_A_REVERSAL, MOVEMENT_LINKED (a sale), NOT_FOUND, REQUEST_KEY_REUSED. The same
    *  key again ("Try again" after a lost reply) returns the first result instead of ALREADY_CANCELLED (0248). */
   cancelMovement(requestKey: string, id: number, note: string): Promise<void>;
-  /** The right quantity and total (the batch's currency). Errors: BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, NEGATIVE_VALUE. */
-  correct(idBatch: number, quantity: number, totalCost: number, note: string | null): Promise<void>;
+  /** The right quantity, total (the batch's currency) and optionally expiry date ("YYYY-MM-DD", or null to clear;
+   *  omitted keeps the existing expiry). Errors: BATCH_TOO_SMALL, BATCH_BUSY, OVERPAY, NEGATIVE_VALUE, EXPIRY_INVALID. */
+  correct(idBatch: number, quantity: number, totalCost: number, note: string | null, expiry?: string | null): Promise<void>;
   /** Only a batch nothing was taken from. Errors: BATCH_HAS_MOVEMENTS, OVERPAY (its invoice is paid: the supplier's refund first), NOT_FOUND. */
   removeBatch(idBatch: number): Promise<void>;
 }

@@ -12,7 +12,7 @@ import { Reveal } from "@fasolya/ui/components/Reveal";
 import type { LossKind } from "@fasolya/services/inventory";
 import { pickText } from "@fasolya/services/text";
 import { errorKey } from "./inventory.logic.ts";
-import { qty, type P, type T } from "./inventory.sections.tsx";
+import { batchLabel, qty, short, shortDay, type P, type T } from "./inventory.sections.tsx";
 import styles from "./inventory.module.css";
 
 function Problem({ t, code }: { t: T; code: string | null }) {
@@ -41,7 +41,18 @@ export function InventoryWindows({ t, language, s, touch }: P) {
           <Icon icon={PackageMinus} />{t("loss_save")}</Button>}>
         {batch && (
           <div className={styles.form}>
-            <div className={styles.fact}><span>{t("batch_left")}</span><strong className="numeric">{qty(batch.left, language)} {unit}</strong></div>
+            <div className={`${styles.fact} ${styles.factBatch}`}>
+              <div className={styles.factMeta}>
+                <b>{batchLabel(t, batch, language)}</b>
+                <span className={styles.subCell}>{[shortDay(batch.createdAt, language),
+                  batch.expiry && !(batch.isExpired && batch.left > 0) ? t("expires", { date: short(batch.expiry, language) }) : ""].filter(Boolean).join(" · ")}</span>
+                {batch.expiry && batch.isExpired && batch.left > 0 && <span className={styles.expired}>{t("expired_on", { date: short(batch.expiry, language) })}</span>}
+              </div>
+              <div className={styles.factQty}>
+                <span className={styles.subCell}>{t("batch_left")}</span>
+                <strong className="numeric">{qty(batch.left, language)} {unit}</strong>
+              </div>
+            </div>
             <Choice label={t("why")} value={s.form.kind} data-help="loss-kind" touch={touch} onPick={(v) => s.setForm("kind", v)}
               options={KINDS.map((k) => ({ id: k.id, label: t(`kind.${k.id}`), icon: k.icon }))} />
             <p className={styles.hint}>{t(`kind_hint.${s.form.kind}`)}</p>

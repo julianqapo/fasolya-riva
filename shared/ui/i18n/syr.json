@@ -268,6 +268,7 @@
   "field.password_changed": "ܡܠܬܐ ܕܥܘܒܪܐ ܐܫܬܚܠܦܬ",
   "field.phone_number": "ܛܠܝܦܘܢ",
   "field.inv_num": "ܡܢܝܢܐ ܕܦܬܩܐ",
+  "field.expiry_date": "ܝܘܡܐ ܕܫܘܠܡܐ",
   "value.unit.portion": "ܡܢܬܐ ܕܡܐܟܘܠܬܐ",
   "value.unit.piece": "ܦܬܘܬܐ",
   "value.unit.kg": "ܟܝܠܘܓܪܡ",

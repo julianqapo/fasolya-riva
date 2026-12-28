@@ -199,7 +199,7 @@ test("the first copy: every row of Riva, nothing of Adam, the counters past them
   // pos_reset_hash and pos_reset_at so sync will actually apply it instead of treating it as "already" applied
   const cloudWithReset: Cloud = { ...fakeCloud, async rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
     const res = await fakeCloud.rpc<T>(name, body);
-    if (name === "download_rows" && body.p_table === "business_sync") {
+    if (name === "download_rows" && body.p_table === "business_sync" && !body.p_count) {
       const r = res as { rows: Record<string, unknown>[] };
       return { rows: r.rows.map((row) => ({ ...row, pos_reset_hash: "$2b$10$012345678901234567890u0123456789012345678901234567890", pos_reset_at: "2026-12-20T21:00:00Z" })) } as T;
     }
@@ -753,15 +753,22 @@ test("every hour: the recount, October's figures, old tickets, the old queue and
   assert.equal(await months(), 0);
   const until = async (ok: () => boolean | Promise<boolean>) => { for (let i = 0; i < 200 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 25)); };
 
-  // the internet is away: everything on this PC is done, the cloud's list waits for the next hour
+  // clock not verified yet (e.g. PC booted fast before NTP): recount, monthly snapshots and sync cleanup wait,
+  // while deleted customers still attempts the cloud call; once verified (wake), everything catches up right away
   cloudState.deleted = [SARA];
-  let online = false;
+  let online = false, clockOk = false;
   const said: string[] = [];
   const cloud: Cloud = { ...fakeCloud, rpc: <T>(name: string, body: Record<string, unknown>) => online ? fakeCloud.rpc<T>(name, body) : Promise.reject<T>(new CloudError("CLOUD_UNREACHABLE", 502)) };
-  const hourly = startHourly({ adminUrl: shopAdmin, db, cloud, idBusiness: 1, log: (m) => said.push(m), everyMs: 100 });
+  const hourly = startHourly({ adminUrl: shopAdmin, db, cloud, idBusiness: 1, clockTrusted: () => clockOk, log: (m) => said.push(m), everyMs: 100 });
   try {
-    await until(() => said.length > 0);
-    assert.match(said[0], /deleted customers waits: CLOUD_UNREACHABLE/);
+    await until(() => said.some((m) => /deleted customers waits: CLOUD_UNREACHABLE/.test(m)));
+    assert.equal((await stock()).n, 999, "wrong stock untouched while clock is unverified");
+    assert.equal(await months(), 0, "no monthly snapshot frozen while clock is unverified");
+    assert.equal(await printed(paid), false, "closed bill ticket untouched while clock is unverified");
+    assert.equal((await one("SELECT count(*)::int AS n FROM public.sync_queue WHERE id = $1", [old])).n, 1, "old sync_queue row untouched while clock is unverified");
+    clockOk = true;
+    hourly.wake();
+    await until(async () => (await months()) === 2 && (await one("SELECT count(*)::int AS n FROM public.sync_queue WHERE id = $1", [old])).n === 0);
     assert.equal((await stock()).n, right, "the wrong stock number is right again");
     assert.equal(await months(), 2, "both finished months have their figures");
     assert.equal(await printed(paid), true, "the closed bill's old ticket never prints");

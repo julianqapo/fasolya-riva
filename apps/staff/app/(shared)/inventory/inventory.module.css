@@ -107,3 +107,8 @@ tr.low > td:first-child { border-inline-start: 3px solid var(--accent-highlight)
 .fact { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 10px; background: var(--bg-surface);
   color: var(--text-secondary); }
 .fact strong { color: var(--text-primary); font-size: 17px; }
+/* targeted batch inside Stock out: invoice/date/expiry on the start side, remaining quantity on the end side */
+.factBatch { align-items: flex-start; }
+.factMeta { min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.factMeta b { color: var(--text-primary); font-size: 14px; font-weight: 600; }
+.factQty { flex: none; display: grid; justify-items: end; gap: 2px; white-space: nowrap; }

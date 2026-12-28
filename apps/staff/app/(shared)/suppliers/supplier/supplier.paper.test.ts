@@ -3,11 +3,27 @@
 // lines (its name, section and unit) is one product, as fn_receive_lines saves it (0374), so its code may be on both.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { linesToSend, type PaperLine } from "./supplier.paper.ts";
+import { goodDay, linesToSend, type PaperLine } from "./supplier.paper.ts";
 
 const line = (over: Partial<PaperLine>): PaperLine => ({ key: 1, idProduct: null, name: "Basmati rice", idMenu: 7, unit: "kg",
   quantity: "10", total: "20000", expiry: "", barcode: "RICE-1", savedCode: null, ...over });
 const answer = (lines: PaperLine[]) => { const r = linesToSend(lines, "en"); return "lines" in r ? "OK" : r.code; };
+
+test("goodDay accepts real calendar dates in 2000–2199 and refuses out-of-range or rolled-over days", () => {
+  assert.equal(goodDay("2000-01-01"), true);
+  assert.equal(goodDay("2199-12-31"), true);
+  assert.equal(goodDay("2024-02-29"), true, "leap year");
+  assert.equal(goodDay("1999-12-31"), false, "before 2000");
+  assert.equal(goodDay("2200-01-01"), false, "after 2199");
+  assert.equal(goodDay("0202-12-01"), false, "mistyped year");
+  assert.equal(goodDay("2026-02-31"), false, "JS Date.parse rollover must not pass");
+  assert.equal(goodDay("2025-02-29"), false, "non-leap year");
+  assert.equal(goodDay("not-a-date"), false);
+  assert.equal(answer([line({ expiry: "0202-12-01" })]), "EXPIRY_INVALID");
+  assert.equal(answer([line({ expiry: "2026-02-31" })]), "EXPIRY_INVALID");
+  assert.equal(answer([line({ expiry: "2200-01-01" })]), "EXPIRY_INVALID");
+  assert.equal(answer([line({ expiry: "2027-06-15" })]), "OK");
+});
 
 test("a new product on two lines with one barcode is sent: it is one product with two expiry dates", () => {
   assert.equal(answer([line({ expiry: "2027-03-01" }), line({ key: 2, name: " basmati RICE ", expiry: "2027-06-01" })]), "OK");

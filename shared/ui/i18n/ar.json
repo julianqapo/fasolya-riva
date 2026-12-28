@@ -283,6 +283,7 @@
   "field.password_changed": "تغيّرت كلمة المرور",
   "field.phone_number": "الهاتف",
   "field.inv_num": "رقم الفاتورة",
+  "field.expiry_date": "تاريخ الانتهاء",
   "value.unit.portion": "حصة",
   "value.unit.piece": "قطعة",
   "value.unit.kg": "كيلوغرام",

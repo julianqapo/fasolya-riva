@@ -128,6 +128,13 @@ test("a sale takes stock and is cancelled only on its bill; a correction never g
   assert.equal(await code(owner.correct(batch, 1, 1500, null)), "BATCH_TOO_SMALL", "2 already sold");
   await owner.correct(batch, 25, 37500, "five more on the paper");
   assert.equal(await left(), 23);
+  assert.equal((await owner.product(rice)).batches.find((b) => b.id === batch)!.expiry, "2027-01-31", "omitting expiry keeps existing date");
+  await owner.correct(batch, 25, 37500, "fixed expiry year", "2027-06-30");
+  assert.equal((await owner.product(rice)).batches.find((b) => b.id === batch)!.expiry, "2027-06-30", "correct updates expiry even after sales");
+  assert.equal(await code(owner.correct(batch, 25, 37500, "bad year", "1999-12-31")), "EXPIRY_INVALID");
+  await owner.correct(batch, 25, 37500, "no expiry on box", null);
+  assert.equal((await owner.product(rice)).batches.find((b) => b.id === batch)!.expiry, null, "null expiry clears it");
+  await owner.correct(batch, 25, 37500, "restore expiry", "2027-01-31");
   assert.equal(await code(owner.removeBatch(batch)), "BATCH_HAS_MOVEMENTS");
   const fresh = await buy(5, 7500);
   await owner.removeBatch(fresh);
@@ -151,19 +158,24 @@ test("the table: sorted, filtered and counted by the database; costs only for a 
   assert.equal(await code(waiter.list(q(name, { sort: "cost" }))), "NO_PERMISSION");
 });
 
-test("a product's batches and stock outs come 50 at a time, newest first, each once, with how many there are", { skip }, async () => {
+test("a product's batches (live soonest-expiry first, then empty newest first) and stock outs come 50 at a time, each once, with counts", { skip }, async () => {
   // a cook records 55 small bags used, one at a time, as a real kitchen does over weeks (2026-12-11: all at once, 3,000 never came)
   for (let i = 0; i < 55; i++) await owner.loss(newRequestKey(), "consumed", batch, 0.1, null);
-  await buy(2, 3000);
+  const noExpiry = await buy(2, 3000, null);
+  const expired = await buy(1, 1500, "2020-01-01");
   const first = await owner.product(rice);
   assert.equal(first.movements.length, 50, "50 at first");
   assert.equal(first.movementTotal, 56, "the 55 bags and the damaged bag, counted by the database");
-  assert.ok(first.movements.every((m, i) => i === 0 || first.movements[i - 1].createdAt >= m.createdAt), "newest first");
+  assert.ok(first.movements.every((m, i) => i === 0 || first.movements[i - 1].createdAt >= m.createdAt), "stock outs newest first");
+  assert.deepEqual(first.batches.map((b) => b.id), [expired, batch, noExpiry], "live batches ordered expired/soonest expiry first, no-expiry last");
   const all = await owner.product(rice, { batches: 50, outs: 100 });
   assert.equal(new Set(all.movements.map((m) => m.id)).size, 56, "50 more: every one, each once");
   assert.equal(all.movements.filter((m) => m.cancelled).length, 1, "the damaged bag still says cancelled");
   const one = await owner.product(rice, { batches: 1, outs: 50 });
-  assert.deepEqual([one.batches.length, one.batchTotal, one.batches[0].id !== batch], [1, 2, true], "the newest batch first, and both counted");
+  assert.deepEqual([one.batches.length, one.batchTotal, one.batches[0].id], [1, 3, expired], "page of 1 returns the expired live batch first, with all 3 counted");
+  // writing off the expired batch moves it behind all remaining live batches
+  await owner.loss(newRequestKey(), "write_off", expired, 1, "expired");
+  assert.deepEqual((await owner.product(rice)).batches.map((b) => b.id), [batch, noExpiry, expired], "depleted batches move below live batches");
 });
 
 test("on a shop PC the owner records a loss too", { skip: devSkip }, async () => {

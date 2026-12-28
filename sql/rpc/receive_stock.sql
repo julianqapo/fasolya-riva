@@ -13,14 +13,14 @@
 -- TABLES:    product, invoice (read), product_finish (insert), log
 -- LOCKS:     business lock and staff row, request_key; the product FOR UPDATE, then the invoice FOR UPDATE (by trigger)
 -- CHECKS:    permission 'receive_stock'; product in this business, not removed (NOT_FOUND), not made in the kitchen
---            (PRODUCT_IS_PREPARED); quantity > 0 and total >= 0 (NEGATIVE_VALUE); an invoice, of this business
---            (BATCH_NEEDS_INVOICE, 0371; NOT_FOUND)
+--            (PRODUCT_IS_PREPARED); quantity > 0 and total >= 0 (NEGATIVE_VALUE); expiry date when set in 2000–2199
+--            (EXPIRY_INVALID, 0446); an invoice, of this business (BATCH_NEEDS_INVOICE, 0371; NOT_FOUND)
 -- CALLED BY: no screen since 0371: Inventory's Made batch is gone, and a supplier's paper uses receive_stock_lines and
 --            create_invoice_with_stock (fn_receive_lines)
 -- ACCESS:    granted to logins (authenticated). SECURITY DEFINER, SET search_path = '', business and
 --            staff / customer from the login, never from inputs (RPC ONLY RULE). 
 -- ERRORS:    NO_PERMISSION, STAFF_INACTIVE, REQUEST_KEY_*, NOT_FOUND, PRODUCT_IS_PREPARED, BATCH_NEEDS_INVOICE, NEGATIVE_VALUE,
---            QUANTITY_DECIMALS, NUMBER_TOO_BIG (the quantity, the total or the cost of one: NUMBER LIMIT RULE, 0144), SUPPLIER_REMOVED (an invoice of a removed supplier, by the table: 0259), AMOUNT_DECIMALS (fn_check_amount)
+--            EXPIRY_INVALID (0446), QUANTITY_DECIMALS, NUMBER_TOO_BIG (the quantity, the total or the cost of one: NUMBER LIMIT RULE, 0144), SUPPLIER_REMOVED (an invoice of a removed supplier, by the table: 0259), AMOUNT_DECIMALS (fn_check_amount)
 
 CREATE FUNCTION public.receive_stock(p_request_key uuid, p_id_product bigint, p_quantity numeric, p_total_cost numeric,
   p_id_invoice bigint DEFAULT NULL, p_expiry_date date DEFAULT NULL)
@@ -48,6 +48,9 @@ BEGIN
   END IF;
   PERFORM public.fn_check_quantity(p_quantity, 'product', p_id_product);   -- NUMBER LIMIT RULE (0144)
   PERFORM public.fn_check_amount(p_total_cost, 'product', p_id_product);
+  IF p_expiry_date IS NOT NULL AND p_expiry_date NOT BETWEEN DATE '2000-01-01' AND DATE '2199-12-31' THEN
+    PERFORM public.fn_raise('EXPIRY_INVALID', 'an expiry day from 2000 to 2199', 'product', p_id_product);
+  END IF;
   IF p_id_invoice IS NULL THEN   -- STOCK FROM AN INVOICE RULE (0371); trg_product_finish_not_prepared is the backstop
     PERFORM public.fn_raise('BATCH_NEEDS_INVOICE', 'stock comes in only on a supplier''s invoice', 'product', p_id_product);
   END IF;

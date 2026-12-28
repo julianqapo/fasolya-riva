@@ -11,7 +11,7 @@
 -- ACCESS:   SECURITY DEFINER, owner fasolya_api, SET search_path = ''. Never granted.
 -- KIND:     GUARD
 -- ATTACHED: all FOR EACH ROW and skipping sync pushes: trg_product_finish_supplier_removed_insert BEFORE INSERT,
---           trg_product_finish_supplier_removed_update BEFORE UPDATE (quantity or total_cost changes) and
+--           trg_product_finish_supplier_removed_update BEFORE UPDATE (quantity, total_cost or expiry_date changes) and
 --           trg_product_finish_supplier_removed_delete BEFORE DELETE ON product_finish, for a batch with an invoice;
 --           trg_product_finish_movement_supplier_removed BEFORE INSERT ON product_finish_movement WHEN returned_to_supplier (and
 --           its cancel); trg_invoice_discount_supplier_removed BEFORE INSERT OR UPDATE OR DELETE ON invoice_discount
@@ -51,7 +51,7 @@ CREATE TRIGGER trg_product_finish_supplier_removed_insert BEFORE INSERT ON publi
   FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND NEW.id_invoice IS NOT NULL) EXECUTE FUNCTION public.fn_removed_supplier_stock_frozen();
 CREATE TRIGGER trg_product_finish_supplier_removed_update BEFORE UPDATE ON public.product_finish
   FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND NEW.id_invoice IS NOT NULL
-    AND (OLD.quantity IS DISTINCT FROM NEW.quantity OR OLD.total_cost IS DISTINCT FROM NEW.total_cost)) EXECUTE FUNCTION public.fn_removed_supplier_stock_frozen();
+    AND (OLD.quantity IS DISTINCT FROM NEW.quantity OR OLD.total_cost IS DISTINCT FROM NEW.total_cost OR OLD.expiry_date IS DISTINCT FROM NEW.expiry_date)) EXECUTE FUNCTION public.fn_removed_supplier_stock_frozen();
 CREATE TRIGGER trg_product_finish_supplier_removed_delete BEFORE DELETE ON public.product_finish
   FOR EACH ROW WHEN ((pg_catalog.current_setting('app.sync_push', true) IS DISTINCT FROM 'on' OR CURRENT_USER <> 'fasolya_sync_apply'::name) AND OLD.id_invoice IS NOT NULL) EXECUTE FUNCTION public.fn_removed_supplier_stock_frozen();
 CREATE TRIGGER trg_product_finish_movement_supplier_removed BEFORE INSERT ON public.product_finish_movement

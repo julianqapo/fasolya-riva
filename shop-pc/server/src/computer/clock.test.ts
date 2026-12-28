@@ -17,10 +17,10 @@ const KEY = "k".repeat(64), MIN = 60_000, REAL = Date.parse("2026-12-02T12:00:00
 /** A PC whose clock shows `clock`; `pass` lets real time go by on both. `faked`: someone on the Wi-Fi answers in the cloud's
  *  place, with an old certificate, then without one with a time that much off. */
 function pc(clock: number, o: { file?: string; internet?: boolean; warnOk?: () => boolean; faked?: number | null } = {}) {
-  const s = { clock, real: REAL, steady: 1000, faked: o.faked ?? null, internet: o.internet ?? true, asked: [] as string[], warned: [] as { here: Date; cloud: Date }[], changed: 0, corrected: 0 };
+  const s = { clock, real: REAL, steady: 1000, faked: o.faked ?? null, internet: o.internet ?? true, asked: [] as string[], warned: [] as { here: Date; cloud: Date }[], changed: 0, corrected: 0, trustedEvents: 0 };
   const c = startClock({ file: o.file, cloudUrl: "https://cloud.test", now: () => s.clock, steady: () => s.steady, log: () => undefined,
     warn: async (here, cloud) => { if (!(o.warnOk?.() ?? true)) return false; s.warned.push({ here, cloud }); return true; },
-    onChange: () => { s.changed++; }, correct: async () => { s.corrected++; },
+    onChange: () => { s.changed++; }, onTrusted: () => { s.trustedEvents++; }, correct: async () => { s.corrected++; },
     fetch: (async (u: string) => {
       s.asked.push(u);
       if (!s.internet) throw new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } });
@@ -36,7 +36,7 @@ function pc(clock: number, o: { file?: string; internet?: boolean; warnOk?: () =
     }) as unknown as typeof fetch });
   c.stop();   // the minutes are passed by hand
   const settle = () => new Promise((r) => setImmediate(r));
-  return { s, wrong: c.wrong, loginNow: c.loginNow, settle, async pass(ms: number) { s.clock += ms; s.real += ms; s.steady += ms; await c.check(); } };
+  return { s, wrong: c.wrong, trusted: c.trusted, loginNow: c.loginNow, settle, async pass(ms: number) { s.clock += ms; s.real += ms; s.steady += ms; await c.check(); } };
 }
 
 test("a right clock: nobody is told, and the cloud is asked every 10 minutes, not every minute", async () => {
@@ -202,9 +202,50 @@ test("the PC's own cloud logins: renewed before they end, with a clock 2 days be
   }
 });
 
-test("GUARD: everything that makes or checks a login uses loginNow", () => {
+test("GUARD: everything that makes or checks a login uses loginNow, and hourly jobs are clock-guarded", () => {
   const main = readFileSync(new URL("../main.ts", import.meta.url), "utf8");
-  for (const part of [/createPairing\(\{[^;]*now: \(\) => loginNow\(\)/, /createStaffNow\(\{[^\n]*now: loginNow/, /createLive\(\{[^\n]*now: loginNow/, /handlerDeps[^\n]*now: loginNow/, /startClock\(\{[^\n]*file: join\(config\.dataDir/]) assert.match(main, part);
+  for (const part of [/createPairing\(\{[^;]*now: \(\) => loginNow\(\)/, /createStaffNow\(\{[^\n]*now: loginNow/, /createLive\(\{[^\n]*now: loginNow/, /handlerDeps[^\n]*now: loginNow/, /startClock\(\{[^;]*file: join\(config\.dataDir/, /startClock\(\{[^;]*onTrusted: \(\) => lifecycle\?\.clockTrusted\(\)/, /startLifecycle\(\{[^;]*clockTrusted: clock \? \(\) => clock\.trusted\(\) : undefined/]) assert.match(main, part);
+});
+
+test("trusted(): requires a secure cloud time and an OS clock within 5 minutes; fires onTrusted once right", async () => {
+  // offline at boot: never trusted until cloud answers securely
+  const offline = pc(REAL, { internet: false });
+  await offline.settle();
+  assert.equal(offline.trusted(), false, "no secure cloud answer yet");
+  assert.equal(offline.s.trustedEvents, 0);
+  offline.s.internet = true;
+  await offline.pass(MIN);
+  assert.equal(offline.trusted(), true, "trusted once cloud confirms securely");
+  assert.equal(offline.s.trustedEvents, 1);
+  // internet drops afterwards: still trusted via steady() until the OS clock itself drifts
+  offline.s.internet = false;
+  await offline.pass(30 * MIN);
+  assert.equal(offline.trusted(), true, "still trusted offline while OS clock tracks steady counter");
+  offline.s.clock += 20 * MIN;
+  assert.equal(offline.trusted(), false, "immediately untrusted if OS clock jumps ahead offline");
+  await offline.pass(MIN);
+  offline.s.clock -= 20 * MIN;
+  await offline.pass(MIN);
+  assert.equal(offline.trusted(), true, "trusted again once OS clock returns to real time");
+  assert.equal(offline.s.trustedEvents, 2, "onTrusted fires again after recovering from drift");
+
+  // boot ahead of real time (fast clock): untrusted until fixed, then onTrusted wakes hourly jobs
+  for (const off of [2 * 60 * MIN, 40 * 24 * 60 * MIN, -60 * 24 * 60 * MIN]) {
+    const fast = pc(REAL + off);
+    await fast.settle();
+    assert.equal(fast.trusted(), false, `clock off by ${off}ms is never trusted`);
+    assert.equal(fast.s.trustedEvents, 0);
+    fast.s.clock = fast.s.real;
+    await fast.pass(MIN);
+    assert.equal(fast.trusted(), true, "trusted once corrected");
+    assert.equal(fast.s.trustedEvents, 1, "onTrusted fires once corrected");
+  }
+
+  // spoofed plain HTTP answer on Wi-Fi: never trusted
+  const spoofed = pc(REAL, { faked: 13 * 60 * MIN });
+  await spoofed.settle();
+  assert.equal(spoofed.trusted(), false, "plain HTTP hint never grants trust");
+  assert.equal(spoofed.s.trustedEvents, 0);
 });
 
 test("a PC with no business yet (or a database that refuses): the log row is tried again the next minute, not a day later", async () => {

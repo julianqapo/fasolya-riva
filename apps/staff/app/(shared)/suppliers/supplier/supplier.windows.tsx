@@ -3,7 +3,7 @@
 // a new invoice (its currency, its due day and the supplier's whole paper, supplier.lines.tsx), the invoice's due day, more
 // of the paper's lines (Receive stock), the camera that reads a barcode, money on an invoice (payment, refund or write-off, paid by, the pad),
 // cancelling a money row, the invoice's discount, and one line of the invoice: its window (what was bought, its total, what is in
-// stock) with Correct (the right quantity and the paper's total on the pad), Return (how many went back to the supplier) and
+// stock, its expiry) with Correct (the right quantity, expiry date and the paper's total on the pad), Return (how many went back to the supplier) and
 // Delete (a line saved by mistake), each with Back to it, and cancelling a return (owner, 2026-12-19). Props in, callbacks out.
 import { BadgePercent, Ban, Banknote, CalendarClock, CreditCard, FilePlus2, HandCoins, Landmark, Package, PackagePlus, Pencil, Trash2, TriangleAlert,
   Undo2 } from "lucide-react";
@@ -19,7 +19,7 @@ import { amountText, formatNumber } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import { errorKey } from "./supplier.logic.ts";
 import { PaperLines, ScanCode } from "./supplier.lines.tsx";
-import { money, type P, type T } from "./supplier.sections.tsx";
+import { dayOf, money, type P, type T } from "./supplier.sections.tsx";
 import { Problem as Refusal, SupplierWindow } from "../suppliers.windows.tsx";
 import styles from "./supplier.module.css";
 
@@ -163,17 +163,18 @@ export function SupplierWindows(p: P & { compact?: boolean }) {
         </div>}>
         {L && inv && (
           <div className={styles.form}>
-            <div className={styles.facts}>
+            <div className={styles.lineFacts}>
               {fact(t("line_bought"), withUnit(L.quantity))}
               {fact(t("total"), L.totalCost === null ? "—" : money(L.totalCost, inv.currency, language))}
               {fact(t("line_in_stock"), withUnit(L.left))}
+              {fact(t("line_expiry"), L.expiry ? dayOf(L.expiry, language) : "—")}
             </div>
             {L.used && <p className={styles.hint}>{t("line_used")}</p>}
           </div>
         )}
       </Modal>
 
-      {/* correct the line: the right quantity and the paper's total for it (BATCH TOTAL RULE) */}
+      {/* correct the line: the right quantity, expiry date and the paper's total for it (BATCH TOTAL RULE) */}
       <Modal frozen={s.frozen} help={null} open={w?.kind === "line-correct"} onClose={s.close} back={toLine} title={t("line_correct_title")} icon={Pencil}
         context={lineWhere} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="line-correct-save" onClick={() => void s.saveLineCorrect()}>{t("save")}</Button>}>
@@ -182,6 +183,8 @@ export function SupplierWindows(p: P & { compact?: boolean }) {
             <div className={styles.form}>
               <Input label={t("right_quantity", { unit })} touch={touch} inputMode="decimal" dir="ltr" value={s.lineForm.quantity}
                 onChange={(e) => s.setLineForm("quantity", e.target.value)} />
+              <Input label={t("expiry")} touch={touch} type="date" dir="ltr" value={s.lineForm.expiry}
+                onChange={(e) => s.setLineForm("expiry", e.target.value)} />
               <Input label={t("reason")} touch={touch} maxLength={200} value={s.lineForm.note} onChange={(e) => s.setLineForm("note", e.target.value)} />
               <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("correct_warning")}</p>
               <LineProblem t={t} code={s.problem} />

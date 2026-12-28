@@ -25,7 +25,7 @@ import { useRecord } from "@fasolya/ui/record";
 import { supplierHelp } from "./supplier.help.ts";
 import { usePageAllowed } from "../../../allowed.tsx";
 import { useOnReturn } from "../../../on-return.ts";
-import { linesToSend, usePaper } from "./supplier.paper.ts";
+import { goodDay, linesToSend, usePaper } from "./supplier.paper.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -45,8 +45,6 @@ export const statusOf = (inv: Pick<Invoice, "isPaid" | "dueDate">, today: string
   inv.isPaid ? "paid" : inv.dueDate && today && inv.dueDate < today ? "overdue" : "open";
 /** Days between two "YYYY-MM-DD" days (b − a). */
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
-// a day the database takes (invoice_due_date_range: 2000 to 2199), so a slip of the keyboard is said before it is sent
-const goodDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= "2000-01-01" && d <= "2199-12-31";
 
 /** The windows that belong to the invoice on screen (all but the supplier's own and a new invoice): opening one keeps that
  *  invoice picked, so it reads and saves on it whatever the list shows by then (ONE RECORD, ITS OWN ANSWER). */
@@ -163,8 +161,8 @@ export function useSupplier(t: T, language: Language) {
   const [pay, setPay] = useState<{ type: InvoiceMoneyType; method: PaymentMethod; idCurrency: number; amount: string; note: string }>(
     { type: "payment", method: "cash", idCurrency: 0, amount: "", note: "" });
   const [discount, setDiscountForm] = useState<{ type: "amount" | "percent"; value: string }>({ type: "percent", value: "" });
-  // one line's window: the right quantity and total (Correct), how many went back (Return), a note
-  const [lineForm, setLineForm] = useState({ quantity: "", total: "", note: "" });
+  // one line's window: the right quantity, total and expiry date (Correct), how many went back (Return), a note
+  const [lineForm, setLineForm] = useState({ quantity: "", total: "", expiry: "", note: "" });
   // REQUEST KEY RULE: one key per action on one thing (a new invoice, an invoice's stock, its money, its
   // discount's removal, a payment's cancel),
   // kept in memory until that action is saved, also when its window is closed and opened again; "Try again" reuses it. Why one
@@ -197,8 +195,8 @@ export function useSupplier(t: T, language: Language) {
     if (w.kind === "due") setDue(inv?.dueDate ?? "");
     if (w.kind === "pay" && inv) setPay({ type: "payment", method: "cash", idCurrency: inv.currency.id, amount: left ? amountText(left) : "", note: "" });
     if (w.kind === "money") setPay((p) => ({ ...p, note: "" }));
-    if (w.kind === "line-correct") setLineForm({ quantity: String(w.batch.quantity), total: w.batch.totalCost === null ? "" : amountText(w.batch.totalCost), note: "" });
-    if (w.kind === "line-return" || w.kind === "return") setLineForm({ quantity: "", total: "", note: "" });
+    if (w.kind === "line-correct") setLineForm({ quantity: String(w.batch.quantity), total: w.batch.totalCost === null ? "" : amountText(w.batch.totalCost), expiry: w.batch.expiry ?? "", note: "" });
+    if (w.kind === "line-return" || w.kind === "return") setLineForm({ quantity: "", total: "", expiry: "", note: "" });
     if (w.kind === "discount") setDiscountForm(detail?.discount
       ? { type: detail.discount.type, value: detail.discount.type === "percent" ? String(detail.discount.value) : amountText(detail.discount.value) }
       : { type: "percent", value: "" });
@@ -340,8 +338,10 @@ export function useSupplier(t: T, language: Language) {
     if (q === null) return setProblem("QUANTITY_REQUIRED");
     const total = parseAmount(lineForm.total);
     if (total === null) return setProblem("AMOUNT_REQUIRED");
+    const expiry = lineForm.expiry.trim() || null;
+    if (expiry && !goodDay(expiry)) return setProblem("EXPIRY_INVALID");
     const b = win.batch;
-    await run(() => db.inventory.correct(b.id, q, total, lineForm.note.trim() || null), t("toast.line_corrected"));
+    await run(() => db.inventory.correct(b.id, q, total, lineForm.note.trim() || null, expiry), t("toast.line_corrected"));
   }, [win, lineForm, run, db, t]);
   const saveLineReturn = useCallback(async () => {
     if (win?.kind !== "line-return") return;

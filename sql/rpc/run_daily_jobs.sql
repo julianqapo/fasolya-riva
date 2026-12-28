@@ -11,7 +11,9 @@
 --            (LOGIN TRY LIMIT RULE) are deleted. ONE FAILURE STAYS ONE (0127): a step that fails for one business
 --            (a fix, a find, the snapshot) is undone, logged as a critical 'cron_job' row for that business, and the
 --            job goes on with that business's other fixes and then the next business; a business with a failure keeps
---            last_day and gets no snapshot, so it is tried again next hour. On the local server a business that is
+--            last_day and gets no snapshot, so it is tried again next hour. A last_day left in the future (a shop PC that
+--            ran ahead of real time before its clock was corrected, 0445) is clamped back to v_yesterday - 1 so recounts
+--            and monthly snapshots never stall until real time catches up. On the local server a business that is
 --            switching to cloud or was replaced is skipped (its writes are refused, SYNC BARRIER); the cloud runs it
 --            once the switch ends.
 --            Why: the businesses run one after another in one job; without this, one error at Riva stopped the job,
@@ -71,6 +73,12 @@ BEGIN
     END;
     COMMIT;
     SELECT last_day INTO v_last FROM public.daily_job_run WHERE id_business = b.id FOR UPDATE SKIP LOCKED;
+    -- backward clock correction (0445): a last_day left in the future (from a shop PC that booted ahead of real time
+    -- before its clock was corrected) must not skip nightly recounts and monthly snapshots until real time catches up
+    IF v_last > v_yesterday THEN
+      UPDATE public.daily_job_run SET last_day = v_yesterday - 1, updated_at = pg_catalog.now() WHERE id_business = b.id;
+      v_last := v_yesterday - 1;
+    END IF;
     IF v_last IS NULL OR v_last >= v_yesterday THEN
       COMMIT;
       CONTINUE;

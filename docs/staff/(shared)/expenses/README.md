@@ -1,7 +1,7 @@
 # Expenses (`apps/staff/app/(shared)/expenses/`)
 
 What it is for: money the business spends that is not a supplier invoice (rent, electricity, a plumber), its kinds, and
-the cash drawer: the cash per currency, how much of it is the staff's tips, and cash put in or taken out. Every business
+the cash drawer: the cash per currency, the staff's tips left to hand out (cash, card or transfer), and cash put in or taken out. Every business
 type uses it.
 
 - Who sees it: staff with `expenses` (expenses and kinds), `cancel_expense`, `cash_drawer`, `cancel_cash_drawer`, and
@@ -19,11 +19,12 @@ As designed in `parked/apple-design/studio.html` (owner, 2026-11-27).
   (TABLE READ RULE). A cancelled one stays, faded, with "Cancelled"; tapping another opens Cancel. Under it: "50 of 80
   expenses" and "This month: X" (expenses not cancelled since the 1st, in the base currency, in the business's time
   zone). Why: the screen used to read the newest 400 only, so an older expense was never seen.
-- **Cash drawer** (the detail column): "Counted from every payment, expense and cash move"; the cash per currency and its
-  tips; the cash put in, taken out or handed out as tips (tap to cancel); **Cash in or out**.
+- **Cash drawer** (the detail column): "Counted from every payment, expense and cash move"; the cash per currency and
+  the staff's tips to hand out; the cash put in, taken out or tips handed out (with the payment method on tip payouts; tap to cancel); **Cash in or out**.
 - **Windows** (ADD AND CHANGE IN A WINDOW): an expense (kind, paid to, a note, paid by, the number pad with the currency
   beside the amount); the kinds (add, rename, remove: old expenses keep theirs); cash in or out (put in, taken out, tips
-  paid; what is in the drawer now; the pad); cancel (a reason; the cash comes back to the drawer).
+  paid — with Cash, Card or Transfer for tip payouts, 0444: only Cash moves the cash drawer; what is in the drawer or tips
+  left now; the pad); cancel (a reason; cash comes back to the drawer, or for a non-cash tip payout only tips go back up).
   With no kind yet, the expense window says so and shows **Add kind**: the Kinds window opens over it with Back, and Back
   returns to the expense with what was typed and a kind chosen (owner, 2026-12-07). Why: every expense needs a kind;
   before, a new business typed the whole expense and Save only answered KIND_REQUIRED, with no way to make one there.

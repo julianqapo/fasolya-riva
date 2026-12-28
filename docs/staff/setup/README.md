@@ -28,7 +28,8 @@ Who uses it: any active staff member (or the owner with their POS login), standi
 - **Not approved:** the owner said no, or another PC asked after this one. **Ask again** starts over (it is still the same PC).
 - **Approved:** the PC holds its cloud logins. While the business works on the cloud, the PC already serves: tablets open
   the app on its address and it passes every request on to the cloud, and it prints (cloud mode with a shop PC), so the
-  page offers **Open the app**; to work without internet too, the owner taps **Switch to the shop PC**.
+  page offers **Open the app**; to work without internet too, the owner taps **Switch to the shop PC** (outside opening
+  hours, once no open bills or waiting orders are left, as the setup help notes).
   The PC hears that by itself at once (sql/RULES.md: SWITCH FROM CLOUD TO HYBRID). **Check now** asks the cloud this second
   instead (owner, 2026-12-02): switched, the page goes on to the copy; not yet, a line says "Checked: the owner has not
   switched to this PC yet"; no internet, it says so. Why: a message can be lost, and the person at the PC must not wait

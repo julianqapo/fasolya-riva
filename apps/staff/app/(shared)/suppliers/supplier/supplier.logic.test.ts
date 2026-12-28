@@ -48,10 +48,15 @@ test("a removed supplier leaves the page only once the database saved it", () =>
   assert.match(src, /if \(what\) keys\.current\.delete\(what\); setFrozen\(keys\.current\.frozen\(\)\); await refresh\(\); return true;/, "a save forgets only its own key, on success, and unlocks");
 });
 
-test("a due day outside 2000 to 2199 is said before it is sent (invoice_due_date_range)", () => {
-  assert.match(src, /const goodDay = \(d: string\) => \/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(d\) && d >= "2000-01-01" && d <= "2199-12-31";/);
+test("a due day or expiry outside 2000 to 2199 is said before it is sent (invoice_due_date_range, fn_product_finish_expiry_range)", () => {
+  assert.match(src, /import \{ goodDay, linesToSend, usePaper \} from "\.\/supplier\.paper\.ts";/);
   assert.match(src, /if \(newDue && !goodDay\(newDue\)\) return setProblem\("DUE_DATE_INVALID"\);/);
   assert.match(src, /if \(day && !goodDay\(day\)\) return setProblem\("DUE_DATE_INVALID"\);/);
+  assert.match(src, /const expiry = lineForm\.expiry\.trim\(\) \|\| null;\s*if \(expiry && !goodDay\(expiry\)\) return setProblem\("EXPIRY_INVALID"\);/);
+  assert.match(src, /db\.inventory\.correct\(b\.id, q, total, lineForm\.note\.trim\(\) \|\| null, expiry\)/);
+  const winSrc = readFileSync(join(import.meta.dirname, "supplier.windows.tsx"), "utf8");
+  assert.match(winSrc, /label=\{t\("expiry"\)\}.*value=\{s\.lineForm\.expiry\}/);
+  assert.match(winSrc, /fact\(t\("line_expiry"\)/);
 });
 
 test("Receive stock reads the products again at every opening", () => {

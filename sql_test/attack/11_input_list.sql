@@ -77,7 +77,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('close_bill', 'p_request_key:key p_id_reservation:row p_settle_way:choice p_amount:money p_id_currency:currency p_payment_method:method p_change_amount:money p_change_id_currency:currency p_tip_amount:money p_keep_change:choice p_id_business_customer:row p_refund_method:method p_note:text p_debt_amount:money p_write_off_amount:money p_id_debt_request:row p_name:text p_debts:json p_refund_id_currency:currency p_pay_for:money', '{amount,id_business_customer,id_debt_request,name}'),   -- p_debts: SEVERAL ON THE TAB RULE (0253)
   ('close_business', '', NULL),
   ('confirm_email_change', 'p_id_request:row', NULL),
-  ('correct_batch', 'p_id_product_finish:row p_quantity:count p_total_cost:supplier_cost p_note:text', NULL),
+  ('correct_batch', 'p_id_product_finish:row p_quantity:count p_total_cost:supplier_cost p_note:text p_expiry_date:choice p_set_expiry:choice', NULL),
   ('correct_transaction', 'p_request_key:key p_id_transaction:row p_payment_method:method p_id_business_customer:row p_id_currency:currency p_amount:money p_settle_way:choice p_note:text p_debts:json p_revalue:choice p_refund_id_currency:currency', '{id_business_customer,amount}'),
   ('create_booking', 'p_request_key:key p_id_place:row p_booked_for:choice p_people_count:count p_booker_name:text p_booker_phone:text p_departure_at:choice p_note:text', NULL),
   ('create_expenditure_type', 'p_request_key:key p_name:text', NULL),
@@ -165,7 +165,7 @@ INSERT INTO input_list (fn, inputs, json_keys) VALUES
   ('receive_stock_lines', 'p_request_key:key p_id_invoice:row p_lines:json', ARRAY['id_product', 'name', 'en', 'ar', 'syr', 'ku', 'id_menu', 'unit', 'quantity', 'total', 'expiry', 'barcode']),   -- 0323, 0374, as create_invoice_with_stock
   ('set_low_stock_limit', 'p_id_product:row p_limit:count', NULL),   -- the number at which it is Low, only the owner knows it (0353)
   ('set_product_barcode', 'p_id_product:row p_barcode:text', NULL),   -- the code on the box, typed or scanned (0323)
-  ('record_add_take_money', 'p_request_key:key p_amount:money p_id_currency:currency p_is_tip_payout:choice p_note:text', NULL),
+  ('record_add_take_money', 'p_request_key:key p_amount:money p_id_currency:currency p_is_tip_payout:choice p_note:text p_payment_method:method', NULL),
   ('record_consumption', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
   ('record_damage', 'p_request_key:key p_id_product_finish:row p_quantity:count p_note:text', NULL),
   ('record_debt_payment', 'p_request_key:key p_id_business_customer:row p_id_reservation:row p_amount:money p_id_currency:currency p_payment_method:method p_note:text p_change_amount:money p_change_id_currency:currency', NULL),   -- change given back (0258)
