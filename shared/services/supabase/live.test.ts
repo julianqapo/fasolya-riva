@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import { createClient } from "@supabase/supabase-js";
 import { WebSocketServer } from "ws";
 import { supabaseBills } from "./bills.ts";
-import { watchTables } from "./live.ts";
+import { onReturn, watchTables } from "./live.ts";
 import { supabaseCustomerServices } from "./customer.ts";
 import { supabaseOnlineOrders } from "./online-orders.ts";
 
@@ -84,7 +84,19 @@ for (const [name, service] of [["bills", supabaseBills], ["online orders", supab
   });
 }
 
-test("the server closes a tablet's channel itself: the tablet joins again and reads what it missed, until the screen is left", async () => {
+test("onReturn resyncs when the first join fails or closes before ever subscribing", () => {
+  let reads = 0, closed = 0;
+  const status = onReturn(() => { reads++; }, () => { closed++; });
+  status("CHANNEL_ERROR");
+  status("SUBSCRIBED");
+  assert.equal(reads, 1, "first SUBSCRIBED after an initial error resyncs missed changes");
+  status("CLOSED");
+  assert.equal(closed, 1);
+  status("SUBSCRIBED");
+  assert.equal(reads, 2, "SUBSCRIBED after CLOSED resyncs");
+});
+
+test("the server closes a tablet's channel itself: the tablet joins again without leaking channels and reads what it missed, until the screen is left", async () => {
   const server = createServer(), wss = new WebSocketServer({ server });
   let joins = 0, reads = 0;
   wss.on("connection", (ws) => ws.on("message", (d) => {
@@ -99,9 +111,11 @@ test("the server closes a tablet's channel itself: the tablet joins again and re
     const stop = watchTables(client, "bills", ["reservation"], () => { reads++; }, 20);
     for (let i = 0; i < 100 && reads < 2; i++) await pause(20);
     assert.deepEqual([joins, reads], [3, 2], "before: joined once, and the screen stood still until it was opened again");
+    assert.equal(client.getChannels().length, 1, "previous closed channels are removed on rejoin, never leaked");
     stop();
     await pause(100);
     assert.equal(joins, 3, "left: never again");
+    assert.equal(client.getChannels().length, 0, "stop removes the active channel");
   } finally {
     client.realtime.disconnect();
     for (const c of wss.clients) c.terminate();
@@ -109,12 +123,11 @@ test("the server closes a tablet's channel itself: the tablet joins again and re
   }
 });
 
-// guard: the next live screen goes through live.ts too. customer.ts is the one exception: its client keeps the customer's
-// login itself and gives it to the live connection at sign-in
+// guard: every live screen goes through live.ts (both staff and customer), so setAuth, rejoin and resync never drift
 test("no service opens a live connection of its own", () => {
   const dir = new URL(".", import.meta.url);
   const own = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && /\.channel\(/.test(readFileSync(new URL(f, dir), "utf8")));
-  assert.deepEqual(own.sort(), ["customer.ts", "live.ts"]);
+  assert.deepEqual(own.sort(), ["live.ts"]);
   // and each reads again after a lost connection came back
   for (const f of own) {
     const src = readFileSync(new URL(f, dir), "utf8");

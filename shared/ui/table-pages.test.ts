@@ -32,6 +32,10 @@ test("a read again keeps the next 50 a scroll joined while it ran, and a list th
   // nothing joined meanwhile, or the list shrank (a filter left fewer): the read again as it is
   assert.equal(keepJoined(again, rows(1, 50), 50), again);
   assert.equal(keepJoined({ rows: rows(1, 30), total: 30 }, rows(1, 100), 100).rows.length, 30);
+  // if rows were removed on the server while more() ran, total never drops below the rows shown
+  const shrunk = keepJoined({ rows: rows(1, 45), total: 45 }, rows(1, 60), 50);
+  assert.equal(shrunk.rows.length, 55);
+  assert.equal(shrunk.total, 55, "total never falls below loaded rows");
 });
 
 test("a row that moved between two page reads shows once", () => {

@@ -14,12 +14,18 @@ export type Answer<K, A> = { key: K; data: A | null; error: unknown };
 export const ownAnswer = <K, A>(answer: Answer<K, A> | null, key: K | null): Answer<K, A> | null =>
   answer !== null && key !== null && answer.key === key ? answer : null;
 
+/** Pure: what a failed read leaves in state. A quiet reload keeps already-loaded data for the SAME key; if no data for
+ *  this key is on screen yet (e.g. a quiet reload superseded an in-flight initial read or retry), surface the error so the
+ *  pane never stays stuck in `loading: true` forever. */
+export const errorAnswer = <K, A>(prev: Answer<K, A> | null, key: K, error: unknown, quiet: boolean): Answer<K, A> =>
+  quiet && prev !== null && prev.key === key && prev.data !== null ? prev : { key, data: null, error };
+
 /**
  * Reads what belongs to the record `key` (null: none picked) whenever the key changes, and gives it back only for that key.
  * `reload()` reads the same record again quietly: what is on screen stays until the new answer comes, and a failed quiet
- * read keeps it (the next save or tap reads again); it resolves to that failure (null when the read came), so a part that
- * asked for its next 50 can say why they did not come. Only the newest request may answer, so an older reply of the same
- * record never overwrites a newer one.
+ * read keeps already-loaded data for this key (if no data is on screen yet, the error is shown so loading never wedges); it
+ * resolves to that failure (null when the read came), so a part that asked for its next 50 can say why they did not come.
+ * Only the newest request may answer, so an older reply of the same record never overwrites a newer one.
  */
 export function useRecord<K extends string | number, A>(key: K | null, read: (key: K) => Promise<A>) {
   const [answer, setAnswer] = useState<Answer<K, A> | null>(null);
@@ -37,7 +43,7 @@ export function useRecord<K extends string | number, A>(key: K | null, read: (ke
       if (n === asked.current) setAnswer({ key: k, data, error: null });
       return null;
     } catch (error) {
-      if (n === asked.current && !quiet) setAnswer({ key: k, data: null, error });
+      if (n === asked.current) setAnswer((prev) => errorAnswer(prev, k, error, quiet));
       return error;
     }
   }, []);

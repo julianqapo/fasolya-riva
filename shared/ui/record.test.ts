@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { ownAnswer } from "./record.ts";
+import { errorAnswer, ownAnswer } from "./record.ts";
 
 const SARA = 7, ALI = 9;
 const sarasDebts = { key: SARA, data: ["bill 12"], error: null };
@@ -19,10 +19,19 @@ test("an answer read for one record is never given for another", () => {
   assert.equal(ownAnswer({ key: "riva", data: 1, error: null }, "adam"), null, "text keys too");
 });
 
+test("a failed quiet reload keeps already-loaded data for the same key, but surfaces the error when nothing is loaded yet", () => {
+  const err = new Error("TIMEOUT");
+  assert.equal(errorAnswer(sarasDebts, SARA, err, true), sarasDebts, "quiet reload with data on screen keeps it");
+  assert.deepEqual(errorAnswer(null, ALI, err, true), { key: ALI, data: null, error: err }, "quiet reload while initial load in flight never wedges loading");
+  assert.deepEqual(errorAnswer(sarasDebts, ALI, err, true), { key: ALI, data: null, error: err }, "quiet reload after switching key never keeps Sara or wedges Ali");
+  assert.deepEqual(errorAnswer({ key: ALI, data: null, error: new Error("old") }, ALI, err, true), { key: ALI, data: null, error: err }, "quiet reload on an error state updates the error");
+  assert.deepEqual(errorAnswer(sarasDebts, SARA, err, false), { key: SARA, data: null, error: err }, "loud read failure always surfaces the error");
+});
+
 test("the hook keeps each answer with its key, lets only the newest request answer, and gives it only for the key on screen", () => {
   const src = readFileSync(join(import.meta.dirname, "record.ts"), "utf8");
   assert.match(src, /if \(n === asked\.current\) setAnswer\(\{ key: k, data, error: null \}\);/);
-  assert.match(src, /if \(n === asked\.current && !quiet\) setAnswer\(\{ key: k, data: null, error \}\);/);
+  assert.match(src, /if \(n === asked\.current\) setAnswer\(\(prev\) => errorAnswer\(prev, k, error, quiet\)\);/);
   assert.match(src, /const mine = ownAnswer\(answer, key\);/);
   assert.match(src, /loading: key !== null && mine === null/);
   assert.doesNotMatch(src, /setAnswer\(\{ key: (?!k\b)/, "every stored answer names the key it was read for");
@@ -35,7 +44,7 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
   if (f === "node_modules" || f.startsWith(".")) return [];
   return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f) ? [p] : [];
 });
-const files = ["apps/staff/app", "apps/customer/app"].flatMap((d) => walk(join(root, d)));
+const files = ["apps/staff/app", "apps/customer/app", "apps/admin/app"].flatMap((d) => walk(join(root, d)));
 
 // Every read of the services that takes one record's id (or a place's link name) first, found in the service interfaces
 // themselves, so a read added later is checked the day it is added: the first input names a record (id…, slug) and it

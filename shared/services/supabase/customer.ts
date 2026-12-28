@@ -11,7 +11,7 @@ import { DbError, errorCode, withTimeout } from "../errors.ts";
 /** A table's join code as the database makes it (join_token, a uuid), in any letter case. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { toDbError } from "./errors.ts";
-import { onReturn } from "./live.ts";
+import { watchTables } from "./live.ts";
 import { keepEmailLanguage, sendEmailCode, verifyEmailCode } from "./email-code.ts";
 import { deviceLogin, leaveDevice } from "./device-login.ts";
 import { addPasskey, confirmAddEmailCode, dropPasskeySignUp, forgetAfter, forgetPasskey, installedApp, isStandIn, listPasskeys, newAccountAfter,
@@ -394,11 +394,8 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       await api("send_chat_message", { p_id_business: idBusiness, p_id_customer_chat: idChat, p_ciphertext: locked.ciphertext, p_iv: locked.iv });
     },
     watch(idBusiness, onChange) {
-      const ch = client.channel(`table-${idBusiness}-${Math.random().toString(36).slice(2)}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "customer_chat_message", filter: `id_business=eq.${idBusiness}` }, onChange)
-        .on("postgres_changes", { event: "*", schema: "public", table: "customer_chat", filter: `id_business=eq.${idBusiness}` }, onChange)
-        .subscribe(onReturn(onChange));   // a message sent while this phone was offline shows as soon as it is back
-      return () => { void client.removeChannel(ch); };
+      // uses watchTables so the login is sent before joining and a server-closed channel rejoins and resyncs
+      return watchTables(client, `table-${idBusiness}`, ["customer_chat_message", "customer_chat"], onChange, 5_000, `id_business=eq.${idBusiness}`);
     },
   };
 

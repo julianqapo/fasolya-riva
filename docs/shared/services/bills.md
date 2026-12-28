@@ -11,7 +11,7 @@ What it is for: what the Floor, Bill and Kitchen pages need from the database, a
   Example: 9 colas taken as 3 + 6 showed "Cola × 3" on the Bill, the Kitchen and Corrections while the bill charged 9;
   `split-line-guard.test.ts` refuses a service that reads only the first rows again.
   After a lost connection comes back it calls `onChange` once, so the screen reads what it missed (Resync, CLAUDE.md section 2).
-  Every live connection of the staff app goes through `supabase/live.ts` (`watchTables`), which joins again after 5 seconds when the
+  Every live connection of both apps goes through `supabase/live.ts` (`watchTables`), which cleans up the old channel and joins again after 5 seconds when the
   server itself closed it (the library does that only after a lost connection; before, the screen stayed still until it was reloaded), sends the login first and only
   then listens. Why: opened right after the login, the cloud kept the tablet as a stranger and told it about every business's
   changes. Example: Adam's restaurant sold a burger and Sara's tablet at Riva read its bills again (`live.test.ts`).
