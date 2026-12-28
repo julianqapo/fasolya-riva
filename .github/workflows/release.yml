@@ -2,8 +2,8 @@
 # always in this order:
 #   1. sql_test/ and the attack suite on a throwaway database, the check that going back one version stays safe (no input
 #      of the last release removed or renamed: scripts/release/inputs-kept.ts), then the new migrations on the development
-#      database (DEVELOPMENT DATABASE RULE; usually none are left: every push to main already runs them and the attack suite
-#      there, dev-database.yml). Not the attack suite on the development database again (owner, 2026-12-20): it took 57
+#      database (DEVELOPMENT DATABASE RULE; usually none are left: every push to dev already runs them and the
+#      Supabase-specific checks there, dev-database.yml). Not the attack suite on the development database again (owner, 2026-12-20): it took 57
 #      minutes of a release, and that shared database is written by people and jobs while it runs, so its "nothing changed"
 #      checks failed for writes that were not the test's. Only screens changed since the last release (nothing in sql/,
 #      sql_test/, cloud/functions/ or scripts/release/): every database step and the functions are skipped (owner,

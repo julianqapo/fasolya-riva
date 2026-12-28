@@ -37,12 +37,19 @@ fail=0; todo=0; fixed=0; total=0
 # business and kind). Why: a test that checks only the rows passes while a stored total is wrong. Example: a debt paid with
 # $3.82 back left business_customer.debt = 4.2 while the rows said 0, and every test passed. The check is added here,
 # not in each file, so no new file can forget it; a file without its one "SELECT * FROM finish();" line fails.
+# REPEATABLE READ (owner, 2026-12-27): each file's transaction takes one frozen snapshot at BEGIN so concurrent writes
+# from background cron jobs or dev users on the shared development Supabase database cannot change atk.fp() mid-test
+# and cause false "(DATA CHANGED)" failures (e.g. 55_list_inputs.sql failing at 02:40 when a background job committed).
+# Applied on both local and dev so every attack file is also verified under REPEATABLE READ on the throwaway database.
 DRIFT="SELECT is(atk.drift(), '', 'STORED TOTALS: every stored total equals what its rows add up to (run.sh)');"
 for f in "${files[@]}"; do
+  if [[ $(grep -c '^BEGIN;$' "$f") -ne 1 ]]; then
+    echo "== $f: needs exactly one line 'BEGIN;' (run.sh sets REPEATABLE READ on it)"; fail=$((fail + 1)); continue
+  fi
   if [[ $(grep -c '^SELECT \* FROM finish();$' "$f") -ne 1 ]]; then
     echo "== $f: needs exactly one line 'SELECT * FROM finish();' (the stored totals check goes before it)"; fail=$((fail + 1)); continue
   fi
-  out=$(sed "s/^SELECT \* FROM finish();\$/$DRIFT SELECT * FROM finish();/" "$f" | psql -X -q -At -v ON_ERROR_STOP=1 "${CONN[@]}" -f - 2>&1) \
+  out=$(sed -e 's/^BEGIN;$/BEGIN ISOLATION LEVEL REPEATABLE READ;/' -e "s/^SELECT \* FROM finish();\$/$DRIFT SELECT * FROM finish();/" "$f" | psql -X -q -At -v ON_ERROR_STOP=1 "${CONN[@]}" -f - 2>&1) \
     || { echo "== $f: ERROR"; echo "$out" | tail -15; fail=$((fail + 1)); continue; }
   n=$(grep -cE '^(not )?ok ' <<<"$out" || true)
   bad=$(grep -E '^not ok ' <<<"$out" | grep -v '# TODO' || true)

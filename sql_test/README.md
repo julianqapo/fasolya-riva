@@ -26,8 +26,12 @@ server: rows sent again after a cloud restore, SYNC POSITION RULE, and an app or
 SHOWN PRICE RULE). `50` runs on the cloud only; `70` has a part for each server.
 
 Attack suite (`sql_test/attack/`, pgTAP): `attack/run.sh` runs every file on the throwaway `fasolya_test` (build it first
-with `run.sh cloud`); `attack/run.sh dev` runs it on the development Supabase project only (refuses any other). Each file
-loads `_setup.sql` (helpers + four businesses with the same ids) inside one transaction that ends with ROLLBACK, so no
+with `run.sh cloud`); `attack/run.sh dev` runs it on the development Supabase project only (refuses any other; pass file
+names to run a subset, as `.github/workflows/dev-database.yml` does for the 7 Supabase-specific and catalog files
+`09`, `11`, `19`, `20`, `40`, `51`, `53` after running the full suite on a throwaway database). Each file
+loads `_setup.sql` (helpers + four businesses with the same ids) inside one `REPEATABLE READ` transaction (set by
+`run.sh` on `BEGIN;`, so concurrent background writes on the shared dev database never trip `atk.fp()` with
+`(DATA CHANGED)`) that ends with ROLLBACK, so no
 database keeps a test row. Every admin file (118 to 125) first calls `atk.admin_fresh()`: inside that transaction, the
 admin tables as a new database has them (support@fasolya.com not signed in, no other admin, address, device or alert).
 Why: the team really uses the admin app on the development database. Example: once the owner signed in there, every admin

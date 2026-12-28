@@ -583,8 +583,11 @@ owner row, and her sign-up fails.
   `MAIN_DEPLOY_KEY`, kept in the approved `release` environment, may move it; a person's push to `main` is refused. Why: a screen must never go live before the database it calls, and a push must never reach
   real restaurants untested. (Replaced: every push to `main` went live, on the development database, until launch.)
   The development database follows by itself (owner, 2026-12-12; `.github/workflows/dev-database.yml`): a push to `dev`
-  that changes a migration, `sql_test/` or a cloud function runs the database tests on a throwaway database, then the new
-  migrations and the attack suite on the development database, then uploads the cloud functions to the development project
+  that changes a migration, `sql_test/` or a cloud function runs the full database tests and attack suite on a throwaway
+  database, then applies the new migrations to the development database and runs the 7 Supabase-specific and catalog checks
+  there (`09`, `11`, `19`, `20`, `40`, `51`, `53`, under `REPEATABLE READ`; owner, 2026-12-27; replaced running all ~147
+  files over the network against the shared dev DB, which took ~43 min and flaked on concurrent background writes), then
+  uploads the cloud functions to the development project
   (when the `dev` environment holds `SUPABASE_ACCESS_TOKEN`). Production never changes on a push: only the Release workflow,
   after the owner's approval. Why: the live screens run on the development database, which changed only when someone ran a
   release by hand. Example: 0291 was pushed and the app asked every new account for its name and nickname, while the
@@ -941,7 +944,8 @@ owner row, and her sign-up fails.
      (Replaced: the installers on the version's GitHub release.)
   A release where only screens changed since the last one (nothing in `sql/`, `sql_test/`, `cloud/functions/` or
   `scripts/release/`) skips every database step and the functions (owner, 2026-12-20), and no release runs the attack suite
-  on the development database again (every push already does). Why: a screen change waited an hour for database tests that
+  on the development database again (`dev-database.yml` already runs the full suite on a throwaway database and the
+  Supabase-specific checks on dev). Why: a screen change waited an hour for database tests that
   could not find anything new, and that shared database's "nothing changed" checks failed on writes that were not the test's.
   A release where only the customer app, the website or the admin app changed (with their notes: `docs/`, the `*.md` files at
   the top) also builds and publishes no shop PC package, and is still tagged (owner, 2026-12-21): shop PCs stay on their version.

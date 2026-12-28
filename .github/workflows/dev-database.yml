@@ -1,8 +1,15 @@
 # .github/workflows/dev-database.yml — every push to dev (the branch all daily work is on since launch, owner 2026-12-21) that changes the database or a cloud function brings the
-# development project up to date by itself (owner, 2026-12-12): the database tests on a throwaway database first, then the
-# new migrations on the development database and the attack suite there, then every cloud function uploaded to the
-# development project (CLAUDE.md section 2, Releases and updates). Production is never touched here: it changes only through
-# the Release workflow (release.yml), after the owner's approval.
+# development project up to date by itself (owner, 2026-12-12): the full database tests and attack suite on a throwaway
+# database first, then the new migrations on the development database and the Supabase-specific / catalog checks there
+# (09, 11, 19, 20, 40, 51, 53; owner, 2026-12-27), then every cloud function uploaded to the development project
+# (CLAUDE.md section 2, Releases and updates). Production is never touched here: it changes only through the Release
+# workflow (release.yml), after the owner's approval.
+# Why only the Supabase-specific / catalog checks on dev (owner, 2026-12-27): Step 6 already runs all ~13,650 tests on a
+# clean throwaway PostgreSQL 17 database in ~3.5 minutes; re-running all ~147 files over the network against the shared
+# dev Supabase database took ~43 minutes and tripped atk.fp() "(DATA CHANGED)" whenever a background job or dev user
+# wrote a row mid-test (the same reason release.yml dropped it on 2026-12-20). Running those 7 files (~2 min) under
+# REPEATABLE READ (run.sh) still checks every Supabase Storage bucket/policy, supabase_auth_admin, supabase_realtime,
+# system_error_log role grants, and the upgraded dev function catalog.
 # Why: the apps on Vercel go live on every push (on the development database until launch), but the database only changed
 # when someone ran a release by hand, so the live screens called what the database did not have yet. Example: 0291 was
 # pushed; the customer app asked every new account for its name and nickname, but the development database still let an
@@ -60,14 +67,21 @@ jobs:
           sql_test/run.sh local
           sql_test/run.sh cloud
           sql_test/attack/run.sh
-      - name: The new migrations on the development database, then the attack suite there
+      - name: The new migrations on the development database, then the Supabase-specific and catalog checks there
         env:
           FASOLYA_DEV_DB_URL: ${{ secrets.FASOLYA_DEV_DB_URL }}
         run: |
           if [ -z "$FASOLYA_DEV_DB_URL" ]; then echo "::error::FASOLYA_DEV_DB_URL is not set in the dev environment"; exit 1; fi
           node scripts/release/migrate-cloud.ts dev
           printf 'FASOLYA_DEV_DB_URL=%s\n' "$FASOLYA_DEV_DB_URL" > .env
-          sql_test/attack/run.sh dev
+          sql_test/attack/run.sh dev \
+            09_privacy.sql \
+            11_input_list.sql \
+            19_staff_login.sql \
+            20_photo_storage.sql \
+            40_local_server_error_log.sql \
+            51_orphan_photos.sql \
+            53_releases_bucket.sql
           rm .env
       - name: The cloud functions on the development project (after its migrations)
         env:
