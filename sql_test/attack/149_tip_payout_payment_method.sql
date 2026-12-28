@@ -39,9 +39,9 @@ SELECT atk.allowed(atk.owner(901), $$SELECT public.send_order(gen_random_uuid(),
 
 -- ── TP01: Card & transfer tips paid out by transfer / card with $0 cash drawer, then currency turned off ─────────────
 SELECT atk.allowed(atk.owner(901), $$SELECT public.record_payment(gen_random_uuid(), 5000, 6, 5001, 'card', 0, NULL, 5)$$,
-  'TP01 setup: $6 by card ($1 payment + $5 tip)');
+  'TP01 setup: $6 card payment + $5 tip');
 SELECT atk.allowed(atk.owner(901), $$SELECT public.record_payment(gen_random_uuid(), 5000, 4, 5001, 'transfer', 0, NULL, 3)$$,
-  'TP01 setup: $4 by transfer ($1 payment + $3 tip)');
+  'TP01 setup: $4 transfer payment + $3 tip');
 SELECT is((SELECT array[balance, tips] FROM public.business_summary WHERE id_business = 901 AND id_currency = 5001),
   array[0, 8]::numeric[], 'TP01 setup: USD cash drawer is $0, staff tips to hand out is $8');
 
@@ -85,20 +85,20 @@ SELECT is((SELECT array[balance, tips] FROM public.business_summary WHERE id_bus
 
 -- ── TP03: Cash tip payout (and legacy 5-arg call) still moves both balance and tips ──────────────────────────────────
 SELECT atk.allowed(atk.owner(901), $$SELECT public.record_payment(gen_random_uuid(), 5000, 10, 5001, 'cash', 0, NULL, 4)$$,
-  'TP03 setup: $10 cash ($6 payment + $4 cash tip)');
+  'TP03 setup: $10 cash payment + $4 cash tip ($14 cash into drawer)');
 SELECT is((SELECT array[balance, tips] FROM public.business_summary WHERE id_business = 901 AND id_currency = 5001),
-  array[10, 4]::numeric[], 'TP03 setup: USD drawer has $10 cash and $4 tips');
+  array[14, 4]::numeric[], 'TP03 setup: USD drawer has $14 cash and $4 tips');
 -- 5-arg call omits p_payment_method -> defaults to 'cash' (Going back rule)
 SELECT (atk.val(atk.owner(901), $$SELECT public.record_add_take_money(gen_random_uuid(), -4, 5001, true, 'cash tips')$$) ->> 'id')::bigint AS tp_cash \gset
 SELECT is((SELECT payment_method::text FROM public.add_take_money WHERE id_business = 901 AND id = :tp_cash),
   'cash', 'TP03: legacy 5-arg tip payout defaults payment_method to cash');
 SELECT is((SELECT array[balance, tips] FROM public.business_summary WHERE id_business = 901 AND id_currency = 5001),
-  array[6, 0]::numeric[], 'TP03: cash tip payout lowers both drawer balance ($10 -> $6) and tips ($4 -> $0)');
+  array[10, 0]::numeric[], 'TP03: cash tip payout lowers both drawer balance ($14 -> $10) and tips ($4 -> $0)');
 SELECT (atk.val(atk.owner(901), format($$SELECT public.cancel_add_take_money(%s, 'undo cash tip', gen_random_uuid())$$, :tp_cash)) ->> 'id')::bigint AS tp_cash_rev \gset
 SELECT is((SELECT payment_method::text FROM public.add_take_money WHERE id_business = 901 AND id = :tp_cash_rev),
   'cash', 'TP03: cash tip cancellation keeps payment_method = cash');
 SELECT is((SELECT array[balance, tips] FROM public.business_summary WHERE id_business = 901 AND id_currency = 5001),
-  array[10, 4]::numeric[], 'TP03: cancelling cash tip payout restores both drawer ($10) and tips ($4)');
+  array[14, 4]::numeric[], 'TP03: cancelling cash tip payout restores both drawer ($14) and tips ($4)');
 SELECT atk.allowed(atk.owner(901), $$SELECT public.record_add_take_money(gen_random_uuid(), -4, 5001, true, 'cash tips again', 'cash')$$,
   'TP03: explicit cash tip payout works');
 
@@ -138,10 +138,10 @@ SELECT is(pg_temp.direct(format(
 
 -- ── TP06: Request-key idempotency and method fingerprint separation ──────────────────────────────────────────────────
 SELECT atk.allowed(atk.owner(901), $$SELECT public.record_payment(gen_random_uuid(), 5000, 11, 5001, 'card', 0, NULL, 10)$$,
-  'TP06 setup: $11 by card ($1 payment + $10 tip)');
+  'TP06 setup: $11 card payment + $10 tip');
 SELECT (atk.val(atk.owner(901), $$SELECT public.record_add_take_money('f0000000-0000-4000-8000-000000000149', -4, 5001, true, 'batch 1', 'transfer')$$) ->> 'id')::bigint AS rk1 \gset
 SELECT is((atk.val(atk.owner(901), $$SELECT public.record_add_take_money('f0000000-0000-4000-8000-000000000149', -4, 5001, true, 'batch 1', 'transfer')$$) ->> 'id')::bigint,
-  :rk1, 'TP06: retrying transfer tip payout with same key returns original id without double-deducting');
+  :rk1::bigint, 'TP06: retrying transfer tip payout with same key returns original id without double-deducting');
 SELECT is((SELECT tips FROM public.business_summary WHERE id_business = 901 AND id_currency = 5001),
   6::numeric, 'TP06: tips lowered once ($10 -> $6)');
 SELECT atk.refused(atk.owner(901), $$SELECT public.record_add_take_money('f0000000-0000-4000-8000-000000000149', -4, 5001, true, 'batch 1', 'card')$$,
@@ -150,14 +150,14 @@ SELECT atk.refused(atk.owner(901), $$SELECT public.record_add_take_money('f00000
   'REQUEST_KEY_REUSED', 'TP06: reusing transfer key with cash raises REQUEST_KEY_REUSED');
 SELECT (atk.val(atk.owner(901), $$SELECT public.record_add_take_money('f0000000-0000-4000-8000-000000000150', -2, 5001, true, 'batch 2', 'cash')$$) ->> 'id')::bigint AS rk2 \gset
 SELECT is((atk.val(atk.owner(901), $$SELECT public.record_add_take_money('f0000000-0000-4000-8000-000000000150', -2, 5001, true, 'batch 2')$$) ->> 'id')::bigint,
-  :rk2, 'TP06: 5-arg retry matches explicit cash fingerprint');
+  :rk2::bigint, 'TP06: 5-arg retry matches explicit cash fingerprint');
 SELECT atk.refused(atk.owner(901), $$SELECT public.record_add_take_money('f0000000-0000-4000-8000-000000000150', -2, 5001, true, 'batch 2', 'transfer')$$,
   'REQUEST_KEY_REUSED', 'TP06: reusing cash key with transfer raises REQUEST_KEY_REUSED');
 
 -- ── TP07: Reconciliation (fn_reconcile_truth) and monthly snapshots agree with live balance and tips ─────────────────
--- USD state right now: cash drawer = $6 - $2 = $4, tips = $10 - $4 - $2 = $4
+-- USD state right now: cash drawer = $10 - $2 = $8, tips = $10 - $4 - $2 = $4
 SELECT is((SELECT array[balance, tips] FROM public.business_summary WHERE id_business = 901 AND id_currency = 5001),
-  array[4, 4]::numeric[], 'TP07: live USD summary is balance = $4, tips = $4');
+  array[8, 4]::numeric[], 'TP07: live USD summary is balance = $8, tips = $4');
 SELECT is(atk.drift(), '', 'TP07: fn_reconcile_find sees zero drift across all cash/card/transfer tip moves');
 
 -- Backdate 901 and its ledgers into the previous month inside this rolled-back test transaction, then snapshot
@@ -177,7 +177,7 @@ SET LOCAL session_replication_role = origin;
 SELECT ok(public.make_monthly_snapshots(901) > 0, 'TP07: make_monthly_snapshots created last month snapshot');
 SELECT is((SELECT array[balance, tips] FROM public.monthly_business_summary_snapshot
             WHERE id_business = 901 AND id_currency = 5001 ORDER BY period_month DESC LIMIT 1),
-  array[4, 4]::numeric[], 'TP07: monthly snapshot USD balance ($4) and tips ($4) exclude non-cash tip payouts from balance');
+  array[8, 4]::numeric[], 'TP07: monthly snapshot USD balance ($8) and tips ($4) exclude non-cash tip payouts from balance');
 
 SELECT * FROM finish();
 ROLLBACK;
