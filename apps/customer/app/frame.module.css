@@ -32,6 +32,9 @@ button.help svg { width: 22px; height: 22px; }
    them (CLAUDE.md section 6: touch targets at least 48px; they measured 32×30) */
 :global([data-layout="phone"]) .tool::after, :global([data-layout="tablet"]) .tool::after,
 :global([data-layout="phone"]) button.help::after, :global([data-layout="tablet"]) button.help::after { content: ""; position: absolute; inset: -8px -8px; }
+@media (max-width: 374px) {
+  :global([data-layout="phone"]) .tool::after, :global([data-layout="phone"]) button.help::after { inset: -8px -4px; }
+}
 :global([data-layout="phone"]) button.help, :global([data-layout="tablet"]) button.help { position: relative; }
 /* a debt asked: the customer's phones as chips on their own line above Deny and Confirm, the chosen one orange */
 .phones { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }

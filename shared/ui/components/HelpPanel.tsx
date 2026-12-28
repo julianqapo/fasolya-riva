@@ -93,7 +93,7 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
   // own sheet ends under it: one above the other, the phone's side by side; always clamped to the live height
   const phoneDocked = phone && !!full;
   const maxSheet = Math.max(96, Math.round(vh * 0.85));
-  const sheetH = phoneDocked ? Math.min(sheet, Math.max(96, Math.round(vh * 0.45))) : clamp(sheet, Math.min(120, maxSheet), maxSheet);
+  const sheetH = phoneDocked ? Math.min(sheet, Math.max(84, Math.round(vh * (vh < 420 ? 0.3 : 0.45)))) : clamp(sheet, Math.min(120, maxSheet), maxSheet);
 
   useLayoutEffect(() => { panel.current?.focus(); }, []);
 

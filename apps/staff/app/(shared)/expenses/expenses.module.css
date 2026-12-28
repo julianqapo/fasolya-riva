@@ -75,6 +75,6 @@
 @container (min-width: 420px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-height: 500px) {
   .legend { padding: 4px 16px; }
-  .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
-  .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
+  .detail { overflow-y: auto; overscroll-behavior: contain; }
+  .detail .lines { flex: 1 0 auto; overflow: visible; }
 }

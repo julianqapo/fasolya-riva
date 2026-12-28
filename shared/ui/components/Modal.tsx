@@ -57,7 +57,8 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
   const id = useId();
   const cardRef = useRef<HTMLDivElement>(null);
   const reduce = useReduceMotion();
-  const phone = useLayoutClass() === "phone";
+  const layout = useLayoutClass();
+  const phone = layout === "phone";
   const { w: vw, h: vh } = useViewport();
   const stack = useSyncExternalStore(modalStack.subscribe, modalStack.snapshot, modalStack.snapshot);
   const covered = stack.includes(id) && stack[stack.length - 1] !== id;
@@ -189,6 +190,7 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
 
   return (
     <m.div
+      data-layout={layout}
       className={[styles.layer, phone && styles.sheetLayer].filter(Boolean).join(" ")}
       style={present ? undefined : { pointerEvents: "none" }}
       // a modal under another one moves back and dims a little

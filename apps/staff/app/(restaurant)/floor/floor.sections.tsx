@@ -54,9 +54,9 @@ export function FilterStrip({ t, language, s }: Pick<P, "t" | "language" | "s">)
 }
 
 /** Add table and Takeaway, small in the top bar (large screen, tablet); on the phone they sit in the bar under the thumb. */
-export function FloorActions({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
+export function FloorActions({ t, s, touch, bar = false }: Pick<P, "t" | "s" | "touch"> & { bar?: boolean }) {
   return (
-    <div className={touch ? styles.actionsTouch : styles.actions}>
+    <div className={touch && !bar ? styles.actionsTouch : styles.actions}>
       <Button touch={touch} className={touch ? undefined : styles.small} data-help="table-add"
         onClick={(e) => s.openTable(null, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("table.add")}</Button>
       <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="takeaway" loading={s.opening === "takeaway"}

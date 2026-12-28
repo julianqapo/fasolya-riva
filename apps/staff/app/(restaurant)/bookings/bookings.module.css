@@ -79,6 +79,6 @@
 .tools { display: inline-flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 8px; }
 @media (max-height: 500px) {
   .legend { padding: 4px 16px; }
-  .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
-  .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
+  .detail { overflow-y: auto; overscroll-behavior: contain; }
+  .detail .lines { flex: 1 0 auto; overflow: visible; }
 }

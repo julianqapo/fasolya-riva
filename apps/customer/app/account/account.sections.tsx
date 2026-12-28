@@ -230,9 +230,9 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
         help={null} back={{ label: t("debts"), onBack: () => s.open("debts") }}
         footer={<Button touch variant="primary" data-help="pay-debt-go" loading={s.busy} onClick={() => void s.payDebt()}>{t("debt_pay.go", { name: PAY_NAME[s.payMethod ?? "zaincash"] })}</Button>}>
         {s.paying && <div className={ui.form}>
-          {s.paying.payMethods.length > 1 && <Choice label={t("debt_pay.with")} value={s.payMethod ?? "zaincash"} data-help="pay-debt-method" fill
+          {s.paying.payMethods.length > 1 && <Choice label={t("debt_pay.with")} value={s.payMethod ?? "zaincash"} data-help="pay-debt-method" fill touch
             onPick={(v) => s.setPayForm({ method: v as PayMethod })} options={s.paying.payMethods.map((m) => ({ id: m, label: PAY_NAME[m] }))} />}
-          <Choice label={t("debt_pay.how_much")} value={s.payForm.all ? "all" : "part"} data-help="pay-debt-how" fill onPick={(v) => s.setPayForm({ all: v === "all" })}
+          <Choice label={t("debt_pay.how_much")} value={s.payForm.all ? "all" : "part"} data-help="pay-debt-how" fill touch onPick={(v) => s.setPayForm({ all: v === "all" })}
             options={[{ id: "all", label: t("debt_pay.all") }, { id: "part", label: t("debt_pay.part") }]} />
           <Reveal show={s.payForm.all} gap={0}>
             <div className={ui.row}><b className={ui.grow}>{t("debt_pay.all_line")}</b><b className={ui.amt}>{money(s.paying.stillOwed, s.paying.currency, lang)}</b></div>

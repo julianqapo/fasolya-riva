@@ -9,6 +9,7 @@
 .ptop { flex: none; padding-block: 0; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
 .nb { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 34px; color: var(--accent-primary-text); font-size: 17px; min-width: 0; }
 .bk { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; text-align: start; overflow-wrap: break-word; cursor: pointer; border: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; padding: 0; }
+.bkText { min-width: 0; overflow-wrap: anywhere; }
 .nbt { display: flex; gap: 8px; align-items: center; flex: none; }
 .lt { margin: 0; font-size: clamp(22px, 6vw, 32px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; color: var(--text-primary); }
 /* on the buttons' row the title takes the room left and wraps, never pushing the buttons off */
@@ -29,7 +30,7 @@
    before, its title sat on black and its lines on grey in dark mode (light mode has white for both) */
 .pshell.pdet { background: var(--bg-card); }
 /* the floating tab bar: frosted, round, the chosen tab in orange */
-.tabs { flex: none; margin: 0 16px max(env(safe-area-inset-bottom), 16px); height: 62px; border-radius: 31px; padding: 0 8px;
+.tabs { flex: none; margin: 0 max(16px, env(safe-area-inset-left)) max(env(safe-area-inset-bottom), 16px) max(16px, env(safe-area-inset-right)); height: 62px; border-radius: 31px; padding: 0 8px;
   display: flex; justify-content: space-around; align-items: center;
   background: color-mix(in srgb, var(--bg-card) 82%, transparent); backdrop-filter: blur(20px);
   box-shadow: var(--elev-3); border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); }   /* the hairline token is lost in dark */
@@ -37,9 +38,13 @@
   color: var(--text-secondary); text-align: center; text-decoration: none;
   transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
 .tab span { max-width: 100%; overflow-wrap: break-word; line-height: 1.15; }
+@media (max-width: 374px) {
+  .ptop { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
+  .nb > .lt { font-size: clamp(20px, 6vw, 24px); }
+}
 @media (max-width: 360px) {
-  .tabs { margin-inline: 8px; padding-inline: 4px; }
-  .tab { font-size: 11px; padding: 0 2px; }
+  .tabs { margin-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); padding-inline: 4px; }
+  .tab { flex: 1 1 auto; font-size: 11px; padding: 0 2px; }
 }
 /* the open tab sits on a solid orange pill, as the tablet's tabs and the sidebar mark it (owner, 2026-12-20; CLAUDE.md
    section 6: "the chosen tab sits on an orange pill"); 4px from the bar's edges, its touch still 52px tall */
@@ -50,15 +55,15 @@
 /* three zones: the brand, the tabs in the true centre, the page's tools and buttons at the end. The two sides are always
    equal, so the tabs never move from page to page (owner, 2026-11-29: they slid as the end changed width: the search on
    Places, none elsewhere) */
-.ctop { flex: none; min-height: 64px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 20px;
+.ctop { flex: none; min-height: 64px; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 20px;
   padding-block: env(safe-area-inset-top) 0; padding-inline: max(28px, env(safe-area-inset-left)) max(28px, env(safe-area-inset-right));
   border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); }   /* the hairline token is lost in dark, as in the sidebar */
 .cbrand { justify-self: start; }
-.cshell[data-layout="tablet"] .ctop { height: 70px; }
+.cshell[data-layout="tablet"] .ctop { min-height: calc(70px + env(safe-area-inset-top)); height: auto; }
 .cbrand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
 .cbrand i { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }   /* the shared AppLogo fills it */
 .ctabs { display: flex; gap: 4px; background: var(--bg-canvas); border-radius: 99px; padding: 4px; }
-.ctabs a { font-size: 14px; font-weight: 600; padding: 8px 20px; border-radius: 99px; color: var(--text-secondary); text-decoration: none;
+.ctabs a { font-size: 14px; font-weight: 600; padding: 8px 20px; border-radius: 99px; color: var(--text-secondary); text-decoration: none; white-space: nowrap;
   display: flex; gap: 8px; align-items: center; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
 .cshell[data-layout="tablet"] .ctabs a { font-size: 15px; padding: 8px 24px; }
 /* the open tab: solid orange, as the large screen's sidebar marks its open page (owner, 2026-12-20: the card-grey pill
@@ -66,14 +71,13 @@
 .ctabs a.on { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); }
 .ctools { display: flex; align-items: center; gap: 12px; justify-self: end; min-width: 0; max-width: 100%; }
 .ctools > * { flex-shrink: 0; }
-/* tablets up to 1080px: keep the brand to its logo and compact the tabs so tools + "?" never collide or clip (even in Syriac/Kurdish) */
-@media (max-width: 1080px) {
+/* tablets up to 1160px: keep the brand to its logo and compact the tabs so tools + "?" never collide or clip (even in Syriac/Kurdish) */
+@media (max-width: 1160px) {
   .cshell[data-layout="tablet"] .ctabs a { padding: 8px 16px; }
   .cshell[data-layout="tablet"] .cbrand b { display: none; }
-  .cshell[data-layout="tablet"] .ctop { gap: 12px; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
-    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+  .cshell[data-layout="tablet"] .ctop { gap: 12px; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
 }
-@media (max-width: 820px) {
+@media (max-width: 900px) {
   .cshell[data-layout="tablet"] .ctop { grid-template-columns: auto minmax(0, 1fr) auto; }
   .cshell[data-layout="tablet"] .ctabs { justify-self: center; }
   .cshell[data-layout="tablet"] .ctabs a { padding: 8px 12px; font-size: 14px; }
@@ -105,7 +109,7 @@
    icons only; the choice is remembered on this device and the change glides (Framer Motion layout: transforms only). */
 .mshell { display: flex; height: 100dvh; background: var(--bg-surface); overflow: hidden; }
 .side { flex: none; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 12px; background: var(--bg-canvas);
-  border-inline-end: 0.5px solid var(--border-hairline); overflow: hidden; }
+  border-inline-end: 0.5px solid var(--border-hairline); overflow-x: hidden; overflow-y: auto; }
 .side.rail { width: 68px; align-items: center; padding-inline: 12px; }
 .sbrand { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 8px; margin-bottom: 4px; color: var(--text-primary);
   width: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; border-radius: 10px;
@@ -187,6 +191,7 @@
 /* touch: scan, the bell, the picture and the "?" 16px apart, so each one's 48px touch area is its own (6px apart, they
    covered each other's) */
 .nbt { gap: 16px; }
+@media (max-width: 374px) { .nbt { gap: 12px; } }
 .cshell .ctools { gap: 16px; }
 /* the phone's tools under the title (the table's tabs over the section chips) leave room so their touch areas never meet */
 .ptools { row-gap: 20px; }
@@ -205,18 +210,23 @@
 .vshell[data-layout="phone"] .cpage .body { margin: 8px -16px 0; padding: 4px 16px max(env(safe-area-inset-bottom), 12px); }
 .vshell[data-layout="phone"] .ctools { gap: 12px; }
 /* short landscape viewports: compact chrome and allow detail/inspector cards to scroll so actions are never clipped */
-@media (max-height: 560px) {
+@media (max-height: 640px) {
   .cdetail, .insp { overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (max-height: 560px) {
+  .pshell .detailIn { overflow-y: auto; overscroll-behavior: contain; }
 }
 @media (max-height: 500px) {
   .pshell { padding-top: max(env(safe-area-inset-top), 4px); }
   .lt { font-size: 20px; }
+  .lt.ltAfter { margin-bottom: 8px; }
   .psub, .chead p { display: none; }
-  .ptools { padding-bottom: 4px; row-gap: 8px; }
-  .tabs { height: 52px; margin-bottom: max(env(safe-area-inset-bottom), 8px); }
+  .ptools { padding-bottom: 4px; row-gap: 16px; }
+  .tabs { height: 48px; margin-bottom: max(env(safe-area-inset-bottom), 4px); }
   .tab { gap: 2px; }
   .tab svg { width: 20px; height: 20px; }
   .cshell[data-layout="tablet"] .ctop { min-height: 52px; height: auto; }
+  .vtop, .vshell[data-layout="phone"] .vtop { min-height: 44px; padding-block: 4px; }
   .chead { padding: 8px 0 4px; }
   .cdetail { margin-top: 8px; }
 }

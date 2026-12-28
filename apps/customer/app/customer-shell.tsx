@@ -173,7 +173,7 @@ function MemberShell({ p }: { p: ShellProps }) {
         <header className={styles.ptop}>
           {/* no Back: the large title sits on the buttons' row, so no empty row is left above it (owner, 2026-12-08) */}
           <div className={styles.nb}>
-            {back ? <button type="button" className={styles.bk} onClick={back.onBack} data-help="back"><Icon icon={BackIcon} size={22} />{back.label}</button> : heading}
+            {back ? <button type="button" className={styles.bk} onClick={back.onBack} data-help="back"><Icon icon={BackIcon} size={22} /><span className={styles.bkText}>{back.label}</span></button> : heading}
             <span className={styles.nbt}>{p.buttons}{installButton}{help}</span>
           </div>
           {back && heading}

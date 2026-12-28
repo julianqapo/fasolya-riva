@@ -203,18 +203,20 @@ export function RejectModal({ t, s, touch }: Omit<P, "language">) {
         <Button variant="danger" touch={touch} loading={s.busy === s.rejecting?.group} disabled={!s.rejectReason.trim()}
           data-help="reject-confirm" onClick={s.rejectAll}>{t("reject")}</Button>
       </>}>
-      <p className={styles.muted}>{t("reject.text")}</p>
-      <div className={styles.quick}>
-        {QUICK.map((q) => (
-          <button key={q} type="button" className={styles.chip} aria-pressed={s.rejectReason === t(q)} data-help="quick-reason"
-            onClick={() => s.setRejectReason(t(q))}>{t(q)}</button>
-        ))}
+      <div className={styles.form}>
+        <p className={styles.muted}>{t("reject.text")}</p>
+        <div className={styles.quick}>
+          {QUICK.map((q) => (
+            <button key={q} type="button" className={styles.chip} aria-pressed={s.rejectReason === t(q)} data-help="quick-reason"
+              onClick={() => s.setRejectReason(t(q))}>{t(q)}</button>
+          ))}
+        </div>
+        <Input label={t("reject.reason")} touch={touch} value={s.rejectReason} maxLength={500}
+          onChange={(e) => s.setRejectReason(e.target.value)} />
+        <Reveal show={!!s.problem && s.problem.group === s.rejecting?.group}>
+          <div className={styles.problem} role="alert"><Icon icon={TriangleAlert} size={18} /><span>{s.problem && t(errorKey(s.problem.code))}</span></div>
+        </Reveal>
       </div>
-      <Input label={t("reject.reason")} touch={touch} value={s.rejectReason} maxLength={500}
-        onChange={(e) => s.setRejectReason(e.target.value)} />
-      <Reveal show={!!s.problem && s.problem.group === s.rejecting?.group}>
-        <p className={styles.problemText} role="alert">{s.problem && t(errorKey(s.problem.code))}</p>
-      </Reveal>
     </Modal>
   );
 }

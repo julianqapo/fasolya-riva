@@ -19,7 +19,7 @@ export function SettingsTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/settings/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={settingsHelp} t={t} rtl={rtl} />} bandEnd
-      band={<span className={styles.tools}><PartStrip t={t} s={s} />{s.part === "currencies" && <AddCurrency t={t} s={s} />}</span>}>
+      band={<span className={styles.tools}><PartStrip t={t} s={s} />{s.part === "currencies" && <AddCurrency t={t} s={s} touch />}</span>}>
       {/* a new key fades the chosen part in */}
       <m.div key={s.part} className={styles.level} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
         {s.part === "currencies" ? (

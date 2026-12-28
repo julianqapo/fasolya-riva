@@ -3,7 +3,7 @@
    the rest plain), with the legend that says so, as the Floor's. Tokens only, logical sides only. */
 
 /* ===== the page: the invoices beside a fixed detail column ===== */
-.page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 38%, 480px); grid-template-rows: 100%; }
+.page { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 34%, 460px); grid-template-rows: 100%; }
 .touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
 .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
 .top { flex: none; display: grid; gap: 12px; padding: 16px 16px 12px; }
@@ -149,7 +149,7 @@
    drawn inside, since the list clips (STRICT SCREEN RULES 26) */
 .batch { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 12px; border: 0; background: transparent;
   color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; transition: background-color var(--dur-base) var(--ease-out); }
-@media (hover: hover) { .batch:hover, .returnRow:not(:disabled):hover { background: var(--bg-surface); } }
+@media (hover: hover) { .batch:hover, .returnRow:not(:disabled):hover { background: var(--bg-canvas); } }
 .batch:focus-visible, .returnRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .batches > * + * .batch, .batches > .batch + .batch { border-top: 1px solid var(--border-hairline); }
 /* what was returned from the line, under it: a smaller row, tapped to cancel it */
@@ -167,8 +167,9 @@
 @container (min-width: 420px) { .paperTop { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .paper { display: grid; gap: 12px; min-width: 0; }
 /* the field that adds lines stays in view while the lines scroll under it */
-.finder { position: sticky; top: -16px; z-index: 2; margin-top: -4px; padding-block: 4px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+.finder { position: sticky; top: -16px; z-index: 2; margin-top: -4px; padding-block: 4px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 8px;
   background: var(--bg-card); }
+@media (width < 768px) { .finder { position: static; margin-top: 0; } }
 .searchField { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
 .searchField > :last-child { flex: 1; min-width: 0; }
 .found { display: grid; grid-auto-rows: max-content; align-content: start; gap: 8px; padding: 2px; max-height: clamp(120px, 26dvh, 280px); overflow: auto; overscroll-behavior: contain; }
@@ -214,8 +215,13 @@
 :global(html[data-theme="dark"]) .aim { border-color: var(--text-primary); }
 .camLine { margin: 0; text-align: center; font-size: 13px; color: var(--text-secondary); }
 .camError { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
+@media (max-height: 660px) {
+  .main { overflow-y: auto; overscroll-behavior: contain; }
+  .tableArea { min-height: 220px; }
+}
 @media (max-height: 500px) {
+  .finder { position: static; margin-top: 0; }
   .legend { padding: 4px 16px; }
-  .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
-  .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
+  .detail { overflow-y: auto; overscroll-behavior: contain; }
+  .detail .lines { flex: 1 0 auto; overflow: visible; }
 }

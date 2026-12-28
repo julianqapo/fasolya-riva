@@ -9,7 +9,7 @@
      1366×600 screen; at the end the first and last columns are the same height.
    Why: two columns of rows stretched across a 1920 screen left 900px between a label and its arrow, started at different
    heights and looked unplanned. Red rows for what cannot be undone. Tokens only, logical sides only. */
-.page { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+.page { display: flex; flex-direction: column; gap: 8px; }
 .groups { display: flex; flex-direction: column; gap: 8px; }
 .stack { display: contents; }   /* For orders and Sign-in: placed one by one, except on a wide page (below) */
 
@@ -22,7 +22,7 @@
    top, Choices and For orders side by side, Your data across the bottom, so no card is left alone beside a hole */
 @container (min-width: 600px) {
   .page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: max-content; grid-template-areas: "profile profile" "choices orders" "signin data";
-    gap: var(--space-group); padding-top: 0; align-items: start; }
+    gap: var(--space-group); align-items: start; }
   .groups { display: contents; }
   .profile { grid-area: profile; box-shadow: var(--elev-1); }
   .choices { grid-area: choices; } .orders { grid-area: orders; } .signin { grid-area: signin; } .data { grid-area: data; }
@@ -56,6 +56,7 @@
 .page .danger { color: var(--danger-text); }   /* beats the shared button row's colour: inherit */
 .photo { display: grid; place-items: center; gap: 12px; padding: 8px 0; }
 .debt { flex-wrap: wrap; row-gap: 16px; column-gap: 8px; padding-block: 8px; }
+.debt > :first-child { flex: 1 1 140px; }
 .email { flex: 0 1 auto; max-width: 60%; min-width: 0; overflow-wrap: anywhere; text-align: end; }   /* a long email wraps, never cut (STRICT SCREEN RULES 14) */
 /* as designed: a row's icon is as tall as its words (1em, the text's colour); the value and the arrow are small and grey */
 .page svg { width: 1em; height: 1em; flex: none; }   /* a row's icon at 15px, the arrow at the grey value's 12px */

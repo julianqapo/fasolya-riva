@@ -11,6 +11,7 @@ import { AnimatePresence, m } from "motion/react";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { duration, easing } from "@fasolya/ui/motion";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
+import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { PhotoSlides } from "@fasolya/ui/components/PhotoSlides";
 import { ViewSwitch as ListCards } from "@fasolya/ui/components/ViewSwitch";
 import { menuWindows } from "./menu-help.ts";
@@ -375,6 +376,7 @@ export function OrderBar({ t, lang, o, onOpen }: P & { onOpen: () => void }) {
  *  light): the dish's name and the place, the photos to slide, and in the footer its price with − and + (Amount), so a
  *  customer who likes what they see adds it there. Keeps the closing dish's photos while the window shrinks away. */
 function PhotoWindow({ t, lang, o }: P) {
+  const touch = useLayoutClass() !== "desktop";
   const last = useRef<{ id: number; index: number } | null>(null);
   if (o.viewer) last.current = o.viewer;
   const v = o.viewer ?? last.current;
@@ -386,7 +388,7 @@ function PhotoWindow({ t, lang, o }: P) {
   return (
     <Modal open={!!o.viewer} onClose={o.closePhotos} title={name} icon={Images} context={p.name} closeLabel={t("close")} help={{ of: menuWindows.windows.photos, t }}
       footer={<div className={styles.bigFoot}><span className={styles.price}>{money(d.price, p.currency, lang)}</span><Amount t={t} o={o} id={d.id} name={name} /></div>}>
-      <PhotoSlides key={`${v!.id}:${v!.index}`} urls={urls} start={v!.index} name={name} big />
+      <PhotoSlides key={`${v!.id}:${v!.index}`} urls={urls} start={v!.index} name={name} big touch={touch} />
     </Modal>
   );
 }

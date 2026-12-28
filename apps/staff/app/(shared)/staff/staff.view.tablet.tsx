@@ -13,7 +13,7 @@ export function StaffTablet({ t, language, rtl, s }: ViewProps) {
   const p = { t, language, s, touch: true };
   return (
     <StaffShell nav={staffNav(t, "/staff/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={staffHelp} t={t} rtl={rtl} />} bandEnd band={<AddPerson t={t} s={s} />}>
+      headerActions={<HelpButton help={staffHelp} t={t} rtl={rtl} />} bandEnd band={<AddPerson t={t} s={s} touch />}>
       <div className={`${styles.page} ${styles.touchPage}`}>
         <section className={styles.main}>
           <div className={styles.listArea}><TeamList t={t} language={language} s={s} rtl={rtl} /></div>

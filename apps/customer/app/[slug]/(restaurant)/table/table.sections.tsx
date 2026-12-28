@@ -116,7 +116,7 @@ export function BillLines({ t, lang, s, withRows }: P & { withRows: boolean }) {
           data-help="bill-filter" options={[{ id: "all", label: t("bill_all") }, { id: "mine", label: t("bill_mine") }]} />
       </div>
       {/* the dishes scroll inside the card; the total and Ask for the bill stay in view */}
-      <div className={`${ui.inset} ${ui.stack}`}>
+      <div className={`${ui.inset} ${ui.stack} ${styles.billCard}`}>
         {shown.lines.length > 0 && <div className={`${ui.list} ${styles.billLines}`}>{shown.lines.map((l, n) => (
           <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{dishName(s, l.idProduct, lang)}</span>
             <span className={ui.amt}>{money(l.quantity * l.price, money0(s), lang)}</span></div>
@@ -150,7 +150,7 @@ function OnlinePaid({ t, lang, s }: P) {
   return (
     <Reveal show={online.length > 0} gap={0}>
       <h2 className={ui.area}>{t("pay.mine_title")}</h2>
-      <div className={`${ui.inset} ${ui.list}`}>{online.map((p) => (
+      <div className={`${ui.inset} ${ui.list} ${styles.onlineList}`}>{online.map((p) => (
         <div key={p.id} className={ui.row}><Icon icon={p.status === "paid" ? Check : p.status === "pending" ? Clock : X} size={16} />
           <span className={ui.grow}>{t(`pay.status.${p.status}`)}<span className={ui.sub}> · {clock(p.at, lang)}</span></span>
           <span className={ui.amt}>{money(p.amount, money0(s), lang)}</span></div>
@@ -394,10 +394,10 @@ export function TableWindows({ t, lang, s }: P) {
           <Reveal show={s.payAmounts.pending > 0} gap={0}>
             <p className={ui.advice}>{t(s.payAmounts.full > 0 ? "pay.wait_advice" : "pay.all_pending")}</p>
           </Reveal>
-          {s.payMethods.length > 1 && <Choice label={t("pay.with")} value={s.payMethod ?? "zaincash"} data-help="pay-method" fill
+          {s.payMethods.length > 1 && <Choice label={t("pay.with")} value={s.payMethod ?? "zaincash"} data-help="pay-method" fill touch
             onPick={(v) => s.setPay({ method: v as PayMethod })} options={s.payMethods.map((m) => ({ id: m, label: PAY_NAME[m] }))} />}
           <Reveal show={s.payAmounts.full > 0} gap={0}>
-          <Choice label={t("pay.how_much")} value={s.pay.choice} data-help="pay-choice" fill onPick={(v) => s.setPay({ choice: v as "full" | "mine" | "custom" })}
+          <Choice label={t("pay.how_much")} value={s.pay.choice} data-help="pay-choice" fill touch onPick={(v) => s.setPay({ choice: v as "full" | "mine" | "custom" })}
             options={[{ id: "full", label: t("pay.full") }, { id: "mine", label: t("pay.mine") }, { id: "custom", label: t("pay.custom") }]} />
           </Reveal>
           <Reveal show={s.payAmounts.full > 0 && s.pay.choice !== "custom"} gap={0}>

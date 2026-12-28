@@ -49,10 +49,10 @@
 .small { min-height: 30px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
 .actionsTouch { width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; align-items: center; }
 /* tablet: touch-sized */
+.touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
 .touchPage .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; }
 .touchPage .tile { min-height: 104px; }
 .touchPage .row { min-height: 50px; font-size: 15px; }
-@media (orientation: portrait) { .touchPage { grid-template-columns: minmax(0, 1fr) 300px; } }
 /* phone: up to three tiles to a row, falling to two on very narrow screens so labels never crowd */
 .phone { padding: 0 16px 12px; }
 .phone .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); gap: 8px; }
@@ -81,4 +81,8 @@
 .reserved .state, .state.reserved { color: var(--text-secondary); } .reserved .dot, .state.reserved .dot { background: var(--text-secondary); }
 /* the Move window: the free tables as small tiles */
 .moveGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
-@media (max-height: 500px) { .legend { padding: 4px 16px; } }
+@media (max-height: 500px) {
+  .legend { padding: 4px 16px; }
+  .detail { overflow-y: auto; overscroll-behavior: contain; }
+  .detail .lines { flex: 1 0 auto; overflow: visible; }
+}

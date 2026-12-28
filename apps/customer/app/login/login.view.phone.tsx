@@ -8,7 +8,7 @@ import styles from "./login.module.css";
 
 export function LoginPhone({ t, rtl, s }: ViewProps) {
   return (
-    <main className={`${styles.center} ${styles.phone}`}>
+    <main className={`${styles.center} ${styles.phone}`} data-layout="phone">
       <m.div className={`${styles.column} ${styles.phoneColumn}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}>
         <Brand t={t} />

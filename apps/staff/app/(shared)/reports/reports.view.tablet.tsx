@@ -18,7 +18,7 @@ export function ReportsTablet({ t, language, rtl, s }: ViewProps) {
         {!refused(s) && <>
         <section className={styles.months}>
           <div className={styles.sec}>{t("months")}</div>
-          <div className={styles.tableArea}><MonthTable t={t} language={language} s={s} /></div>
+          <div className={styles.tableArea}><MonthTable t={t} language={language} s={s} touch /></div>
         </section>
         </>}
       </div>

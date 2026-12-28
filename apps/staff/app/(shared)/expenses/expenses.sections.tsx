@@ -35,12 +35,12 @@ function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => vo
 }
 
 /** Kinds and + Expense: small, at the end of the top bar (the phone: Kinds under the large title, + Expense in the action bar). */
-export function TopTools({ t, s, add = true }: Pick<P, "t" | "s"> & { add?: boolean }) {
+export function TopTools({ t, s, add = true, touch = false }: Pick<P, "t" | "s"> & { add?: boolean; touch?: boolean }) {
   return (
     <>
-      <Button className={styles.small} data-help="kinds" disabled={!s.data} onClick={(e) => s.open({ kind: "types" }, e.currentTarget.getBoundingClientRect())}>
+      <Button touch={touch} className={touch ? undefined : styles.small} data-help="kinds" disabled={!s.data} onClick={(e) => s.open({ kind: "types" }, e.currentTarget.getBoundingClientRect())}>
         {t("kinds")}</Button>
-      {add && <AddExpense t={t} s={s} />}
+      {add && <AddExpense t={t} s={s} touch={touch} />}
     </>
   );
 }

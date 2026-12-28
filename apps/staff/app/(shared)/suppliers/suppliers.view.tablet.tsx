@@ -13,7 +13,7 @@ import styles from "./suppliers.module.css";
 export function SuppliersTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/suppliers/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={suppliersHelp} t={t} rtl={rtl} />} bandEnd band={<><SearchField t={t} s={s} /><AddSupplier t={t} s={s} /></>}>
+      headerActions={<HelpButton help={suppliersHelp} t={t} rtl={rtl} />} bandEnd band={<><SearchField t={t} s={s} /><AddSupplier t={t} s={s} touch /></>}>
       <section className={styles.main}>
         <div className={styles.listArea}><SupplierList t={t} language={language} s={s} rtl={rtl} /></div>
         <Legend t={t} language={language} s={s} />

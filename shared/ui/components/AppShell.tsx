@@ -138,13 +138,23 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
       const parts = ([...bar.children] as HTMLElement[]).filter((k) => !k.classList.contains(styles.spacer) && k.offsetWidth > 0);
       if (!toolsRow) {
         const mids = parts.map((k) => k.offsetTop + k.offsetHeight / 2);
-        if (Math.max(...mids) - Math.min(...mids) > 4) setToolsRow(true);
+        const toolsEl = parts.find((k) => k.classList.contains(styles.tools));
+        if (Math.max(...mids) - Math.min(...mids) > 4 || (toolsEl && toolsEl.offsetHeight > 52)) setToolsRow(true);
         return;
       }
       // the width one line would need: each part as wide as its content (heading uses its children's natural widths since
       // heading expands to fill the title line when toolsRow is active), tools as wide as their unwrapped contents
+      const intrinsic = (el: HTMLElement): number => {
+        const cs = getComputedStyle(el);
+        if ((cs.display === "flex" || cs.display === "inline-flex") && cs.flexWrap === "wrap" && el.children.length > 1) {
+          const g = parseFloat(cs.columnGap) || 0;
+          const pad = (parseFloat(cs.paddingInlineStart) || 0) + (parseFloat(cs.paddingInlineEnd) || 0);
+          return ([...el.children] as HTMLElement[]).reduce((n, c) => n + intrinsic(c), 0) + g * (el.children.length - 1) + pad;
+        }
+        return Math.max(el.offsetWidth, el.scrollWidth);
+      };
       const width = (k: HTMLElement) => (k.classList.contains(styles.tools)
-        ? ([...k.children] as HTMLElement[]).reduce((n, c) => n + Math.max(c.offsetWidth, c.scrollWidth), 0) + (parseFloat(getComputedStyle(k).columnGap) || 0) * Math.max(0, k.children.length - 1)
+        ? ([...k.children] as HTMLElement[]).reduce((n, c) => n + intrinsic(c), 0) + (parseFloat(getComputedStyle(k).columnGap) || 0) * Math.max(0, k.children.length - 1)
         : k.classList.contains(styles.heading)
           ? Math.max(0, ...([...k.children] as HTMLElement[]).map((c) => c.offsetWidth))
           : k.offsetWidth);
@@ -293,7 +303,7 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
   }
 
   // a tablet held upright (or narrow/short in landscape) always shows the rail so split views keep room; elsewhere the user chooses
-  const forced = layout === "tablet" && (portrait || vw < 900 || vh < 500);
+  const forced = layout === "tablet" && (portrait || vw < 1024 || vh < 500);
   const rail = forced || sidebar === "closed";
   // the chevrons point the way the menu will move: toward the edge to collapse, away from it to open
   const Toggle = (rail !== rtl) ? ChevronsRight : ChevronsLeft;

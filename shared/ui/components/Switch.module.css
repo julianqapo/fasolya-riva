@@ -1,10 +1,10 @@
 /* shared/ui/components/Switch.module.css — the on/off switch. Tokens only, logical properties only. */
-.switch { display: inline-flex; align-items: center; gap: 12px; min-height: 36px; padding: 4px; border: 0; border-radius: 999px;
+.switch { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; min-height: 36px; padding: 4px; border: 0; border-radius: 999px;
   background: transparent; color: var(--text-primary); cursor: pointer; font: inherit; font-weight: 500; }
 .touch { min-height: 48px; }
 .switch:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .switch:disabled { cursor: default; opacity: 0.55; }
-.label { text-align: start; }
+.label { min-width: 0; text-align: start; overflow-wrap: break-word; }
 .track { position: relative; flex: none; width: 40px; height: 24px; border-radius: 999px; background: var(--border-input);
   border: 1px solid var(--border-input);
   transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }

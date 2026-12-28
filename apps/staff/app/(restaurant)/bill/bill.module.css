@@ -65,7 +65,7 @@ div.dishTap { cursor: default; }
 .headTitle { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
-.row { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+.row { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .row:hover:not(:disabled) { background: var(--bg-canvas); } }
@@ -74,6 +74,7 @@ div.dishTap { cursor: default; }
 .qty { flex: none; min-width: 26px; height: 22px; padding-inline: 4px; border-radius: 6px; display: grid; place-items: center; background: var(--bg-canvas);
   font-size: 12px; font-weight: 500; }
 .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lineHead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 /* some of it is past its date: under the dish as it is added, and under its line on the bill */
 .expired { margin: 0; padding: 0 8px 8px; font-size: 12px; line-height: 1.4; color: var(--danger-text); text-align: start; }
 .expiredLine { display: block; font-size: 12px; line-height: 1.4; color: var(--danger-text); }
@@ -103,12 +104,12 @@ div.dishTap { cursor: default; }
 .empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 /* tablet: touch-sized words */
+.touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
 .touchPage .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
 .touchPage .row { min-height: 50px; font-size: 15px; }
 .touchPage .chip { padding: 8px 16px; font-size: 14px; }
 .touchPage .dishName { font-size: 15px; }
 .touchPage .dishPrice { font-size: 14px; }
-@media (orientation: portrait) { .touchPage { grid-template-columns: minmax(0, 1fr) 300px; } }
 /* phone: list rows take the full width, photo cards sit two to a row when they fit; the floating bar shows the total */
 .phoneMenu { padding: 12px 16px; }
 .phoneMenu .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -171,7 +172,7 @@ div.dishTap { cursor: default; }
 .stepperSmall .step { position: relative; width: 28px; height: 28px; border-radius: 14px; }
 .stepperSmall .step::after { content: ""; position: absolute; inset: -8px; }
 .cartRow { display: flex; align-items: center; gap: 4px; padding-inline-start: 16px; border-bottom: 1px solid var(--border-hairline); }
-.cartOpen { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; padding-block: 8px; padding-inline: 8px 16px; border: 0;
+.cartOpen { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-block: 8px; padding-inline: 8px 16px; border: 0;
   background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .cartOpen:hover { background: var(--bg-canvas); } }
@@ -244,3 +245,7 @@ div.dishTap { cursor: default; }
 .backIcon:disabled { opacity: 0.4; cursor: default; transform: none; }
 .backIcon:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .qrBox { display: grid; place-items: center; }
+@media (max-height: 500px) {
+  .bill { overflow-y: auto; overscroll-behavior: contain; }
+  .bill .lines { flex: 1 0 auto; overflow: visible; }
+}

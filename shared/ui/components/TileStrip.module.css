@@ -19,6 +19,7 @@
 .tile[aria-selected="true"] .count { color: var(--on-accent-primary); }
 /* on the phone the strip takes the whole width, every option the same share */
 @media (width < 768px) { .strip { width: 100%; } .tile { flex: 1 0 auto; min-height: 34px; } }
+@media (max-height: 440px) { .strip { padding: 2px; gap: 2px; } .tile { min-height: 26px; padding: 2px 8px; } }
 .add { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 7px; border: 0; background: transparent;
   color: var(--accent-primary-text); display: grid; place-items: center; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }

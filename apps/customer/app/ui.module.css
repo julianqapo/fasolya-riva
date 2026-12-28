@@ -11,6 +11,7 @@ main > .area:first-child, main > :first-child > .area:first-child, main > :first
 .row { display: flex; align-items: center; gap: 12px; padding: 8px 16px; min-height: 52px; border-bottom: 0.5px solid var(--border-hairline); font-size: 15px; }
 [data-layout="desktop"] .row { min-height: 46px; font-size: 14px; }
 .row:last-child { border-bottom: 0; }
+.inset > div:not(:last-child) > .row:last-child { border-bottom: 0.5px solid var(--border-hairline); }
 button.row, a.row { width: 100%; background: none; font-weight: 400; border-inline: 0; border-top: 0; color: inherit; text-align: start; cursor: pointer; text-decoration: none;
   transition: background-color var(--dur-fast) var(--ease-out); }
 button.row:hover, a.row:hover { background: var(--bg-canvas); }
@@ -52,9 +53,9 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 [data-layout="phone"] .chip, [data-layout="tablet"] .chip { font-size: 14px; padding: 8px 16px; }
 .chip.on { background: var(--accent-primary); color: var(--on-accent-primary); }
 /* Apple's own search field: a soft grey fill, no outline; while typing it turns white and lifts a little, × clears it */
-.sfield { font-weight: 400; flex: none; width: 100%; height: 42px; border-radius: 12px; background: var(--bg-canvas); padding-block: 0; padding-inline: 12px 8px; gap: 8px;
+.sfield { font-weight: 400; flex: none; width: 100%; height: 42px; border-radius: 12px; border: 1px solid transparent; background: var(--bg-canvas); padding-block: 0; padding-inline: 12px 8px; gap: 8px;
   display: flex; align-items: center; color: var(--text-muted); transition: background-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
-.sfield:focus-within { background: var(--bg-card); box-shadow: var(--elev-2); border: 1px solid var(--border-hairline); }
+.sfield:focus-within { background: var(--bg-card); box-shadow: var(--elev-2); border-color: var(--border-hairline); }
 .sfield input { border: 0; background: none; outline: 0; font-size: 17px; font-weight: 400; color: var(--text-primary); flex: 1; min-width: 0; }
 .sfield input::placeholder { color: var(--text-muted); }
 /* in the top bar the search gives way first (down to 140px), so the scan, the bell, the photo and the "?" always fit */
@@ -154,3 +155,13 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
   font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .aboutLink:hover { background: var(--accent-primary-tint); } }
 .aboutLink:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+[data-layout="phone"] .aboutLink, [data-layout="tablet"] .aboutLink { position: relative; }
+[data-layout="phone"] .aboutLink::after, [data-layout="tablet"] .aboutLink::after { content: ""; position: absolute; inset: -8px 0; }
+/* short landscape viewports: let outer detail/body scroll smoothly instead of collapsing inner lists/lines to 0px */
+@media (max-height: 560px) {
+  .lines { flex: 1 0 auto; overflow: visible; }
+}
+@media (max-height: 500px) {
+  .list, .stack { flex: none; overflow: visible; }
+  .empty { min-height: 120px; padding: 12px 16px; }
+}

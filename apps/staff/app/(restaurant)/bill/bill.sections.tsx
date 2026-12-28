@@ -241,8 +241,9 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
               <button type="button" className={styles.row} data-help="line" disabled={b.isClosed}
                 onClick={(e) => s.open({ kind: "line", line: l }, e.currentTarget.getBoundingClientRect())}>
                 <span className={`numeric ${styles.qty}`}>{count(l.quantity, language)}</span>
-                <span className={styles.grow}>{pickText(l.name, language)}{l.note && <span className={styles.sub}>{l.note}</span>}</span>
-                <span className={`${styles.badge} ${l.isDone ? styles.badgeDone : styles.badgeCooking}`}>{t(l.isDone ? "line.ready" : "line.cooking")}</span>
+                <span className={styles.grow}><span className={styles.lineHead}>{pickText(l.name, language)}
+                  <span className={`${styles.badge} ${l.isDone ? styles.badgeDone : styles.badgeCooking}`}>{t(l.isDone ? "line.ready" : "line.cooking")}</span></span>
+                  {l.note && <span className={styles.sub}>{l.note}</span>}</span>
                 <span className="numeric">{money(l.total, b.base, language)}</span>
               </button>
             </ListRow>

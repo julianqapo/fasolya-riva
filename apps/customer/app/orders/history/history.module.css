@@ -11,3 +11,8 @@
 .chipIcon { vertical-align: -2px; margin-inline-end: 4px; }
 /* the QR window: the code centred, its bill and a line under it */
 .qr { align-items: center; text-align: center; }
+@media (max-width: 360px) {
+  .visit { flex-wrap: wrap; row-gap: 4px; }
+  .visit > :nth-child(2) { flex: 1 1 160px; }
+  .visit .end { max-width: 100%; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-inline-start: 48px; }
+}

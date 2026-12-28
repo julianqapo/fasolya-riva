@@ -14,7 +14,7 @@
 .cellName { font-weight: 600; }
 .subCell { font-size: 12px; color: var(--text-secondary); text-align: start; }
 /* a long change wraps onto more lines, never cut (STRICT SCREEN RULES 14); doubled to beat the shared Table's one-line cells */
-.change.change { min-width: 220px; white-space: normal; overflow-wrap: anywhere; color: var(--text-secondary); }
+.change.change { min-width: 140px; white-space: normal; overflow-wrap: anywhere; color: var(--text-secondary); }
 /* the list on the tablet and the phone */
 .listHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 2px 8px; }
 .listCount { font-size: 12px; color: var(--text-secondary); }
@@ -49,6 +49,6 @@
 .empty p { margin: 0; max-width: 34ch; }
 @media (max-height: 500px) {
   .legend { padding: 4px 16px; }
-  .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
-  .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
+  .detail { overflow-y: auto; overscroll-behavior: contain; }
+  .detail .lines { flex: 1 0 auto; overflow: visible; }
 }

@@ -82,8 +82,8 @@ function Failed({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
 }
 
 /** The large screen and the tablet: the month-ends in the shared Table, as designed. */
-export function MonthTable({ t, language, s }: Omit<P, "touch">) {
-  if (s.pageError) return <Failed t={t} s={s} touch={false} />;
+export function MonthTable({ t, language, s, touch = false }: Omit<P, "touch"> & { touch?: boolean }) {
+  if (s.pageError) return <Failed t={t} s={s} touch={touch} />;
   return (
     <Table t={t} language={language} columns={columns(t)} sort={s.sort} onSort={s.setSort} paging={s.paging}
       empty={!s.monthsLoading && s.months.length === 0 && empty(t)}>

@@ -21,7 +21,7 @@ export function SupplierPhone({ t, language, rtl, s }: ViewProps) {
   const level = s.pickedInvoice !== null && s.shown.some((x) => x.id === s.pickedInvoice) ? 1 : 0;
   return (
     <StaffShell nav={staffNav(t, "/suppliers/")} {...heading({ t, s })} t={t}
-      headerActions={<>{level === 0 && !s.supplierError && <SupplierTools t={t} s={s} edit />}<HelpButton help={supplierHelp} t={t} rtl={rtl} /></>}
+      headerActions={<>{level === 0 && !s.supplierError && <SupplierTools t={t} s={s} touch edit />}<HelpButton help={supplierHelp} t={t} rtl={rtl} /></>}
       back={level === 0 ? <SupplierBack t={t} rtl={rtl} s={s} /> : undefined}
       phoneActions={s.supplierError ? undefined : level === 0 ? <NewInvoice t={t} s={s} touch /> : <InvoiceActions t={t} s={s} touch />}>
       {s.supplierError ? <SupplierGone t={t} s={s} touch /> : (

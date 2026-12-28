@@ -42,7 +42,7 @@ export function VisitList({ t, lang, s, large }: Omit<ViewProps, "rtl"> & { larg
       <div className={ui.stack}>
         <div className={`${ui.inset} ${ui.list}`}>
           {s.visits.map((v) => (
-            <button key={visitKey(v)} type="button" className={`${ui.row} ${large && s.visit && visitKey(s.visit) === visitKey(v) ? ui.sel : ""}`} data-help="visit"
+            <button key={visitKey(v)} type="button" className={`${ui.row} ${styles.visit} ${large && s.visit && visitKey(s.visit) === visitKey(v) ? ui.sel : ""}`} data-help="visit"
               onClick={() => s.choose(v)}>
               <Logo id={v.place.id} name={v.place.name} />
               <div className={ui.grow}>{v.place.name}<div className={ui.sub}><span className={styles.keep}>{dayTime(v.closedAt, lang)}</span> · {t(`kind.${v.type}`)}</div></div>

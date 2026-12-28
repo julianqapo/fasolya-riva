@@ -13,7 +13,7 @@
 @media (hover: hover) { [data-layout="desktop"] .place:hover { transform: translateY(-2px); box-shadow: var(--elev-2); border: 1px solid var(--border-hairline); } }
 .place:active { transform: scale(0.97); }
 .more { height: 1px; }
-.tools { display: flex; flex-direction: column; gap: 12px; width: 100%; }   /* the search's 48px touch ends where the chips' begins */
+.tools { display: flex; flex-direction: column; gap: 16px; width: 100%; }   /* the search's 48px touch ends before the chips' begins */
 /* the phone: "Near me" beside the search, the search taking the rest of the row */
 .searchRow { display: flex; align-items: center; gap: 8px; }
 .searchRow > :first-child { flex: 1; min-width: 0; }
@@ -30,3 +30,4 @@
 /* a tablet: the search under the title, as wide as the chips' row allows, the chips under it */
 .tabletTop { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }   /* the search's 48px touch ends where the chips' begins */
 [data-layout] .tabletTop > label { width: min(100%, 420px); flex: none; }   /* beats the top bar search's sizes (ui.module.css) */
+@media (max-height: 500px) { .now { max-height: none; } }

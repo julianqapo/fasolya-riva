@@ -4,7 +4,7 @@
    Tokens only, logical sides only. */
 .cover { display: flex; align-items: center; gap: 16px; padding: 16px 0 8px; }
 .cover .logo { width: 64px; height: 64px; font-size: 20px; border-radius: 18px; }
-.coverName { display: flex; align-items: center; gap: 8px; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; }
+.coverName { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; overflow-wrap: anywhere; }
 .closed { margin: 8px 0 0; padding: 12px 16px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 13px; font-weight: 500; }
 /* the sections beside the dishes: each scrolls inside itself, the place's band stays in view */
 .split { display: flex; gap: var(--space-group); flex: 0 1 auto; min-height: 0; }
@@ -24,13 +24,15 @@
 .rail em { font-style: normal; font-size: 12px; font-weight: 400; color: var(--text-muted); }
 /* the dishes of one view and section: switching list / cards or the section slides the new ones in (MenuList) */
 .menuSlide { display: block; }
+.menuSlide > section:first-child > h2 { padding-top: 0; }
 .dishes { display: flex; flex-direction: column; }
 /* a compact row, as the staff Bill's list (owner, 2026-12-20): a small photo square, the name and price under it, the
    note and amount at the end; many dishes fit on one screen */
 .dish { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 2px; border-bottom: 1px solid var(--border-hairline); }
+[data-layout="phone"] .dish, [data-layout="tablet"] .dish { row-gap: 16px; }
 .dish:last-child { border-bottom: 0; }
 .off { opacity: 0.55; }
-[data-layout="tablet"] .dishes, [data-layout="desktop"] .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 8px var(--space-item); }   /* min(): one column never wider than its space */
+[data-layout="tablet"] .dishes, [data-layout="desktop"] .dishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px var(--space-item); }   /* min(): one column never wider than its space */
 [data-layout="tablet"] .dish, [data-layout="desktop"] .dish { border: 1px solid var(--border-hairline); padding: 8px; border-radius: 14px;
   background: var(--bg-card); box-shadow: var(--elev-1); transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
 @media (hover: hover) { [data-layout="desktop"] .dish:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }   /* a dish not sold now: shown, not ordered */
@@ -82,6 +84,7 @@ button.dishTap:active, button.ctxt:active { transform: scale(0.97); }
 /* the menu's second view (owner, 2026-12-07): cards with the photo on top, as many in a row as fit (at least 160px each:
    two on a phone, more as the space grows); chosen with the list / cards switch, cards first when most dishes have photos */
 .cardGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: var(--space-item); }
+@media (max-width: 374px) { .cardGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 144px), 1fr)); } }
 .dishCard { display: flex; flex-direction: column; border: 1px solid var(--border-hairline); border-radius: 18px; background: var(--bg-card);
   box-shadow: var(--elev-1); overflow: hidden; transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
 @media (hover: hover) { .dishCard:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }
@@ -98,7 +101,7 @@ div.ctxt { cursor: default; }
 .bigFoot { align-items: center; }
 .bigFoot .amount .step { flex: none; width: 28px; min-width: 28px; min-height: 0; height: 28px; font-size: 17px; }
 /* the list / cards switch: the shared ViewSwitch (shared/ui/components/ViewSwitch.module.css) */
-.chipRow { display: flex; gap: 12px; align-items: flex-start; }
+.chipRow { width: 100%; flex: 1 0 100%; display: flex; gap: 12px; align-items: flex-start; }
 .chipRow > :first-child { flex: 1; min-width: 0; }
 .rail > [role="radiogroup"] { margin-block-end: 8px; }
 /* the order card (beside the menu on large screens, full screen on the phone) */
@@ -120,10 +123,11 @@ div.ctxt { cursor: default; }
 
 .qn { min-width: 18px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* the phone's floating bar: how many, the total, View order */
-.pbar { flex: none; margin: 0 12px 8px; border-radius: 16px; background: var(--bg-card); display: flex; align-items: center; gap: 12px; padding: 12px 12px;
+.pbar { flex: none; margin: 0 max(12px, env(safe-area-inset-left)) 8px max(12px, env(safe-area-inset-right)); border-radius: 16px; background: var(--bg-card); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 12px;
   box-shadow: var(--elev-3); border: 1px solid var(--border-hairline); cursor: pointer; text-align: start; color: inherit; }
-.pbar b { display: block; font-size: 15px; font-weight: 600; }
+.pbar b { display: block; font-size: clamp(13px, 4vw, 15px); font-weight: 600; }
 .pcount { min-width: 26px; height: 22px; border-radius: 6px; background: var(--accent-primary); color: var(--on-accent-primary); display: grid; place-items: center; font-size: 12px; font-weight: 500; }
+@media (max-width: 360px) { .pbar { padding: 8px 12px; gap: 8px; } }
 /* an upright tablet: beside the order card the page is narrow, so the sections become a row of pills over the dishes
    (as the phone's chips) and how you order goes under the place's name; before, the name broke in two and each dish's
    price broke into four lines */
@@ -135,12 +139,15 @@ div.ctxt { cursor: default; }
   .cover { flex-wrap: wrap; row-gap: 12px; }
   .coverName { font-size: 24px; }
   .how { flex-basis: 100%; align-items: flex-start; }
+  @media (max-height: 500px) { .rail { max-height: 112px; overflow-y: auto; } }
 }
-@media (max-height: 560px) {
+@media (max-height: 640px) {
   .card { overflow-y: auto; overscroll-behavior: contain; }
 }
 @media (max-height: 500px) {
-  .rail { max-height: 112px; overflow-y: auto; }
+  .cover { padding: 8px 0 4px; }
+  .cover .logo { width: 40px; height: 40px; font-size: 15px; border-radius: 12px; }
+  .pbar { padding: 8px 12px; margin-bottom: 4px; }
 }
 /* a tablet: the section list's entries are 48px tall under a finger (they measured 33); a taller entry, not an invisible
    area, since they sit 2px apart and the areas would cover each other */

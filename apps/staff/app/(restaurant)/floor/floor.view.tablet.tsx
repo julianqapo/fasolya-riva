@@ -13,7 +13,7 @@ export function FloorTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/floor/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={floorHelp} t={t} rtl={rtl} />}
-      bandEnd band={<><FilterStrip t={t} language={language} s={s} /><SearchField t={t} s={s} /><FloorActions t={t} s={s} touch={false} /></>}>
+      bandEnd band={<><FilterStrip t={t} language={language} s={s} /><SearchField t={t} s={s} /><FloorActions t={t} s={s} touch bar /></>}>
       <div className={`${styles.page} ${styles.touchPage}`}>
         <section className={styles.main}>
           <div className={styles.tables}><TileGrid t={t} language={language} s={s} touch /></div>

@@ -33,7 +33,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   code on the staff Bill and on the customer's table page, and the menu's code on the staff Menu page (Menu QR). The same
   squares as a PNG to print: `qr-image.ts` (`qrPng`, black on white with the quiet margin; `saveFile` downloads it; tested
   in `qr-image.test.ts`). Dark squares on a light card in both themes (the tokens swap
-  in a dark theme), because many phone cameras fail on a light-on-dark code. Every size was read back once with
+  in a dark theme), because many phone cameras fail on a light-on-dark code. Scales down with `max-height: 44dvh` so QR
+  modals stay scannable on short landscape phones. Every size was read back once with
   Chrome's own QR reader; `qr.test.ts` guards the size and the fixed patterns.
 - `InstallGuide` — the install window (one tap where the browser has its own install window; this browser's steps with
   their icons on iPhone, iPad, Mac Safari and Firefox on Android; "open in Chrome, Edge or Safari" with Copy link
@@ -96,14 +97,15 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   brand and the user card stay in view. The business's initials at the top collapse and open the menu, their chevrons
   showing which way (owner, 2026-12-20: the separate icon in the top bar was not obvious); collapsed, the menu is a 64px
   column of icons only, each page's name as the hover title and for screen readers (the names under the icons looked
-  crowded). Tablet: the same; in portrait, on narrow tablets (under 900px), or on short landscape screens (under 500px
+  crowded). Tablet: the same; in portrait, on narrow tablets (under 1024px), or on short landscape screens (under 500px
   tall), an 84px rail with each page's name under its icon,
   in 48px rows that sit together, so every page fits on an upright iPad (owner, 2026-12-07: at 60px the last four had to be scrolled to)
   and split-pane pages keep enough room on narrow or short tablets.
   Phone: a row with the initials and the help button, the large title and its line, the page's tools, the page, its
   main actions floating at the reading end with no card around them (the Bill's bar, which shows the total, draws its own;
   owner, 2026-12-07), and a frosted tab bar (the first four pages and More: the rest, the look and Log out)
-  whose chosen tab's icon sits on an orange pill; on very short screens (under 500px tall) chrome compacts so the page keeps room. `width="reading"` centers a reading page at 896px; working pages use
+  whose chosen tab's icon sits on an orange pill; on very short screens (under 500px / 440px tall) chrome and `TileStrip`
+  compact and the header caps at `42dvh` so the page keeps room. `width="reading"` centers a reading page at 896px; working pages use
   the full width. (Replaced 2026-11-27: the bright look's header band and rounded 272px side menu.)
 - `AppShell` `account` — on signed-in pages, the user card at the bottom of the side menu says who is signed in; tapped,
   it opens a window with the look, the language and Log out (an avatar only on the rail). The staff
@@ -232,7 +234,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   page's help marks (docs/staff/not-allowed.md). Why built in: a page added later cannot forget to fade a button.
 - `Table` — every table (STRICT SCREEN RULES 18): headings lined up with their values; a sortable heading sorts the
   whole table, tapped again the other way, with an up or down arrow (the table's own order shows its arrow from the first
-  load); the rows come 50 at a time as the person scrolls, and the end says "Loading more…", "All 64 loaded", or why the
+  load); inside narrow split panes (`<= 720px`, measured via container query on `.wrap`), horizontal cell padding tightens
+  and non-numeric cells wrap cleanly so desktop tables do not overflow horizontally at `1200px`; the rows come 50 at a time as the person scrolls, and the end says "Loading more…", "All 64 loaded", or why the
   next 50 did not come with Try again (never retried by itself). `sort`, `onSort` and `paging` are required. `PageEnd`
   is the same end for a list of cards, `SortPicker` the same sort for it (a list has no headings), `loadedOf` the "50 of
   64" for the footer, `ChipSelect` a filter chip in the top bar that looks the same ("Everyone ▾", a `data-help` like a
@@ -255,14 +258,17 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   then the card; content fades in. Closing: the content fades in 0.1s and the card collapses in 0.3s; the moment
   closing starts, the modal stops catching taps and gives back focus and scrolling (a waiter taps again at once).
   A modal opened from a modal sits on top; the one under it moves back; Escape closes the top one only; Tab stays
-  inside; phones get a sheet from the bottom. Reduced motion: a plain fade. (`modal-stack.ts` keeps the order.)
+  inside; phones get a sheet from the bottom. The portaled root carries `data-layout` so phone/tablet touch rules match
+  inside modals, and on short viewports (`<= 500px` tall) header/body/footer padding compacts to preserve scrolling body
+  room. Reduced motion: a plain fade. (`modal-stack.ts` keeps the order.)
   Its `frozen` prop (FREEZE RULE, owner, 2026-12-16; sql/RULES.md) disables the window's body after
   a save that got no answer (a refusal leaves it open with a new key: RequestKeys.failed, 2026-12-18), so the fields stay exactly as sent: only the footer's Try again (the same request,
   the same key) or Close (cancel, a fresh key) can be tapped. The rule itself lives in
   `RequestKeys` (shared/services/request-key.ts); Modal only draws it.
 - `Notifications` — the bell's notification cards, the one thing that is not a window (CLAUDE.md section 8, The bell):
   each notice its own solid card (icon, one bold line, when, one line more, its answer buttons, 31px), stacked from the
-  top, under the bell's row on the phone and under the top bar on large screens; they grow out of the bell (`from`) and
+  top, positioned dynamically below the bell (`from`) so `OfflineStrap` or compacted headers never overlap it, with
+  symmetric gutters on phones and `data-layout` stamped on the portaled veil; they grow out of the bell (`from`) and
   shrink back into it on a tap outside. The app gives the notices and what their buttons do (the customer app:
   frame.tsx, alerts.logic.ts). Why shared: one bell, the same on every page of every app.
 - `HelpPanel` — the help of a page whose help is questions (`PageHelp.questions`; CLAUDE.md section 7, HELP IS

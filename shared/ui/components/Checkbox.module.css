@@ -1,7 +1,7 @@
 /* shared/ui/components/Checkbox.module.css — the tick box. Tokens only, logical properties only. */
-.row { display: flex; align-items: center; gap: 12px; min-height: 36px; cursor: pointer; color: var(--text-primary); font-weight: 500; }
+.row { display: flex; align-items: center; gap: 12px; max-width: 100%; min-height: 36px; cursor: pointer; color: var(--text-primary); font-weight: 500; }
 .touch { min-height: 48px; }
-.label { text-align: start; }
+.label { min-width: 0; text-align: start; overflow-wrap: break-word; }
 .box { appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border-radius: 6px; cursor: pointer;
   border: 1.5px solid var(--border-input); background: var(--bg-card); display: grid; place-items: center;
   transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }

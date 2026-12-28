@@ -38,24 +38,24 @@ const qty = (n: number, language: Language) => formatNumber(n, language, Number.
 
 /** The search, Sections and + Product, small, at the end of the top bar (large screen, tablet); the phone has the search
  *  above its list and the two buttons in its row. */
-export function TopTools({ t, s, search = true, add = true }: Pick<P, "t" | "s"> & { search?: boolean; add?: boolean }) {
+export function TopTools({ t, s, search = true, add = true, touch = false }: Pick<P, "t" | "s"> & { search?: boolean; add?: boolean; touch?: boolean }) {
   return (
-    <div className={styles.tools}>
+    <>
       {search && <SearchField t={t} s={s} />}
-      <MenuQrButton t={t} s={s} />
-      <Button className={styles.small} data-help="menu-notes" onClick={(e) => s.openNotes(e.currentTarget.getBoundingClientRect())}>
+      <MenuQrButton t={t} s={s} touch={touch} />
+      <Button touch={touch} className={touch ? undefined : styles.small} data-help="menu-notes" onClick={(e) => s.openNotes(e.currentTarget.getBoundingClientRect())}>
         <Icon icon={MessageSquareText} />{t("notes.button")}</Button>
-      <Button className={styles.small} data-help="sections-manage" onClick={(e) => s.openSections(e.currentTarget.getBoundingClientRect())}>
+      <Button touch={touch} className={touch ? undefined : styles.small} data-help="sections-manage" onClick={(e) => s.openSections(e.currentTarget.getBoundingClientRect())}>
         <Icon icon={FolderCog} />{t("sections.button")}</Button>
-      {add && <AddProduct t={t} s={s} />}
-    </div>
+      {add && <AddProduct t={t} s={s} touch={touch} />}
+    </>
   );
 }
 
 /** The menu's QR code, small in the top bar on every screen: any staff member shows it to a customer, or opens it to save
  *  it for printing (owner, 2026-12-11). It changes nothing, so it stays usable in a hybrid business's view-only cloud copy. */
-export function MenuQrButton({ t, s }: Pick<P, "t" | "s">) {
-  return <Button className={styles.small} viewOnlyOk data-help="menu-qr" disabled={!s.menuLink}
+export function MenuQrButton({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
+  return <Button touch={touch} className={touch ? undefined : styles.small} viewOnlyOk data-help="menu-qr" disabled={!s.menuLink}
     onClick={(e) => s.openQr(e.currentTarget.getBoundingClientRect())}><Icon icon={QrIcon} />{t("qr.button")}</Button>;
 }
 
@@ -146,6 +146,7 @@ export function MenuTable({ t, language, s }: Omit<P, "touch">) {
 /** The tablet and the phone: the same products as one rounded list, with the sort above it and "50 of 120". */
 export function MenuList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
   if (s.loadError || s.pageError) return <Problem t={t} s={s} touch />;
+  if (!s.tableLoading && s.products.length === 0) return <Empty t={t} s={s} />;
   const Next = rtl ? ChevronLeft : ChevronRight;
   return (
     <>
@@ -155,7 +156,6 @@ export function MenuList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"
       </div>
       <div className={styles.inset}>
         {s.tableLoading && [0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-        {!s.tableLoading && s.products.length === 0 && <Empty t={t} s={s} />}
         <AnimatePresence mode="popLayout" initial={false}>
           {s.products.map((p, i) => (
             <ListRow key={p.id} index={i}>
@@ -197,7 +197,7 @@ export function ProductDetail({ t, language, s, touch, back }: P & { back?: { rt
         <span className={`numeric ${styles.headLine}`}>{p.price === null ? t("no_price") : money(s, language, p.price)}</span>
       </div>
       <div className={styles.lines}>
-        <PhotoStrip t={t} s={s} />
+        <PhotoStrip t={t} s={s} touch={touch} />
         <div className={styles.sec}>{t("names")}</div>
         {(Object.keys(LANGUAGES) as Language[]).map((l) => (
           // the row keeps the page's direction (label first); only the name is written in its own language's direction
@@ -223,14 +223,14 @@ export function ProductDetail({ t, language, s, touch, back }: P & { back?: { rt
 }
 
 /** The product's photos, the main one first, and + Photo while it has fewer than 3. */
-function PhotoStrip({ t, s }: Pick<P, "t" | "s">) {
+function PhotoStrip({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
   const ph = s.photos;
   return (
     <>
       <div className={styles.sec}>{t("photos")}</div>
       <div className={styles.photos}>
         {ph.loadError
-          ? <Button className={styles.small} data-help="obvious" onClick={ph.retry}>{t("retry")}</Button>
+          ? <Button touch={touch} className={touch ? undefined : styles.small} data-help="obvious" onClick={ph.retry}>{t("retry")}</Button>
           : ph.photos === null
             ? <Skeleton height={64} radius={10} />
             : <>

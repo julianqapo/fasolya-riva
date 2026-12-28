@@ -6,11 +6,12 @@
 // under the top bar on large screens. Opening, the stack grows out of the bell and the cards settle one after another;
 // a tap outside shrinks it back into the bell. Only opening animates, not each answer; reduced motion only fades.
 // Props in, callbacks out: the app decides what its notices are and what their buttons do.
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m } from "motion/react";
 import { Bell, type LucideIcon } from "lucide-react";
 import { Icon } from "./Icon.tsx";
+import { useLayoutClass, useViewport } from "../useLayoutClass.ts";
 import { useReduceMotion } from "../reduce-motion.tsx";
 import styles from "./Notifications.module.css";
 
@@ -26,20 +27,24 @@ export function Notifications({ open, onClose, from, notices, empty }: {
   empty: { title: string; line: string };
 }) {
   const reduce = useReduceMotion();
-  const stackRef = useRef<HTMLDivElement>(null);
-  const [origin, setOrigin] = useState("100% 0%");
-  useLayoutEffect(() => {   // the cards grow out of the bell: the stack's origin is the bell's spot relative to the stack
+  const layout = useLayoutClass();
+  const { w: vw, h: vh } = useViewport();
+  const [geom, setGeom] = useState<{ origin: string; top?: number }>({ origin: "100% 0%" });
+  useLayoutEffect(() => {   // the cards grow out of the bell using unscaled target geometry (works in both LTR and RTL, and clears OfflineStrap)
     if (!open || !from.current) return;
     const r = from.current.getBoundingClientRect();
-    const s = stackRef.current?.getBoundingClientRect();
-    setOrigin(s ? `${r.left + r.width / 2 - s.left}px ${r.top + r.height / 2 - s.top}px` : `${r.left + r.width / 2}px ${r.top + r.height / 2}px`);
-  }, [open, from]);
+    const rtl = document.documentElement.dir === "rtl";
+    const padTop = Math.max(8, Math.round(r.bottom + 8));
+    const stackLeft = layout === "phone" ? 0 : rtl ? 20 : vw - 20 - Math.min(380, vw - 40);
+    setGeom({ top: padTop, origin: `${Math.round(r.left + r.width / 2 - stackLeft)}px ${Math.round(r.top + r.height / 2 - padTop)}px` });
+  }, [open, from, layout, vw, vh]);
   if (typeof document === "undefined") return null;
   return createPortal(
     <AnimatePresence>
       {open && (
-        <m.div className={styles.veil} onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-          <m.div ref={stackRef} className={styles.stack} style={{ transformOrigin: origin }} onClick={(e) => e.stopPropagation()}
+        <m.div data-layout={layout} className={styles.veil} style={geom.top !== undefined ? { paddingTop: geom.top } : undefined} onClick={onClose}
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+          <m.div className={styles.stack} style={{ transformOrigin: geom.origin }} onClick={(e) => e.stopPropagation()}
             initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.1 }} animate={{ opacity: 1, scale: 1 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.1, transition: { duration: 0.2 } }}
             transition={{ duration: 0.42, ease: [0.2, 0.9, 0.25, 1.05] }}>

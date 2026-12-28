@@ -102,6 +102,32 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-28 (Round 3 — Staff & Customer extreme/cliff-viewport production run): deep static breakpoint/modal audits plus live
+browser sweeps across all Staff and Customer screens, modals, and sheets at `320×568`, `568×320`, `360×600`, `667×375`,
+`768×1024`, `844×390`, `900×600`, `1024×768`, `1081×700`, `1200×600`, `1366×600`, and `2560×1440` in English (Dark) and
+Kurdish (Light, RTL). Found and fixed across `shared/ui/`, `apps/customer/`, and `apps/staff/`: stamped `data-layout` on
+portaled `Modal` and `Notifications` roots so phone/tablet touch CSS works inside all portals; compacted `Modal` (`<= 500px`),
+`HelpPanel` docked phone sheet (`< 420px`), `TileStrip` (`<= 440px`), and `AppShell` phone chrome (`<= 440px`, capping
+`.phoneHead` at `42dvh`); fixed `Notifications` phone gutter symmetry, dynamic bell top clearance over `OfflineStrap`,
+unscaled LTR/RTL bloom origin, and wrapped button touch gaps; inverted `Choice` `.on .count` contrast (active Chat badge);
+capped `QrCode` height at `44dvh` for landscape phone modals; added `@container (max-width: 720px)` padding/wrap adaptation
+to `Table.module.css` (eliminating `1200×600` desktop split-pane table overflows on Staff `/menu/`, `/inventory/`,
+`/suppliers/supplier/`, and `/logs/`); raised Staff tablet forced-rail threshold from `900px` to `1024px` (matching `auth-gate`
+and replacing `@media (orientation: portrait)` detail columns on `floor`, `bill`, `inventory`) and improved `AppShell`
+`toolsRow` wrapped-child measurement; unlocked `.detail`/`.bill` scrolling on tablet landscape (`844×390`, `<= 500px`) across
+all 14 Staff split-pane modules, moved `MenuPhone` `SectionChips` inside `.listArea`, fixed Bill line-row badge wrapping,
+Supplier short-height scroll & non-sticky phone `.finder` & Light hover, missing tablet/phone `touch` props across 10 Staff
+controls, centered Staff Settings `.prefs` on ultrawide (`2560×1440`), fixed `Settings` skeleton jump, `Menu`/`Inventory`
+empty centering, `Corrections` `.tabRow` gap & phone `.late` border, `OnlineOrders` `ApprovedDetail` hairline & `RejectModal`,
+`Reports`/`Insights` `320px` card grid & edge-to-edge phone lists; on Customer fixed `844×390` Delivery `OrderCard`,
+`568×320` Delivery `OrderSheet`, and `/orders/history` detail `.lines` collapse, `360×600` 2-column Cards grid, `1081–1160px`
+tablet `.ctop` & `320px` `.bk` / bottom-tab wrapping, `Table` Bill zero-collapse & `People`/`Debts`/`History` narrow row
+wrapping, vertical `SectionRail` cap scoping at `844×390`, `<Reveal>` row hairlines, shadow clipping, and touch-target gaps.
+Added Round 3 regression guards in `shared/ui/design-rules.test.ts` and re-verified every fix live across Customer and Staff
+(11/11 checks PASS: `0px` horizontal and table overflow, `0` clipping/overlap across `320×568`–`2560×1440` in EN Dark & KU
+Light RTL). Not checked on real hardware: physical iOS/Android phones/tablets, seated 4-tab Customer `/table` live (account
+currently unseated), and conditional offline/shop-PC overlays visually.
+
 2026-12-28 (Round 2 — production readiness scan across all four apps: `shared/ui/`, Website, Admin, Customer, Staff): verified all
 four production builds (`build:website`, `build:admin`, `build:staff`, `build:customer`), ran a deep static layout/token audit,
 and swept all screens and interactive modals live in **Light theme**, **Kurdish (`ku`)**, and **Syriac (`syr`)** across

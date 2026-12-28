@@ -192,13 +192,13 @@ function Cells({ t, language, s, tab, r }: { t: T; language: Language; s: Insigh
 const rowsOf = (s: InsightsState) => (s.forecast ?? s.suppliers ?? s.waste ?? s.profit)?.rows ?? [];
 
 /** The large screen and the tablet: the tab's table, or the busy-hours grid. */
-export function TableArea({ t, language, s }: Omit<P, "touch">) {
-  if (s.tab === "busy") return <BusyGrid t={t} language={language} s={s} />;
-  if (s.tab === "shopping") return <Shopping t={t} language={language} s={s} touch={false} />;
+export function TableArea({ t, language, s, touch = false }: Omit<P, "touch"> & { touch?: boolean }) {
+  if (s.tab === "busy") return <BusyGrid t={t} language={language} s={s} touch={touch} />;
+  if (s.tab === "shopping") return <Shopping t={t} language={language} s={s} touch={touch} />;
   const tab = s.tab;
   if (!isTable(tab)) return null;
   const rows = rowsOf(s);
-  if (s.loadError || (!s.loading && rows.length === 0)) return <Message t={t} s={s} touch={false} />;
+  if (s.loadError || (!s.loading && rows.length === 0)) return <Message t={t} s={s} touch={touch} />;
   const columns = cols(t)[tab];
   return (
     <Table t={t} language={language} columns={columns} sort={s.sort!} onSort={s.setSort} paging={s.paging} empty={false}>
@@ -210,7 +210,7 @@ export function TableArea({ t, language, s }: Omit<P, "touch">) {
 
 /** The phone: the same rows as one rounded list, its sort and "12 of 40" above it; the main number at the reading end. */
 export function ListArea({ t, language, s }: Omit<P, "touch">) {
-  if (s.tab === "busy") return <BusyGrid t={t} language={language} s={s} />;
+  if (s.tab === "busy") return <BusyGrid t={t} language={language} s={s} touch />;
   if (s.tab === "shopping") return <Shopping t={t} language={language} s={s} touch />;
   const tab = s.tab;
   if (!isTable(tab)) return null;
@@ -250,11 +250,11 @@ const hourLabel = (h: number, language: Language) => new Intl.DateTimeFormat(lan
 
 /** The week by hour: each cell is the bills of an average such day in that hour, darker where busier. Only the hours the
  *  business had a bill in are drawn, so a café open 8 to 16 is not 24 columns of empty cells. */
-export function BusyGrid({ t, language, s }: Omit<P, "touch">) {
-  if (s.loadError) return <Message t={t} s={s} touch={false} />;
+export function BusyGrid({ t, language, s, touch = false }: Omit<P, "touch"> & { touch?: boolean }) {
+  if (s.loadError) return <Message t={t} s={s} touch={touch} />;
   if (!s.busy) return <Skeleton height={220} radius={12} />;
   const b = s.busy;
-  if (b.cells.length === 0) return <Message t={t} s={s} touch={false} />;
+  if (b.cells.length === 0) return <Message t={t} s={s} touch={touch} />;
   const hours = b.cells.map((c) => c.hour);
   const from = Math.min(...hours), to = Math.max(...hours);
   const span = Array.from({ length: to - from + 1 }, (_, i) => from + i);

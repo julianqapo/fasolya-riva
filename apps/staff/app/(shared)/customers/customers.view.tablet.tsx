@@ -14,7 +14,7 @@ export function CustomersTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/customers/")} title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={customersHelp} t={t} rtl={rtl} />} bandEnd
-      band={<><FilterStrip t={t} language={language} s={s} /><SearchField t={t} s={s} /><AddCustomer t={t} s={s} /></>}>
+      band={<><FilterStrip t={t} language={language} s={s} /><SearchField t={t} s={s} /><AddCustomer t={t} s={s} touch /></>}>
       <div className={`${styles.page} ${styles.touchPage}`}>
         <section className={styles.main}>
           <div className={styles.listArea}><CustomerList t={t} language={language} s={s} rtl={rtl} /></div>

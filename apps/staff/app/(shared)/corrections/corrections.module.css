@@ -39,7 +39,7 @@
 .lateRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 52px; padding: 8px 16px; border-bottom: 1px solid var(--border-hairline); }
 .lateRow .rowText { flex: 1 1 140px; }
 .lateRow:last-child { border-bottom: 0; }
-.phoneArea .late { max-height: none; margin-bottom: 12px; border: 0; border-radius: 12px; overflow: hidden; }
+.phoneArea .late { max-height: none; margin-bottom: 12px; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-card); box-shadow: var(--elev-1); overflow: hidden; }
 .phoneArea .lateList { overflow: visible; }
 /* the bill picked: the detail column */
 .detail { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-inline-start: 1px solid var(--border-hairline); }
@@ -86,12 +86,12 @@
    inside itself past a few people, with room for the fields' focus ring */
 .tab { display: grid; gap: 8px; }
 .tabList { display: grid; grid-auto-rows: max-content; align-content: start; gap: 12px; max-height: min(320px, 40dvh); overflow: auto; overscroll-behavior: contain; padding: 2px; }
-.tabRow { display: grid; padding-bottom: 12px; border-bottom: 1px solid var(--border-hairline); }
+.tabRow { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border-hairline); }
 .tabRow:last-child { border-bottom: 0; padding-bottom: 0; }
 .tabHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .changeExact { display: flex; align-items: center; }
 @media (max-height: 500px) {
   .legend { padding: 4px 16px; }
-  .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
-  .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
+  .detail { overflow-y: auto; overscroll-behavior: contain; }
+  .detail .lines { flex: 1 0 auto; overflow: visible; }
 }

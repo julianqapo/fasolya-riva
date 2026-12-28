@@ -37,3 +37,4 @@
 /* a count after an option's words (Chat 1): a small accent pill */
 .count { flex: none; font-style: normal; font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px;
   background: var(--accent-primary); color: var(--on-accent-primary); }
+.on .count { background: var(--on-accent-primary); color: var(--accent-primary-text); }

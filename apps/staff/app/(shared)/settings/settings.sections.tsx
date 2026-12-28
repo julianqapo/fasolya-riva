@@ -265,9 +265,9 @@ function Card({ icon, title, lines, extra, children }: { icon: typeof MapPin; ti
 
 /** Loading or failed, the same for the two parts that read the business (General, Payments). */
 function bizState({ t, s, touch }: Pick<P, "t" | "s" | "touch">, shapes: number) {
-  if (s.bizError && !s.biz) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
-    {retryHelps(s.bizError) && <Button touch={touch} data-help="obvious" onClick={s.retryBiz}>{t("retry")}</Button>}</div>;
-  if (!s.biz) return <div className={styles.cards}>{Array.from({ length: shapes }, (_, i) => <Skeleton key={i} height={150} radius={12} />)}</div>;
+  if (s.bizError && !s.biz) return <div className={styles.partBody}><div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.bizError)}</p>
+    {retryHelps(s.bizError) && <Button touch={touch} data-help="obvious" onClick={s.retryBiz}>{t("retry")}</Button>}</div></div>;
+  if (!s.biz) return <div className={styles.partBody}><div className={styles.cards}>{Array.from({ length: shapes }, (_, i) => <Skeleton key={i} height={150} radius={12} />)}</div></div>;
   return null;
 }
 

@@ -12,7 +12,7 @@ import styles from "./menu.module.css";
 export function MenuTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <StaffShell nav={staffNav(t, "/menu/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={menuHelp} t={t} rtl={rtl} />} bandEnd band={<TopTools t={t} s={s} />}>
+      headerActions={<HelpButton help={menuHelp} t={t} rtl={rtl} />} bandEnd band={<TopTools t={t} s={s} touch />}>
       <div className={`${styles.page} ${styles.touchPage}`}>
         <section className={styles.main}>
           <SectionChips t={t} s={s} />

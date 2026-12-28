@@ -13,7 +13,7 @@ export function BookingsTablet({ t, language, rtl, s }: ViewProps) {
   const p = { t, language, s, touch: true };
   return (
     <StaffShell nav={staffNav(t, "/bookings/")} title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={bookingsHelp} t={t} rtl={rtl} />} bandEnd band={<span className={styles.tools}><DayStrip t={t} s={s} /><AddBooking t={t} s={s} /></span>}>
+      headerActions={<HelpButton help={bookingsHelp} t={t} rtl={rtl} />} bandEnd band={<span className={styles.tools}><DayStrip t={t} s={s} /><AddBooking t={t} s={s} touch /></span>}>
       <div className={`${styles.page} ${styles.touchPage}`}>
         <section className={styles.main}>
           <div className={styles.listArea}><BookingList t={t} language={language} s={s} rtl={rtl} /></div>

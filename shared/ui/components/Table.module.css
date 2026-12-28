@@ -2,13 +2,13 @@
    lined up with its values, a sorted heading in the text colour with its arrow, alternate rows lightly shaded, the chosen
    row (aria-selected) in the light orange tint (as studio.css; owner, 2026-12-07: a solid orange row shouted louder than the
    page and looked like a button), and the end line under the last row. Tokens and logical sides only. */
-.wrap { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.wrap { container-type: inline-size; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-primary); }
 .th { position: sticky; top: 0; z-index: 1; padding: 8px 12px; background: var(--bg-surface); text-align: start; font-size: 12px;
   font-weight: 500; color: var(--text-secondary); border-bottom: 1px solid var(--border-hairline); white-space: nowrap; }
 .end_ { text-align: end; }
 /* a sortable heading: the whole heading is the button; its arrow faint until the column is the sorted one */
-.sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit;
+.sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start;
   cursor: pointer; transition: color var(--dur-fast) var(--ease-out); }
 .end_ .sort { flex-direction: row-reverse; }
 .sort:hover, .on { color: var(--text-primary); font-weight: 600; }
@@ -17,6 +17,10 @@
 .sort:hover .arrow { opacity: 0.4; }
 .on .arrow, .on:hover .arrow { opacity: 1; color: var(--accent-primary-text); }
 .table td { padding: 8px 12px; white-space: nowrap; }
+@container (max-width: 720px) {
+  .th, .table td { padding: 8px 8px; white-space: normal; overflow-wrap: break-word; }
+  .table td:global(.numeric) { white-space: nowrap; }
+}
 .table tbody tr { cursor: pointer; }
 .table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--text-primary) 3%, transparent); }
 .table tbody tr:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }

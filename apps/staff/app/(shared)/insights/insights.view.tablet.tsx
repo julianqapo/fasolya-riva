@@ -18,7 +18,7 @@ export function InsightsTablet({ t, language, rtl, s }: ViewProps) {
           <Cards t={t} language={language} s={s} touch={true} />
           <section className={styles.main}>
             <div className={styles.sec}>{t(`sec.${s.tab}`)}</div>
-            <div className={styles.tableArea}><TableArea t={t} language={language} s={s} /></div>
+            <div className={styles.tableArea}><TableArea t={t} language={language} s={s} touch /></div>
           </section>
         </>}
       </div>

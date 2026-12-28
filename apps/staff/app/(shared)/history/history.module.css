@@ -87,6 +87,6 @@
 .noteText { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
 @media (max-height: 500px) {
   .legend { padding: 4px 16px; }
-  .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
-  .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
+  .detail { overflow-y: auto; overscroll-behavior: contain; }
+  .detail .lines { flex: 1 0 auto; overflow: visible; }
 }

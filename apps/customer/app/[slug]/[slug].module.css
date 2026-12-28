@@ -4,3 +4,4 @@
 .star { display: inline-grid; vertical-align: middle; margin-inline-start: 8px; translate: 0 -3px; }
 /* the star beside a place's large title takes its 48px touch area beside and below it (16px under), never up into the scan button's */
 .star.star button::after { top: 0; bottom: -16px; }
+@media (max-height: 500px) { .star.star button::after { bottom: -8px; } }

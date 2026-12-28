@@ -88,16 +88,16 @@
 .cityList { display: grid; grid-auto-rows: max-content; align-content: start; max-height: min(200px, 26dvh); overflow: auto; border-radius: 10px; }
 .cityRow { display: flex; align-items: baseline; gap: 8px; min-height: 40px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; }
-.cityRow:hover { background: var(--bg-canvas); }
+@media (hover: hover) { .cityRow:hover { background: var(--bg-canvas); } }
 .cityRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .locate { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
 
 /* the Preferences part (owner, 2026-12-13): the theme, the language and this device's notifications in one card, as in the
    user card's window */
-.prefs { display: flex; flex-direction: column; gap: 12px; max-width: 480px; padding: 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); box-shadow: var(--elev-1); }
+.prefs { justify-self: center; width: 100%; display: flex; flex-direction: column; gap: 12px; max-width: 480px; padding: 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); box-shadow: var(--elev-1); }
 @media (max-height: 500px) {
   .legend { padding: 4px 16px; }
-  .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
-  .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
+  .detail { overflow-y: auto; overscroll-behavior: contain; }
+  .detail .lines { flex: 1 0 auto; overflow: visible; }
 }

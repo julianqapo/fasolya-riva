@@ -279,3 +279,28 @@ test("TileStrip and Choice reset segmented layoutId on direction flip and resize
     assert.match(src, /attributeFilter:\s*\["dir"\]/, `${file} must observe <html dir> flips so layoutId indicators re-anchor on LTR/RTL switch`);
   }
 });
+
+// Round 3 responsive cliff & portal guards (2026-12-28):
+// 4. Portaled overlays (Modal, Notifications) must stamp data-layout so phone/tablet touch CSS matches inside document.body portals.
+test("Modal and Notifications pass data-layout onto their portaled roots", () => {
+  for (const file of ["shared/ui/components/Modal.tsx", "shared/ui/components/Notifications.tsx"]) {
+    const src = readFileSync(file, "utf8");
+    assert.match(src, /data-layout=\{layout\}/, `${file} must set data-layout={layout} on its portaled container`);
+  }
+});
+
+// 5. Table .wrap queries its own width so split-pane desktop tables at 1200px wrap descriptive cells instead of overflowing.
+test("Table adapts cell padding and wrapping inside narrow containers", () => {
+  const css = readFileSync("shared/ui/components/Table.module.css", "utf8");
+  assert.match(css, /\.wrap\s*\{[^}]*container-type:\s*inline-size/, "Table.module.css .wrap must be an inline-size container");
+  assert.match(css, /@container\s*\(max-width:\s*720px\)/, "Table.module.css must wrap non-numeric cells inside narrow <= 720px panes");
+});
+
+// 6. Active segmented Choice count pills keep contrast (not orange-on-orange), and QrCode scales with dvh on landscape phones.
+test("Choice active count badge keeps contrast and QrCode caps height in dvh", () => {
+  const choice = readFileSync("shared/ui/components/Choice.module.css", "utf8");
+  assert.match(choice, /\.on\s+\.count\s*\{[^}]*background:\s*var\(--on-accent-primary\)/,
+    "Choice.module.css must invert .on .count so the badge stays visible on the orange active tab");
+  const qr = readFileSync("shared/ui/components/QrCode.module.css", "utf8");
+  assert.match(qr, /max-height:\s*44dvh/, "QrCode.module.css must cap QR height in dvh so landscape phone modals remain scannable");
+});

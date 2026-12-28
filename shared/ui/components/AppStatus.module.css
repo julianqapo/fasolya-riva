@@ -21,7 +21,7 @@
 /* a narrow screen keeps the notice to one line: the second line steps aside (FITS THE SCREEN) */
 @media (max-width: 600px) { .noticeText span { display: none; } }
 /* the offline strap: one thin line at the top of the page, the highlight colour (a state, not a button) */
-.strap { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 8px 16px; font-size: 13px; font-weight: 500;
+.strap { display: flex; gap: 8px; align-items: center; justify-content: center; padding: 8px 16px; padding-top: max(8px, env(safe-area-inset-top)); font-size: 13px; font-weight: 500;
   background: var(--accent-highlight-tint); color: var(--accent-highlight-text); border-block-end: 1px solid var(--border-hairline); }
 @media (max-height: 500px) {
   .card { padding: 16px; gap: 8px; }

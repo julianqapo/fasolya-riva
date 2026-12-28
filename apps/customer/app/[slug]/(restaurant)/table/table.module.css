@@ -36,10 +36,13 @@
   background: var(--accent-primary); color: var(--on-accent-primary); }   /* as designed: initials on the orange of a person's picture, as Account's */
 /* dark: the design keeps a picture's deep orange with white letters (never the bright orange with dark ones) */
 :global(html[data-theme="dark"]) .av { background: color-mix(in srgb, var(--accent-primary) 75%, var(--shadow)); color: var(--text-primary); }
-.person { flex-wrap: wrap; padding-block: 8px; }
+.billCard { min-height: 168px; }
+.onlineList { max-height: max(120px, 28dvh); }
+.person { flex-wrap: wrap; row-gap: 16px; padding-block: 8px; }
+.person > :nth-child(2) { flex: 1 1 120px; }
 .off { opacity: 0.55; }
 .state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.btns { display: flex; gap: 8px; flex: none; }
+.btns { display: flex; gap: 8px; flex: none; margin-inline-start: auto; }
 [data-layout="phone"] .btns, [data-layout="tablet"] .btns { gap: 16px; }
 .round { position: relative; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--bg-canvas); color: var(--text-secondary); display: grid; place-items: center;
   cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
@@ -74,20 +77,20 @@
   .compose { padding: 8px 12px; }
 }
 .wishgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 46dvh; overflow: auto; padding: 2px; }
-.wishpick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; text-align: center; cursor: pointer; border-radius: 12px;
+.wishpick { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; text-align: center; overflow-wrap: anywhere; cursor: pointer; border-radius: 12px;
   border: 1px solid var(--border-hairline); background: var(--bg-card); color: inherit; }
 .wishpick.sel { border-color: var(--accent-primary); background: var(--accent-primary-tint); }
 /* the dish's picture (or its first letter), as the design's dish on each card */
 .wishph { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; overflow: hidden; margin-bottom: 4px;
   background: var(--bg-canvas); color: var(--text-muted); font-size: 17px; font-weight: 600; }   /* no photo: the plain grey letter tile the menu uses (menu.module.css .noPhoto) */
 .wishph img { width: 100%; height: 100%; object-fit: cover; }
-.wishpick b { font-size: 13px; font-weight: 500; }
-.wishpick em { font-size: 12px; font-style: normal; color: var(--text-secondary); }
+.wishpick b { max-width: 100%; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.wishpick em { max-width: 100%; font-size: 12px; font-style: normal; color: var(--text-secondary); overflow-wrap: anywhere; }
 .qr { display: grid; place-items: center; padding-block: 8px; }
 /* a tablet and a large screen (owner, 2026-11-29: use the space): the wishes, the people here and your orders waiting as
    cards side by side, as many as fit; the bill tab puts your orders beside the bill; the bill alone keeps a receipt's width */
 [data-layout="tablet"] .cards, [data-layout="desktop"] .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-item);
-  align-content: start; background: none; border: 0; border-radius: 0; overflow-y: auto; padding: 4px; margin: -4px; }
+  align-content: start; background: none; border: 0; border-radius: 0; overflow-y: auto; padding: 4px 12px 16px; margin: -4px -12px -16px; }
 [data-layout="tablet"] .cards > :nth-child(n), [data-layout="desktop"] .cards > :nth-child(n) { min-height: 64px; border: 1px solid var(--border-hairline); border-radius: 16px;
   background: var(--bg-card); box-shadow: var(--elev-1); }
 .waitGrid { flex: 0 0 auto; max-height: max(140px, 40%); }
@@ -99,4 +102,8 @@
   .billCols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 24px; align-items: start; }
   .billCols > * { max-height: 100%; }
   .billCols .waitGrid { grid-template-columns: 1fr; max-height: none; flex: 0 1 auto; }
+}
+@media (max-height: 500px) {
+  .waitGrid, .onlineList { max-height: none; }
+  .billCard { min-height: 0; }
 }

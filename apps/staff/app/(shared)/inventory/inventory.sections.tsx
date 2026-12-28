@@ -135,6 +135,7 @@ export function Legend({ t, language, s }: Omit<P, "touch">) {
  *  state, the bar and what is left); the chosen one (tablet) filled. */
 export function StockList({ t, language, s, touch, rtl, chosen = true }: P & { rtl: boolean; chosen?: boolean }) {
   if (s.loadError) return <Problem t={t} s={s} touch={touch} />;
+  if (!s.loading && s.shown.length === 0) return <div className={styles.empty}><Icon icon={Boxes} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>;
   const Next = rtl ? ChevronLeft : ChevronRight;
   return (
     <>
@@ -144,7 +145,6 @@ export function StockList({ t, language, s, touch, rtl, chosen = true }: P & { r
     </div>
     <div className={styles.inset}>
       {s.loading && [0, 1, 2, 3].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-      {!s.loading && s.shown.length === 0 && <div className={styles.empty}><Icon icon={Boxes} /><p>{t(s.search ? "empty.search" : `empty.${s.filter}`)}</p></div>}
       <AnimatePresence mode="popLayout" initial={false}>
         {s.shown.map((x, i) => (
           <ListRow key={x.id} index={i}>
