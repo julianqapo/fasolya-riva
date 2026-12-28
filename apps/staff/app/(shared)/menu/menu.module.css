@@ -38,6 +38,7 @@
 .chip { min-height: 28px; padding: 0 12px; border-radius: 999px; border: 0; background: var(--bg-canvas); color: var(--text-primary); font: inherit;
   font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .chip:active { transform: scale(0.96); }
+@media (hover: hover) { .chip:not([aria-pressed="true"]):hover { background: var(--border-subtle); } }
 .chip[aria-pressed="true"] { background: var(--accent-primary); color: var(--on-accent-primary); }
 .chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .touchPage .chip, .level .chip { min-height: 36px; padding: 0 16px; font-size: 14px; }
@@ -65,6 +66,7 @@
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .choice:last-child { border-bottom: 0; }
 .insetRow:active, .choice:active { transform: scale(0.99); }
+@media (hover: hover) { .insetRow:hover { background: var(--bg-canvas); } .insetRow.sel:hover { background: var(--accent-primary-tint); } .choice:hover { background: var(--bg-surface); } }
 .insetRow:focus-visible, .choice:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.sel { background: var(--accent-primary-tint); }
 .rowText { flex: 1 1 120px; min-width: 0; display: grid; overflow-wrap: anywhere; }
@@ -77,7 +79,7 @@
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .headLine { margin-top: 4px; font-size: 13px; font-weight: 500; }
 .back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
-.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 8px; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; padding: 8px 16px;
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
@@ -95,8 +97,8 @@
 @media (hover: hover) { .ph:hover { transform: translateY(-2px); box-shadow: var(--elev-2); } }
 .ph:active { transform: scale(0.97); box-shadow: var(--elev-1); }
 .ph:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.phMain { position: absolute; inset-block-end: 4px; inset-inline-start: 4px; padding: 1px 4px; border-radius: 6px; font-size: 12px;
-  font-weight: 500; background: var(--bg-surface); color: var(--accent-primary-text); }
+.phMain { position: absolute; inset-block-end: 4px; inset-inline-start: 4px; padding: 1px 4px; border-radius: 6px; border: 1px solid var(--border-hairline); font-size: 12px;
+  font-weight: 500; background: var(--bg-surface); color: var(--accent-primary-text); box-shadow: var(--elev-1); }
 .phAdd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-style: dashed;
   box-shadow: none; color: var(--accent-primary-text); font: inherit; font-size: 12px; font-weight: 500; }
 .phAdd:disabled { opacity: 0.45; cursor: default; transform: none; }
@@ -108,7 +110,9 @@
 .phBig { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; block-size: min(40dvh, 260px); border-radius: 12px; overflow: hidden;
   border: 1px solid var(--border-hairline); background: var(--bg-canvas); }
 .phBig img { inline-size: 100%; block-size: 100%; object-fit: contain; }
-.phPick { gap: 8px; border-style: dashed; color: var(--accent-primary-text); font-weight: 600; cursor: pointer; align-content: center; }
+.phPick { gap: 8px; border-style: dashed; color: var(--accent-primary-text); font-weight: 600; cursor: pointer; align-content: center;
+  transition: background-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .phPick:hover { background: var(--accent-primary-tint); } }
 .phPick:focus-within { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .phPick input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
 
@@ -125,7 +129,7 @@
 @media (hover: hover) { .noteX:hover { background: var(--bg-canvas); color: var(--text-primary); } }
 .noteX:disabled { opacity: 0.4; cursor: default; }
 .noteX:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.noteAdd { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.noteAdd { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .noteAdd > :first-child { flex: 1 1 160px; min-width: 0; }
 @media (max-height: 500px) {
   .chips { padding: 4px 16px; }

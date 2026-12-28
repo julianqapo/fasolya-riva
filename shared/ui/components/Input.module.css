@@ -5,18 +5,24 @@
 .input { width: 100%; min-height: 50px; padding: 20px 16px 4px; border-radius: 10px; border: 1px solid var(--border-input);
   background: var(--bg-canvas); color: var(--text-primary);
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-theme) ease; }
+.input[type="date"], .input[type="time"] { -webkit-appearance: none; appearance: none; text-align: start; }
 .touch .input { min-height: 52px; }
 .input:focus { outline: none; border-color: var(--accent-primary); box-shadow: 0 0 0 2px var(--accent-primary-tint); }
-.label { position: absolute; inset-inline: 16px 16px; top: 15px; line-height: 1.2; overflow-wrap: anywhere; color: var(--text-muted); pointer-events: none;
+.input:disabled { opacity: 0.55; cursor: not-allowed; }
+.label { position: absolute; inset-inline-start: 16px; max-width: calc(100% - 32px); top: 15px; line-height: 1.2; overflow-wrap: break-word; color: var(--text-muted); pointer-events: none;
   transform-origin: 0 0; transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .touch .label { top: 16px; }
 :global([dir="rtl"]) .label { transform-origin: 100% 0; }
-.input:focus + .label, .input:not(:placeholder-shown) + .label { transform: translateY(-9px) scale(0.78); }
+/* when floated at scale(0.78), expand max-width by 1/0.78 so translated labels stay on one line and never collide with the value */
+.input:focus + .label, .input:not(:placeholder-shown) + .label { transform: translateY(-9px) scale(0.78); max-width: calc((100% - 32px) / 0.78); }
 .input:focus + .label { color: var(--accent-primary-text); }
+.input:disabled + .label { opacity: 0.65; }
 /* a button inside the field at its end (Input `end`): the box (edge, fill, focus ring) is drawn around the text area and
    the button side by side, so typed words stop before the button in either direction */
 .withEnd { display: flex; align-items: center; gap: 8px; padding-inline-end: 8px; border-radius: 10px; border: 1px solid var(--border-input);
   background: var(--bg-canvas); transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .withEnd:focus-within { border-color: var(--accent-primary); box-shadow: 0 0 0 2px var(--accent-primary-tint); }
+.withEnd:has(.input:disabled) { opacity: 0.55; cursor: not-allowed; }
 .withEnd .input, .withEnd .input:focus { border: 0; background: transparent; box-shadow: none; }
+.withEnd .input:disabled { opacity: 1; }
 .end { flex: none; display: flex; }

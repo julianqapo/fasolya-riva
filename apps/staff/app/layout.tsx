@@ -3,6 +3,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "@fasolya/ui/base.css";
+import "./staff.css";
 import themes from "../themes/index.ts";
 import { Providers } from "./providers.tsx";
 import { APP_TYPE } from "../business-types/current.ts";
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Fasolya", statusBarStyle: "default" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover",
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#F2F2F7" }, { media: "(prefers-color-scheme: dark)", color: "#0B0D12" }] };
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#FFFFFF" }, { media: "(prefers-color-scheme: dark)", color: "#0B0D12" }] };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -13,7 +13,7 @@ import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { amountText, formatNumber } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
@@ -41,7 +41,9 @@ export function SupplierWindows(p: P & { compact?: boolean }) {
     retryProducts: () => s.loadProducts(), sections: s.sections };
   const where = s.current ? (inv ? `${s.current.name} · ${t("invoice", { n: formatNumber(inv.number, language) })}` : s.current.name) : t("title");
   // the line a line window was opened for, as the invoice shows it now (winLine), with its unit and how many: 2, 2.5, 0.125
-  const L = s.winLine;
+  const L = useLast(s.winLine);
+  const moneyWin = useLast(w?.kind === "money" ? w : null);
+  const retWin = useLast(w?.kind === "return" ? w : null);
   const n = (x: number) => formatNumber(x, language, Number.isInteger(x) ? 0 : 3);
   const unit = L?.unit ? t(`unit.${L.unit}`) : "";
   const withUnit = (x: number) => (unit ? `${n(x)} ${unit}` : n(x));
@@ -137,13 +139,13 @@ export function SupplierWindows(p: P & { compact?: boolean }) {
       </Modal>
 
       {/* cancel a money row */}
-      <Modal frozen={s.frozen} help={null} open={w?.kind === "money"} onClose={s.close} title={w?.kind === "money" ? t(`type.${w.money.type}`) : ""} icon={Ban} tone="danger"
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "money"} onClose={s.close} title={moneyWin ? t(`type.${moneyWin.money.type}`) : ""} icon={Ban} tone="danger"
         context={where} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="money-cancel" onClick={() => void s.cancelMoney()}>
           <Icon icon={Ban} />{t("cancel_money")}</Button>}>
-        {w?.kind === "money" && (
+        {moneyWin && (
           <div className={styles.form}>
-            <div className={styles.fact}><span>{t("amount")}</span><strong className="numeric">{money(w.money.amount, w.money.currency, language)}</strong></div>
+            <div className={styles.fact}><span>{t("amount")}</span><strong className="numeric">{money(moneyWin.money.amount, moneyWin.money.currency, language)}</strong></div>
             <Input label={t("reason")} touch={touch} maxLength={200} value={s.pay.note} onChange={(e) => s.setPay("note", e.target.value)} />
             <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("cancel_warning")}</p>
             <Problem t={t} code={s.problem} />
@@ -159,7 +161,7 @@ export function SupplierWindows(p: P & { compact?: boolean }) {
             <Icon icon={Trash2} />{t("line_delete")}</Button>
           <Button touch={touch} data-help="line-correct" disabled={!L} onClick={lineOpen("line-correct")}><Icon icon={Pencil} />{t("line_correct")}</Button>
           <Button variant="primary" touch={touch} data-help="line-return" disabled={!L || L.left <= 0} onClick={lineOpen("line-return")}>
-            <Icon icon={Undo2} />{t("line_return")}</Button>
+            <Icon icon={Undo2} flip />{t("line_return")}</Button>
         </div>}>
         {L && inv && (
           <div className={styles.form}>
@@ -199,7 +201,7 @@ export function SupplierWindows(p: P & { compact?: boolean }) {
       <Modal frozen={s.frozen} help={null} open={w?.kind === "line-return"} onClose={s.close} back={toLine} title={t("line_return_title")} icon={Undo2}
         context={lineWhere} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="line-return-save" onClick={() => void s.saveLineReturn()}>
-          <Icon icon={Undo2} />{t("line_return_save")}</Button>}>
+          <Icon icon={Undo2} flip />{t("line_return_save")}</Button>}>
         {L && (
           <div className={styles.form}>
             {fact(t("line_in_stock"), withUnit(L.left))}
@@ -229,9 +231,9 @@ export function SupplierWindows(p: P & { compact?: boolean }) {
         context={lineWhere} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="line-return-cancel" onClick={() => void s.cancelReturn()}>
           <Icon icon={Ban} />{t("cancel_return")}</Button>}>
-        {w?.kind === "return" && (
+        {retWin && (
           <div className={styles.form}>
-            {fact(t("line_returned"), withUnit(w.ret.quantity))}
+            {fact(t("line_returned"), withUnit(retWin.ret.quantity))}
             <Input label={t("reason")} touch={touch} maxLength={200} value={s.lineForm.note} onChange={(e) => s.setLineForm("note", e.target.value)} />
             <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("return_cancel_warning")}</p>
             <LineProblem t={t} code={s.problem} />

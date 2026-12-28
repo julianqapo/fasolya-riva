@@ -14,7 +14,7 @@
 .button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .button:disabled { opacity: 0.45; cursor: not-allowed; }
 .primary { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); }
-.primary:hover:not(:disabled) { background: var(--accent-primary-hover); }
+@media (hover: hover) { .primary:hover:not(:disabled) { background: var(--accent-primary-hover); } }
 /* the grey buttons keep a 1px hairline at rest (owner, 2026-12-08): on the dark theme's midnight cards their see-through
    fill blended in, and a phone has no hover to show the edge. A hairline, never a glow (DEPTH AND SHADOWS). Made from the
    text colour at 10%, so it is a light edge in dark and a dark one in light: --border-hairline is a solid dark grey in
@@ -22,16 +22,17 @@
 .subtle { --button-edge: color-mix(in srgb, var(--text-primary) 10%, transparent);
   background: var(--fill); color: var(--text-primary); border-color: var(--button-edge); }   /* see-through fill (base.css --fill) */
 @media (hover: hover) { .subtle:hover:not(:disabled) { border-color: var(--border-input); } }
-.danger { background: var(--danger-solid); color: var(--on-danger); }
+.danger { background: var(--danger-solid); color: var(--on-danger); box-shadow: var(--elev-1); }
+@media (hover: hover) { .danger:hover:not(:disabled) { box-shadow: var(--elev-2); filter: brightness(0.92); } }
 .quietDanger { background: var(--fill); color: var(--danger-text); border-color: color-mix(in srgb, var(--text-primary) 10%, transparent); }
-.quietDanger:hover:not(:disabled) { background: var(--danger-tint); }
+@media (hover: hover) { .quietDanger:hover:not(:disabled) { background: var(--danger-tint); } }
 /* under a finger it looks 36px, the size of what sits around it, and takes a touch at least 48px tall that does not show (STRICT SCREEN
    RULES 21; owner, 2026-12-07: drawn 48px tall, the buttons looked bigger than the bars and headers they sit in). The
    touch area lies behind the content, so a sort picker's select still takes its own tap. */
 .touch { position: relative; isolation: isolate; min-height: 36px; padding: 4px 16px; font-size: 15px; }
 .touch::after { content: ""; position: absolute; inset: -8px 0; z-index: -1; }
 /* while loading, the label stays in place (invisible) so the button keeps its size: the layout never jumps */
-.label { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; max-width: 100%; overflow-wrap: anywhere; }
+.label { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; max-width: 100%; overflow-wrap: break-word; }
 .loading .label { visibility: hidden; }
 .spinner { position: absolute; width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor;
   border-inline-end-color: transparent; animation: spin 0.8s linear infinite; }

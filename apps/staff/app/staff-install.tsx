@@ -9,6 +9,7 @@ import { InstallProvider, type AndroidApp } from "@fasolya/ui/install-state";
 import { androidAppVersion, isAndroid } from "@fasolya/ui/install";
 import { askAndroidApp } from "@fasolya/ui/android-app";
 import { useT } from "@fasolya/ui/language";
+import { isolate } from "@fasolya/ui/i18n";
 import { TYPE } from "../business-types/current.ts";
 import { useSession } from "./session.tsx";
 import { onShopPc } from "./local-address.ts";
@@ -18,7 +19,7 @@ export function StaffInstall({ children }: { children: ReactNode }) {
   const t = useT();
   // on the shop PC itself the app is already installed from the right address: no note
   const note = session?.business.syncType === "hybrid" && !onShopPc()
-    ? t("install.local").replace("{address}", `${session.business.slug}.local.fasolya.com`) : undefined;
+    ? t("install.local").replace("{address}", isolate(`${session.business.slug}.local.fasolya.com`)) : undefined;
   const android = useAndroidApp(session?.business.syncType === "hybrid");
   return <InstallProvider appName={TYPE.appName} note={note} android={android}>{children}</InstallProvider>;
 }

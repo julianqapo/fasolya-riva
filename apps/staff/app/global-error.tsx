@@ -7,6 +7,7 @@
 import { useEffect } from "react";
 import { TriangleAlert } from "lucide-react";
 import "@fasolya/ui/base.css";
+import "./staff.css";
 import { LanguageProvider, useT } from "@fasolya/ui/language";
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { Button } from "@fasolya/ui/components/Button";

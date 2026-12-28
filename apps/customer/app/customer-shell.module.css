@@ -4,9 +4,10 @@
    --text-secondary, --label3 --text-muted, --sep --border-hairline, --fill --bg-canvas, --bg --bg-card). */
 
 /* ===== Phone ===== */
-.pshell { display: flex; flex-direction: column; height: 100dvh; padding-top: max(env(safe-area-inset-top), 12px);
-  background: var(--bg-surface); overflow: hidden; }
-.ptop { flex: none; padding-block: 0; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+.pshell { display: flex; flex-direction: column; height: 100dvh; background: var(--bg-surface); overflow: hidden; }
+.ptop { flex: none; padding-block: max(env(safe-area-inset-top), 12px) 0; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+/* when OfflineStrap is visible above .ptop, it already absorbs the top notch inset */
+.pshell:has(> :first-child:not([aria-hidden="true"])) > .ptop { padding-top: 12px; }
 .nb { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 34px; color: var(--accent-primary-text); font-size: 17px; min-width: 0; }
 .bk { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; text-align: start; overflow-wrap: break-word; cursor: pointer; border: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; padding: 0; }
 .bkText { min-width: 0; overflow-wrap: anywhere; }
@@ -30,11 +31,11 @@
    before, its title sat on black and its lines on grey in dark mode (light mode has white for both) */
 .pshell.pdet { background: var(--bg-card); }
 /* the floating tab bar: frosted, round, the chosen tab in orange */
-.tabs { flex: none; margin: 0 max(16px, env(safe-area-inset-left)) max(env(safe-area-inset-bottom), 16px) max(16px, env(safe-area-inset-right)); height: 62px; border-radius: 31px; padding: 0 8px;
-  display: flex; justify-content: space-around; align-items: center;
+.tabs { flex: none; margin: 0 max(16px, env(safe-area-inset-left)) max(env(safe-area-inset-bottom), 16px) max(16px, env(safe-area-inset-right)); min-height: 62px; border-radius: 31px; padding: 4px 8px;
+  display: flex; justify-content: space-around; align-items: stretch;
   background: color-mix(in srgb, var(--bg-card) 82%, transparent); backdrop-filter: blur(20px);
   box-shadow: var(--elev-3); border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); }   /* the hairline token is lost in dark */
-.tab { flex: 1 1 0; min-width: 0; padding: 0 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500;
+.tab { flex: 1 1 0; min-width: 0; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500;
   color: var(--text-secondary); text-align: center; text-decoration: none;
   transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
 .tab span { max-width: 100%; overflow-wrap: break-word; line-height: 1.15; }
@@ -44,11 +45,11 @@
 }
 @media (max-width: 360px) {
   .tabs { margin-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); padding-inline: 4px; }
-  .tab { flex: 1 1 auto; font-size: 11px; padding: 0 2px; }
+  .tab { flex: 1 1 auto; font-size: 11px; padding: 4px 2px; }
 }
 /* the open tab sits on a solid orange pill, as the tablet's tabs and the sidebar mark it (owner, 2026-12-20; CLAUDE.md
-   section 6: "the chosen tab sits on an orange pill"); 4px from the bar's edges, its touch still 52px tall */
-.tab.on { color: var(--on-accent-primary); background: var(--accent-primary); border-radius: 26px; margin-block: 4px; }
+   section 6: "the chosen tab sits on an orange pill"); 4px inside the bar's padding, its touch still 54px+ tall */
+.tab.on { color: var(--on-accent-primary); background: var(--accent-primary); border-radius: 26px; }
 
 /* ===== Tablet and desktop ===== */
 .cshell { display: flex; flex-direction: column; height: 100dvh; background: var(--bg-surface); overflow: hidden; }
@@ -60,6 +61,8 @@
   border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); }   /* the hairline token is lost in dark, as in the sidebar */
 .cbrand { justify-self: start; }
 .cshell[data-layout="tablet"] .ctop { min-height: calc(70px + env(safe-area-inset-top)); height: auto; }
+.cshell:has(> :first-child:not([aria-hidden="true"])) > .ctop { padding-top: 0; min-height: 64px; }
+.cshell[data-layout="tablet"]:has(> :first-child:not([aria-hidden="true"])) > .ctop { min-height: 70px; }
 .cbrand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
 .cbrand i { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }   /* the shared AppLogo fills it */
 .ctabs { display: flex; gap: 4px; background: var(--bg-canvas); border-radius: 99px; padding: 4px; }
@@ -77,9 +80,14 @@
   .cshell[data-layout="tablet"] .cbrand b { display: none; }
   .cshell[data-layout="tablet"] .ctop { gap: 12px; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
 }
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .cshell[data-layout="tablet"] .ctop { grid-template-columns: auto minmax(0, 1fr) auto; }
   .cshell[data-layout="tablet"] .ctabs { justify-self: center; }
+}
+@media (max-width: 900px) {
+  .cshell[data-layout="tablet"] .ctools { gap: 8px; }
+}
+@media (max-width: 840px) {
   .cshell[data-layout="tablet"] .ctabs a { padding: 8px 12px; font-size: 14px; }
 }
 .avMe { display: grid; cursor: pointer; }
@@ -90,7 +98,7 @@
 /* the page is a container: its parts (the menu's sections, Account's columns) follow the room left beside the detail card */
 .cpage { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
 .chead { padding: 24px 0 8px; }
-.chead.chNo { padding-bottom: 0; }
+.chead.chNo { padding: 12px 0 0; }
 .chead h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; display: flex; align-items: center; gap: 8px; }
 .chead p { margin: 2px 0 0; font-size: 15px; color: var(--text-secondary); }
 .cback { display: inline-flex; align-items: center; gap: 2px; color: var(--accent-primary-text); font-size: 14px; font-weight: 600;
@@ -143,6 +151,7 @@
 .sfoot { margin-top: auto; display: flex; flex-direction: column; border-top: 1px solid var(--side-line); padding-top: 8px; }
 .rail .sfoot { align-self: stretch; align-items: center; }
 /* Install app (while the app is not installed), a row like the sections; a line under them only when the customer's card follows (signed out, nothing does) */
+.sactsWrap { width: 100%; }
 .sacts { display: flex; flex-direction: column; gap: 2px; }
 .rail .sacts { align-items: center; }
 .sfoot:has(.sme) .sacts { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--side-line); }
@@ -203,6 +212,7 @@
 .vshell[data-layout="phone"] .vtop { height: auto; min-height: 56px; flex-wrap: wrap; row-gap: 8px;
   padding-block: max(env(safe-area-inset-top), 8px) 8px;
   padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+.vshell:has(> :first-child:not([aria-hidden="true"])) > .vtop { padding-top: 8px; }
 .vshell[data-layout="phone"] .cbrand { font-size: 17px; }
 .vshell[data-layout="phone"] .cbrand i { width: 28px; height: 28px; border-radius: 8px; }
 .vshell[data-layout="phone"] .cmain { padding-block: 0; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
@@ -217,12 +227,13 @@
   .pshell .detailIn { overflow-y: auto; overscroll-behavior: contain; }
 }
 @media (max-height: 500px) {
-  .pshell { padding-top: max(env(safe-area-inset-top), 4px); }
+  .ptop { padding-top: max(env(safe-area-inset-top), 4px); }
+  .pshell:has(> :first-child:not([aria-hidden="true"])) > .ptop { padding-top: 4px; }
   .lt { font-size: 20px; }
   .lt.ltAfter { margin-bottom: 8px; }
   .psub, .chead p { display: none; }
   .ptools { padding-bottom: 4px; row-gap: 16px; }
-  .tabs { height: 48px; margin-bottom: max(env(safe-area-inset-bottom), 4px); }
+  .tabs { min-height: 48px; margin-bottom: max(env(safe-area-inset-bottom), 4px); }
   .tab { gap: 2px; }
   .tab svg { width: 20px; height: 20px; }
   .cshell[data-layout="tablet"] .ctop { min-height: 52px; height: auto; }

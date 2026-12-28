@@ -5,6 +5,7 @@
 // shared `menu_view.*`.
 import { LayoutGrid, List } from "lucide-react";
 import { useT } from "../language.tsx";
+import { Icon } from "./Icon.tsx";
 import styles from "./ViewSwitch.module.css";
 
 export type MenuView = "rows" | "cards";
@@ -13,9 +14,9 @@ export function ViewSwitch({ value, onChange, touch }: { value: MenuView; onChan
   const t = useT();
   return (
     <div role="radiogroup" aria-label={t("menu_view")} className={`${styles.vsw} ${touch ? styles.touch : ""}`}>
-      {([["rows", List], ["cards", LayoutGrid]] as const).map(([v, Icon]) => (
+      {([["rows", List], ["cards", LayoutGrid]] as const).map(([v, Glyph]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} aria-label={t(`menu_view.${v}`)} title={t(`menu_view.${v}`)}
-          className={value === v ? styles.on : ""} data-help="menu-view" onClick={() => onChange(v)}><Icon aria-hidden /></button>
+          className={value === v ? styles.on : ""} data-help="menu-view" onClick={() => onChange(v)}><Icon icon={Glyph} size={18} /></button>
       ))}
     </div>
   );

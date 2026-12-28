@@ -21,18 +21,18 @@
   background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .badgeDanger { background: var(--danger-tint); color: var(--danger-text); }
 .heading { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-.context { margin: 0; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }   /* wraps, never cut (STRICT SCREEN RULES 14) */
+.title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; }
+.context { margin: 0; font-size: 12px; color: var(--text-secondary); overflow-wrap: break-word; }   /* wraps, never cut (STRICT SCREEN RULES 14) */
 .back { flex: 0 1 auto; min-width: 0; max-width: 40%; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding-block: 4px; padding-inline: 8px 12px; border-radius: 10px;
-  border: 0; background: transparent; color: var(--accent-primary-text); font-weight: 500; text-align: start; overflow-wrap: anywhere; cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
-@media (max-width: 420px) { .back { order: -1; flex-basis: 100%; max-width: none; justify-content: flex-start; min-height: 32px; margin-bottom: -4px; } }
+  border: 0; background: transparent; color: var(--accent-primary-text); font-weight: 500; text-align: start; overflow-wrap: break-word; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+@media (max-width: 420px) { .header .back { order: -1; flex-basis: 100%; max-width: none; justify-content: flex-start; min-height: 32px; margin-bottom: -4px; } }
 @media (hover: hover) { .back:hover { background: var(--bg-canvas); } }
 .back:active { transform: scale(0.96); }
 .back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .body { flex: 1 1 auto; min-height: 0; padding: 16px 16px; overflow: auto; color: var(--text-secondary); }
 /* the footer band: the window's actions, set apart from the content */
-.footer { flex: none; display: flex; flex-wrap: wrap; gap: 16px 8px; justify-content: flex-end; padding: 12px 16px;
+.footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 8px; justify-content: flex-end; padding: 12px 16px;
   background: var(--window-footer, var(--bg-canvas));   /* the design's grouped grey; an app whose dark grey fill is lighter sets --window-footer */
   border-top: 1px solid var(--border-hairline); }
 /* WORD-WIDE BUTTONS (owner, 2026-11-27: "no button should be that big"): a window's buttons are as wide as their words,
@@ -41,9 +41,11 @@
 .footer > div { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 8px; justify-content: flex-end; }
 .footer button { flex: 0 0 auto; width: auto; }
 .footer > button, .footer > div > button { max-width: 100%; }
-.close { flex: none; width: 32px; height: 30px; border-radius: 7px; border: 0; background: transparent;
+.close { position: relative; flex: none; width: 32px; height: 32px; border-radius: 7px; border: 0; background: transparent;
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+:global([data-layout="phone"]) .close::after, :global([data-layout="tablet"]) .close::after { content: ""; position: absolute; inset: -8px; }
+@media (pointer: coarse) { .close::after { content: ""; position: absolute; inset: -8px; } }
 @media (hover: hover) { .close:hover { color: var(--text-primary); background: var(--bg-canvas); } }
 .close:active { transform: scale(0.94); }
 .close:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
@@ -51,10 +53,11 @@
 .sheetLayer { place-items: end stretch; padding: 0; }
 /* the phone's sheet too: its buttons as wide as their words, at the reading end, as designed 39px with 13px words (owner,
    2026-12-07: a Save stretched across the whole sheet looked ugly; replaced: they shared the sheet's width) */
-.sheet .footer { row-gap: 16px; }
+.sheet .footer { row-gap: 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.sheet:not(:has(.footer)) .body { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 .sheet .footer > div { row-gap: 16px; }
 .sheet .footer button { min-height: 39px; font-size: 13px; }
-.sheet { width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+.sheet { width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom: 0; }
 .sheetLine { position: absolute; top: 0; inset-inline: 0; height: 2px; background: var(--glow); pointer-events: none; }
 /* short landscape viewports: compact modal chrome so the scrolling body keeps usable height */
 @media (max-height: 500px) {

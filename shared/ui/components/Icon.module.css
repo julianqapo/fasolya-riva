@@ -1,0 +1,2 @@
+/* shared/ui/components/Icon.module.css — mirrors directional icons in right-to-left languages. */
+:global([dir="rtl"]) .flip { transform: scaleX(-1); }

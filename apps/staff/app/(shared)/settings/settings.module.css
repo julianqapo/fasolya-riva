@@ -27,6 +27,7 @@
   background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .insetRow:active { transform: scale(0.99); }
+@media (hover: hover) { .insetRow:hover { background: var(--bg-canvas); } .insetRow.sel:hover { background: var(--accent-primary-tint); } }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.sel { background: var(--accent-primary-tint); }
 .rowText { flex: 1 1 120px; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
@@ -45,7 +46,7 @@
 .headSub { font-size: 12px; color: var(--text-secondary); text-align: start; }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; text-align: start; overflow-wrap: anywhere; }
 .back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
-.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 8px; }
 .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; padding-block: 8px; padding-inline: 16px 12px;
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
 .key { color: var(--text-secondary); }
@@ -62,15 +63,17 @@
 @container (min-width: 440px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 /* the payment gateway window's three steps: numbered, one short line each */
 .steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; font-size: 14px; color: var(--text-primary); }
-.stepLink { color: var(--accent-primary); font-weight: 600; }
+.stepLink { color: var(--accent-primary-text); font-weight: 600; }
 .hint { margin: 0; padding-inline: 4px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--accent-highlight-tint);
   color: var(--accent-highlight-text); font-size: 14px; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
 /* the General, Preferences and Payments parts: small cards on the part colour (owner, 2026-12-20: one colour on every page) */
 .partBody { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: grid; gap: 12px; align-content: start; padding: 16px; background: var(--bg-surface); }
-.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); align-items: start; }
-.card { min-width: 0; display: grid; gap: 8px; padding: 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); box-shadow: var(--elev-1); }
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: stretch; max-width: 1120px; width: 100%; margin-inline: auto; }
+.cardWrap { display: flex; min-width: 0; }
+.cardWrap > .card { flex: 1; }
+.card { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); box-shadow: var(--elev-1); }
 .cardTitle { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
 .cardLine { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 13px; color: var(--text-secondary); }
 .cardLine > :last-child { color: var(--text-primary); text-align: end; overflow-wrap: anywhere; }
@@ -81,8 +84,9 @@
    (the switch keeps 4px round itself for its focus ring) */
 .searchRow { width: calc(100% + 8px); margin-inline: -4px; font-size: 13px; }
 .searchRow > :first-child { flex: 1; text-align: start; }
-.cardActs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px 8px; margin-top: 8px; }   /* two buttons never touch (rule 19) */
-.partBody .danger { padding: 0; border: 0; background: transparent; }
+.cardActs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px 8px; margin-top: auto; padding-top: 8px; }   /* two buttons never touch (rule 19) */
+.partBody .danger { padding: 0; border: 0; background: transparent; max-width: 1120px; width: 100%; margin-inline: auto; }
+.partBody .danger .inset { margin-inline: 0; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-card); box-shadow: var(--elev-1); }
 /* the location window: the city found, or the cities matching what is typed */
 .picked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 16px; border-radius: 10px; background: var(--bg-canvas); }
 .cityList { display: grid; grid-auto-rows: max-content; align-content: start; max-height: min(200px, 26dvh); overflow: auto; border-radius: 10px; }

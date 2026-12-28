@@ -38,10 +38,10 @@ export function PushSwitch({ state, busy, problem, onToggle, onSettings }: PushS
       {/* off: what turning it on brings; a customer hears about their own order, staff about new orders */}
       <p className={styles.hint}>{t(state === "off" || state === "loading" ? (install?.audience === "customer" ? "push.customer_line" : "push.hint.off")
         : state === "blocked" ? (onSettings ? "push.blocked.here" : `push.blocked.${blockedPlaceHere() ?? "bar"}`) : state === "unsupported" && inAndroidApp() ? "push.hint.android_app" : `push.hint.${state}`)}</p>
-      <Reveal show={state === "blocked" && !!onSettings} gap={8}>{state === "blocked" && onSettings &&
+      <Reveal show={state === "blocked" && !!onSettings} gap={4}>{state === "blocked" && onSettings &&
         <div className={styles.settings}><Button touch={touch} viewOnlyOk data-help="obvious" onClick={onSettings}><Icon icon={Settings} size={16} />{t("push.open_settings")}</Button></div>}</Reveal>
       {/* blocked: the line above already says it, so the browser's "no" is not said twice */}
-      <Reveal show={!!problem && state !== "blocked"} gap={8}><p className={styles.problem} role="alert">{problem ? t(`error.${problem}`) : ""}</p></Reveal>
+      <Reveal show={!!problem && state !== "blocked"} gap={4}><p className={styles.problem} role="alert">{problem ? t(`error.${problem}`) : ""}</p></Reveal>
     </div>
   );
 }

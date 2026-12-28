@@ -16,7 +16,7 @@
 /* the phone: a sheet at the bottom, as wide as the screen; its grabber changes its height */
 .sheet { top: auto; bottom: 0; inset-inline: 0; width: 100%; border-radius: 22px 22px 0 0; border-bottom: 0;
   padding-bottom: env(safe-area-inset-bottom); }
-.sheetTop { border-radius: 0 0 22px 22px; border-bottom: 1px solid var(--border-hairline); padding-bottom: 0; }
+.sheetTop { border-radius: 0 0 22px 22px; border-bottom: 1px solid var(--border-hairline); padding-top: env(safe-area-inset-top); padding-bottom: 0; }
 .grabber { flex: none; height: 24px; display: grid; place-items: center; touch-action: none; cursor: ns-resize; }
 .grabber::before { content: ""; width: 36px; height: 5px; border-radius: 3px; background: var(--border-input); }
 /* every edge and corner resizes it: 8px bands along the edges, 16px squares at the corners, unseen */
@@ -43,12 +43,13 @@
 .ask { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px;
   padding: 8px 12px; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-canvas);
   color: var(--text-primary); font: inherit; font-size: 15px; font-weight: 600; text-align: start; cursor: pointer;
-  transition: transform var(--dur-instant) var(--ease-out); }
+  transition: transform var(--dur-instant) var(--ease-out), border-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .ask:hover { border-color: var(--border-input); } }
 .ask:active { transform: scale(0.98); }
 .ask:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .chevron { flex: none; display: grid; color: var(--text-secondary); }
 /* one question on its own: Back, the question, its steps */
 .back { margin-inline-start: -8px; margin-bottom: 8px; }
-.asked { margin: 0 0 12px; font-size: 16px; color: var(--text-primary); }
+.asked { margin: 0 0 12px; font-size: 17px; color: var(--text-primary); }
 .steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; color: var(--text-primary); }
 .steps + [role="note"] { margin-top: 12px; }

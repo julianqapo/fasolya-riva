@@ -304,3 +304,31 @@ test("Choice active count badge keeps contrast and QrCode caps height in dvh", (
   const qr = readFileSync("shared/ui/components/QrCode.module.css", "utf8");
   assert.match(qr, /max-height:\s*44dvh/, "QrCode.module.css must cap QR height in dvh so landscape phone modals remain scannable");
 });
+
+test("Round 4 UX polish guards: dark modal footer, global focus-visible, Reveal rest overflow, Settings/Account ultrawide bounds, Customer sidebar single divider", () => {
+  const base = readFileSync("shared/ui/base.css", "utf8");
+  assert.match(base, /html\[data-theme="dark"\][^{]*\{[^}]*--window-footer:\s*var\(--bg-surface\)/,
+    "base.css must set --window-footer to --bg-surface in dark theme so Staff modal/sheet footers stay grounded");
+  assert.match(base, /:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent-primary\)/,
+    "base.css must provide a baseline keyboard focus-visible ring");
+
+  const reveal = readFileSync("shared/ui/components/Reveal.tsx", "utf8");
+  assert.match(reveal, /overflow:\s*settled \? "visible" : "hidden"/,
+    "Reveal.tsx must relax overflow to visible once settled open so inner focus rings and shadows never clip");
+
+  const settingsCss = readFileSync("apps/staff/app/(shared)/settings/settings.module.css", "utf8");
+  assert.match(settingsCss, /\.cards\s*\{[^}]*align-items:\s*stretch/, "Settings cards must stretch to equal row heights");
+  assert.match(settingsCss, /\.cards\s*\{[^}]*max-width:\s*1120px/, "Settings cards must cap ultrawide line length");
+
+  const accountCss = readFileSync("apps/customer/app/account/account.module.css", "utf8");
+  assert.match(accountCss, /@container \(min-width: 1080px\)\s*\{[^}]*max-width:\s*1280px/,
+    "Customer Account 3-column grid must cap ultrawide stretch");
+
+  const customerShell = readFileSync("apps/customer/app/customer-shell.tsx", "utf8");
+  assert.match(customerShell, /<Reveal show=\{!!install\?\.available\}[^>]*>\s*<div className=\{styles\.sacts\}>/,
+    "Customer sidebar .sacts must sit inside Reveal so no double divider shows when Install app is hidden");
+
+  const reportsCss = readFileSync("apps/staff/app/(shared)/reports/reports.module.css", "utf8");
+  assert.match(reportsCss, /@container \(min-width: 920px\)\s*\{\s*\.cards\s*\{\s*grid-template-columns:\s*repeat\(4,/,
+    "Reports cards must use balanced 2x2 / 4x1 grid without a 3+1 orphan at tablet widths");
+});

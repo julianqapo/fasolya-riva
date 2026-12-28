@@ -30,7 +30,7 @@ function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => vo
 /** + Supplier: small, at the end of the top bar (the phone: in its action bar). */
 export function AddSupplier({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
   return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="supplier-add"
-    onClick={(e) => s.openAdd(e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_supplier")}</Button>;
+    onClick={(e) => s.openAdd(e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} size={touch ? 18 : 14} />{t("add_supplier")}</Button>;
 }
 
 /** The search by name or email: Apple's grey field (in the top bar; above the list on the phone). */
@@ -59,7 +59,7 @@ export function SupplierTable({ t, language, s }: Omit<P, "touch">) {
         <tr key={x.id} className={x.isActive ? "" : styles.off} data-help="supplier" tabIndex={0}
           onClick={() => s.pick(x.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(x.id); } }}>
           <td><b className={styles.cellName}>{isolate(x.name)}</b></td>
-          <td className={styles.subCell} dir="ltr">{x.email ?? "—"}</td>
+          <td className={styles.subCell}>{x.email ? <bdi dir="ltr">{x.email}</bdi> : "—"}</td>
           <td className={`numeric ${styles.r}`}>{x.invoices === null ? "—" : formatNumber(x.invoices, language)}</td>
           <td className={`numeric ${styles.r}`}>{!s.moneySeen || x.due <= 0 ? "—" : money(x.due, s.base, language)}</td>
         </tr>
@@ -86,7 +86,7 @@ export function SupplierList({ t, language, s, rtl }: Omit<P, "touch"> & { rtl: 
             <ListRow key={x.id} index={i}>
               <button type="button" className={`${styles.insetRow} ${x.isActive ? "" : styles.off}`} data-help="supplier" onClick={() => s.pick(x.id)}>
                 <span className={styles.rowText}><span className={styles.cellName}>{isolate(x.name)}</span>
-                  <span className={styles.subCell} dir="ltr">{x.email ?? t("no_email")}</span></span>
+                  <span className={styles.subCell}>{x.email ? <bdi dir="ltr">{x.email}</bdi> : t("no_email")}</span></span>
                 <span className={`numeric ${styles.amount}`}>{!s.moneySeen || x.due <= 0 ? "—" : money(x.due, s.base, language)}</span>
                 <span className={styles.chev}><Icon icon={Next} size={16} /></span>
               </button>

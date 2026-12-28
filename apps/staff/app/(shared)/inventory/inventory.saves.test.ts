@@ -87,7 +87,7 @@ test("a save that works unlocks the fields", () => {
 
 test("the window shows the batch as the page has it now, and 'already saved' forgets the number typed", () => {
   assert.match(logic, /const winBatch = win && "batch" in win \? detail\?\.batches\.find\(\(b\) => b\.id === win\.batch\.id\) \?\? win\.batch : null;/);
-  assert.match(read("apps/staff/app/(shared)/inventory/inventory.windows.tsx"), /const batch = s\.winBatch;/);
+  assert.match(read("apps/staff/app/(shared)/inventory/inventory.windows.tsx"), /const batch = useLast\(s\.winBatch\);/);
   assert.match(logic, /if \(c === "REQUEST_KEY_REUSED" && what\) \{ keys\.current\.delete\(what\); setForm\(\(f\) => \(\{ \.\.\.f, quantity: "" \}\)\); \}/);
 });
 

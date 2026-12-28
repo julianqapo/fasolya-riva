@@ -12,7 +12,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { ListRow } from "@fasolya/ui/components/ListRow";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { AnimatedNumber } from "@fasolya/ui/components/AnimatedNumber";
@@ -89,13 +89,13 @@ function Left({ t, language, s, o }: Pick<P, "t" | "language" | "s"> & { o: Wait
 }
 
 /** The waiting orders, oldest first, in one rounded list; the chosen one filled (large screen, tablet). */
-export function OrderList({ t, language, s, rtl, chosen }: Omit<P, "touch"> & { rtl: boolean; chosen: string | null }) {
+export function OrderList({ t, language, s, rtl, chosen, touch = false }: Omit<P, "touch"> & { rtl: boolean; chosen: string | null; touch?: boolean }) {
   const m = money(s, language);
   const Next = rtl ? ChevronLeft : ChevronRight;
   if (s.loading) return <div className={styles.inset}>{[0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}</div>;
   if (s.loadError) return (
     <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-      {retryHelps(s.loadError) && <Button onClick={s.retry} data-help="obvious">{t("try_again")}</Button>}</div>
+      {retryHelps(s.loadError) && <Button touch={touch} onClick={s.retry} data-help="obvious">{t("try_again")}</Button>}</div>
   );
   if (s.shown.length === 0) return <div className={styles.empty}><Icon icon={Inbox} /><p>{t(s.orders.length ? "empty.filter" : "empty")}</p></div>;
   return (
@@ -150,7 +150,7 @@ export function OrderDetail({ t, language, s, touch, o, back }: P & { o: Waiting
         {o.gift && <div className={styles.row}>{t("gift.from")}<span>{isolate([nameOf(t, o.gift.from), spot(t, language, o.gift.fromTable, o.gift.fromBill)].filter(Boolean).join(" · "))}</span></div>}
         {o.gift && <div className={styles.row}>{t("gift.paid_by")}<span>{isolate(t("gift.paid", { name: nameOf(t, o.gift.from) }))}</span></div>}
         {o.phone && <div className={styles.row}>{t("where.phone")}
-          <a className={styles.call} href={`tel:${o.phone.replace(/\s/g, "")}`} data-help="call" aria-label={t("call", { phone: o.phone })} dir="ltr">{o.phone}</a></div>}
+          <a className={styles.call} href={`tel:${o.phone.replace(/\s/g, "")}`} data-help="call" aria-label={t("call", { phone: o.phone })}><bdi dir="ltr">{o.phone}</bdi></a></div>}
         {o.address && <div className={styles.row}>{t("where.address")}<span className={styles.address}>{isolate(o.address)}</span></div>}
         <div className={styles.sec}>{t("dishes")}</div>
         {o.lines.map((l) => {
@@ -194,9 +194,10 @@ const QUICK = ["quick.closed", "quick.busy", "quick.out", "quick.far"];
 
 /** Rejecting the whole order: the reason the customer will see, typed or picked from the common ones. */
 export function RejectModal({ t, s, touch }: Omit<P, "language">) {
-  const o = s.orders.find((x) => x.orderGroup === s.rejecting?.group);
+  const o = s.orders.find((x) => x.orderGroup === s.rejecting?.group) ?? null;
+  const shown = useLast(o);
   return (
-    <Modal help={null} open={s.rejecting !== null} onClose={s.closeReject} title={t("reject.title", { name: nameOf(t, o?.customerName ?? "") })}
+    <Modal help={null} open={s.rejecting !== null} onClose={s.closeReject} title={t("reject.title", { name: nameOf(t, shown?.customerName ?? "") })}
       icon={TriangleAlert} tone="danger" context={t("title")} closeLabel={t("close")} origin={s.rejecting?.from}
       footer={<>
         <Button touch={touch} onClick={s.closeReject} data-help="obvious">{t("cancel")}</Button>

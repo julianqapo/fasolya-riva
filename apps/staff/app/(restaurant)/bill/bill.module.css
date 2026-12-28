@@ -14,6 +14,7 @@
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--bg-canvas); color: var(--text-primary); font: inherit;
   font-size: 12px; font-weight: 500; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .chip:hover:not(.chipOn) { background: var(--border-hairline); } }
 .chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .chipOn { background: var(--accent-primary); color: var(--on-accent-primary); }
 /* the dishes: compact rows or photo cards, the photo/icon square at the start, the name and price beside or under it */
@@ -23,8 +24,9 @@
    button, since the stepper's buttons cannot sit inside another button */
 .dish { display: flex; flex-direction: column; border-radius: 10px; background: var(--bg-card); color: var(--text-primary);
   border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); transition: transform var(--dur-instant) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.dishCard { overflow: hidden; }
 .dishOn { border-color: var(--accent-primary); }   /* in "Not sent yet": its edge in the accent, as a chosen chip */
-@media (hover: hover) { .dish:hover { box-shadow: var(--elev-2); } }
+@media (hover: hover) { .dish:has(button.dishTap):hover { box-shadow: var(--elev-2); } }
 .dish:has(button.dishTap:active) { transform: scale(0.97); }
 .dishTap { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: 62px; padding: 8px; border: 0; border-radius: 10px;
   background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; touch-action: manipulation; }
@@ -90,6 +92,7 @@ div.dishTap { cursor: default; }
   color: var(--text-secondary); font-size: 13px; }
 .tot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border-hairline);
   font-size: 13px; color: var(--text-secondary); }
+.sheetTot { position: sticky; bottom: -16px; background: var(--bg-card); z-index: 1; }
 .tot > div, .totButton { display: flex; justify-content: space-between; gap: 12px; }
 .totButton { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .totButton > :last-child { color: var(--accent-primary-text); font-weight: 600; }
@@ -119,7 +122,6 @@ div.dishTap { cursor: default; }
 /* the phone's chips: the full width of the tool row, scrolling sideways, with no strip of their own and 48px touch areas */
 .chipsPhone { flex: 1 1 100%; min-width: 0; padding: 4px; margin-inline: -4px; border: 0; background: transparent; }   /* 4px so the focus ring is not cut */
 .chipsPhone .chip { min-height: 36px; padding: 8px 16px; font-size: 14px; }
-.chipsPhone .chip:not(.chipOn) { background: var(--bg-card); }   /* the row sits on the page colour, so a grey chip would vanish into it */
 /* the bill's bar shows the total, so it is a card of its own (the shared bar has none: AppShell.module.css) */
 .phoneBar { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px; border-radius: 16px;
   background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
@@ -162,7 +164,8 @@ div.dishTap { cursor: default; }
 .photoFoot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; font-size: 17px; font-weight: 600; }
 .stepper { flex: none; display: flex; align-items: center; gap: 8px; }
 .step { width: 36px; height: 36px; border-radius: 18px; border: 0; background: var(--bg-canvas); color: var(--accent-primary-text);
-  display: grid; place-items: center; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
+  display: grid; place-items: center; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .step:hover:not(:disabled) { background: var(--accent-primary-tint); } }
 .step:active { transform: scale(0.92); }
 /* a failed Send froze the dishes (FREEZE RULE): − and + fade until it is sent or cleared */
 .step:disabled { opacity: 0.4; cursor: default; transform: none; }
@@ -183,7 +186,8 @@ div.dishTap { cursor: default; }
 .customers { display: grid; grid-auto-rows: max-content; align-content: start; gap: 8px; max-height: min(260px, 24dvh); overflow: auto; padding: 2px; }
 .customer { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-height: 48px; padding: 8px 16px; border-radius: 10px;
   border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .customer:hover:not(.choiceOn) { border-color: var(--border-input); background: var(--bg-canvas); } }
 .customer.choiceOn { background: var(--accent-primary); color: var(--on-accent-primary); border-color: var(--accent-primary); }
 .customer.choiceOn .rowNote { color: var(--on-accent-primary); }
 /* a guest at the table with the app: the row chooses them, ✕ beside it takes their request back */
@@ -191,7 +195,8 @@ div.dishTap { cursor: default; }
 .guest { display: flex; align-items: stretch; gap: 8px; }
 .guestPick { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
 .guestRemove { flex: none; width: 48px; min-height: 48px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
-  color: var(--danger-text); display: grid; place-items: center; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
+  color: var(--danger-text); display: grid; place-items: center; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .guestRemove:hover:not(:disabled) { background: var(--danger-tint); } }
 .guestRemove:active { transform: scale(0.94); }
 .guestRemove:disabled { opacity: 0.5; cursor: default; }
 /* with guests at the table the two lists share the room one list had, so the amount and Close stay in view on a phone */
@@ -206,7 +211,8 @@ div.dishTap { cursor: default; }
 /* "Exactly …" at the end of the amount's label line */
 .exact { min-height: 32px; padding-inline: 12px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-out); }
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .exact:hover { border-color: var(--accent-primary); background: var(--accent-primary-tint); } }
 .exact:active { transform: scale(0.96); }
 .exact:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* under "In the kitchen" when the bill has nothing yet: in line with the section titles */
@@ -225,6 +231,7 @@ div.dishTap { cursor: default; }
 .noteChips { display: flex; flex-wrap: wrap; gap: 8px; }
 .noteChip { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--bg-canvas); color: var(--text-primary); font: inherit; font-size: 13px;
   font-weight: 500; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+@media (hover: hover) { .noteChip:hover:not(.noteChipOn) { background: var(--border-hairline); } }
 .noteChip:active { transform: scale(0.96); }
 .noteChip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .noteChipOn { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
@@ -237,9 +244,10 @@ div.dishTap { cursor: default; }
 /* Print and the table's QR: round, frameless icon buttons drawn like the "?" beside them on the phone (STRICT SCREEN RULES
    21 and 28: one row, one look). Why: this style was removed with the old back button (2026-12-11) and the two fell back to
    the browser's own grey squares, which looked broken and disabled. */
-.backIcon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
+.backIcon { position: relative; flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
   background: transparent; color: var(--text-secondary); cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+@media (pointer: coarse) { .backIcon::after { content: ""; position: absolute; inset: -8px; } }
 @media (hover: hover) { .backIcon:hover { background: var(--bg-canvas); color: var(--text-primary); } }
 .backIcon:active { transform: scale(0.94); }
 .backIcon:disabled { opacity: 0.4; cursor: default; transform: none; }

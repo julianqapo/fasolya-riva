@@ -104,7 +104,7 @@ export function PhotoEditor({ src, w, h, edit, onEdit, onPick, touch }: Props) {
           <Button touch={touch} data-help="photo-turn" aria-label={t("photo_edit.flip")} title={t("photo_edit.flip")}
             onClick={() => onEdit((e, pw, ph) => flip(pw, ph, e))}><Icon icon={FlipHorizontal2} /></Button>
           <Button touch={touch} data-help="obvious" aria-label={t("photo_edit.reset")} title={t("photo_edit.reset")}
-            onClick={() => onEdit(() => NO_EDIT)}><Icon icon={Undo2} /></Button>
+            onClick={() => onEdit(() => NO_EDIT)}><Icon icon={Undo2} flip /></Button>
           <label className={`${styles.edOther} ${touch ? styles.edOtherTouch : ""}`}>
             <Icon icon={ImagePlus} size={16} /><span>{t("photo_edit.other")}</span>
             <input type="file" accept="image/*" data-help="photo-choose" aria-label={t("photo_edit.other")}

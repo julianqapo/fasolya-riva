@@ -1,0 +1,3 @@
+/* apps/staff/app/staff.css — the staff app's page colour: matches the --bg-surface used by AppShell and every page,
+   so login, setup and error screens elevate cleanly over --bg-surface in both Light and Dark themes. Tokens only. */
+body { background-color: var(--bg-surface); }

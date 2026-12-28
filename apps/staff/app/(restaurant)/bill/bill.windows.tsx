@@ -13,7 +13,7 @@ import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { QrCode } from "@fasolya/ui/components/QrCode";
 import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
@@ -21,7 +21,7 @@ import { amountText, formatNumber, groupAmount, ungroupAmount } from "@fasolya/u
 import { pickText } from "@fasolya/services/text";
 import type { DebtRequest, PaymentMethod } from "@fasolya/services/bills";
 import { errorKey, type ExtraWay } from "./bill.logic.ts";
-import { BillColumn, billTitle, CartStepper, money, moneyType, type P } from "./bill.sections.tsx";
+import { BillActions, BillColumn, billTitle, CartStepper, money, moneyType, type P } from "./bill.sections.tsx";
 import styles from "./bill.module.css";
 
 const METHODS: { id: PaymentMethod; icon: typeof Banknote }[] = [
@@ -70,8 +70,9 @@ export function PhotoWindow({ t, language, s, touch }: P) {
 // ── one dish not sent yet: how many, its note, take it off ──────────────────────────────────────────────────────────────
 export function CartWindow({ t, language, s, touch }: P) {
   const id = s.win?.kind === "cart" ? s.win.idProduct : null;
-  const l = id === null ? null : s.cart.find((x) => x.idProduct === id) ?? null;
-  const p = id === null ? null : s.menu?.products.find((x) => x.id === id) ?? null;
+  const shownId = useLast(id);
+  const l = shownId === null ? null : s.cart.find((x) => x.idProduct === shownId) ?? null;
+  const p = shownId === null ? null : s.menu?.products.find((x) => x.id === shownId) ?? null;
   const cur = s.menu ? { id: 0, code: s.menu.currency.code, symbol: "", isBase: true } : s.base;
   return (
     <Modal frozen={s.cartFrozen} help={null} open={id !== null} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={p ? pickText(p.name, language) : ""} icon={Receipt} context={t("not_sent")}
@@ -108,7 +109,8 @@ export function CartWindow({ t, language, s, touch }: P) {
 export function SheetWindow({ t, language, s, touch }: P) {
   return (
     <Modal frozen={s.frozen} help={null} open={s.win?.kind === "sheet"} onClose={s.close} title={t("bill_of", { name: billTitle(t, language, s) })} icon={Receipt}
-      context={t("subtitle")} closeLabel={t("close")} origin={s.origin}>
+      context={t("subtitle")} closeLabel={t("close")} origin={s.origin}
+      footer={!s.loadError ? <BillActions t={t} language={language} s={s} touch={touch} inFooter /> : undefined}>
       <div className={styles.sheet}>
         {/* the phone's "Wants bill" and Move (the Floor's details column has them on a tablet and a large screen) */}
         {s.bill && !s.bill.isClosed && (
@@ -119,7 +121,7 @@ export function SheetWindow({ t, language, s, touch }: P) {
               onClick={(e) => s.open({ kind: "move" }, e.currentTarget.getBoundingClientRect())}><Icon icon={ArrowRightLeft} />{t("move")}</Button>}
           </div>
         )}
-        <BillColumn t={t} language={language} s={s} touch={touch} />
+        <BillColumn t={t} language={language} s={s} touch={touch} sheet />
       </div>
     </Modal>
   );
@@ -167,15 +169,16 @@ export function MoveWindow({ t, language, s, touch }: P) {
 
 // ── one item ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 export function LineWindow({ t, language, s, touch }: P) {
-  const l = s.win?.kind === "line" ? s.win.line : null;
+  const active = s.win?.kind === "line" ? s.win.line : null;
+  const l = useLast(active);
   return (
-    <Modal frozen={s.frozen} help={null} open={!!l} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={l ? pickText(l.name, language) : ""} icon={Receipt} context={billTitle(t, language, s)}
+    <Modal frozen={s.frozen} help={null} open={!!active} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={l ? pickText(l.name, language) : ""} icon={Receipt} context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
       footer={<div className={styles.actions}>
         <Button variant="quietDanger" touch={touch} data-help="line-wasted" disabled={s.busy} onClick={() => s.cancelLine(true)}>
           <Icon icon={PackageX} />{t("line.wasted")}</Button>
         <Button variant="danger" touch={touch} data-help="line-put-back" loading={s.busy} onClick={() => void s.cancelLine(false)}>
-          <Icon icon={Undo2} />{t("line.put_back")}</Button>
+          <Icon icon={Undo2} flip />{t("line.put_back")}</Button>
       </div>}>
       {l && (
         <div className={styles.form}>
@@ -291,9 +294,10 @@ export function PayWindow(p: P) {
 
 // ── one money row ────────────────────────────────────────────────────────────────────────────────────────────────────
 export function MoneyWindow({ t, language, s, touch }: P) {
-  const m = s.win?.kind === "money" ? s.win.money : null;
+  const active = s.win?.kind === "money" ? s.win.money : null;
+  const m = useLast(active);
   return (
-    <Modal frozen={s.frozen} help={null} open={!!m} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={m ? moneyType(t, m) : ""} icon={Ban} tone="danger" context={billTitle(t, language, s)}
+    <Modal frozen={s.frozen} help={null} open={!!active} onClose={s.close} back={s.fromSheet ? { label: t("to_bill"), onBack: s.done } : undefined} title={m ? moneyType(t, m) : ""} icon={Ban} tone="danger" context={billTitle(t, language, s)}
       closeLabel={t("close")} origin={s.origin}
       footer={<Button variant="danger" touch={touch} data-help="money-cancel" loading={s.busy} onClick={() => void s.cancelMoney()}>
         <Icon icon={Ban} />{t("money.cancel")}</Button>}>

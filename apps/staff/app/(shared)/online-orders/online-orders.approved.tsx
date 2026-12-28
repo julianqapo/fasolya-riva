@@ -5,12 +5,12 @@
 // its steps; Cancel order while it is not on the way, and its next step); and the cancel window. Props in, callbacks out.
 import { businessZone } from "@fasolya/services/zone";
 import { AnimatePresence } from "motion/react";
-import { Ban, ChevronLeft, ChevronRight, PackageCheck, TriangleAlert } from "lucide-react";
+import { Ban, Check, ChevronLeft, ChevronRight, PackageCheck, TriangleAlert } from "lucide-react";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { ListRow } from "@fasolya/ui/components/ListRow";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
@@ -125,13 +125,13 @@ export function ApprovedDetail({ t, language, s, touch, back }: P & { touch: boo
       </div>
       <div className={styles.lines}>
         {line(t("approved.col.bill"), `#${formatNumber(o.idBill, language)}`)}
-        {o.phone && line(t("approved.phone"), <span dir="ltr">{o.phone}</span>)}
+        {o.phone && line(t("approved.phone"), <bdi dir="ltr">{o.phone}</bdi>)}
         {o.address && line(t("approved.address"), isolate(o.address))}
         {line(t("approved.col.total"), money(s, o.total, language))}
         {o.paid > 0 && line(t("approved.paid"), money(s, o.paid, language))}
         <div className={styles.sec}>{t("approved.steps")}</div>
         {steps.map((k, i) => (
-          <div key={k} className={styles.row}><span>{t(`approved.step.${k}`)}</span><span className={styles.dim}>{i < at ? "✓" : i === at ? t("approved.now") : ""}</span></div>
+          <div key={k} className={styles.row}><span>{t(`approved.step.${k}`)}</span><span className={styles.dim}>{i < at ? <Icon icon={Check} size={14} /> : i === at ? t("approved.now") : ""}</span></div>
         ))}
       </div>
       <div className={styles.acts}>
@@ -148,9 +148,10 @@ export function ApprovedDetail({ t, language, s, touch, back }: P & { touch: boo
 export function CancelOrderWindow({ t, language, s, touch }: P & { touch: boolean }) {
   const a = s.approved;
   const c = a.cancelling;
+  const shown = useLast(c);
   return (
     <Modal help={null} open={!!c} onClose={a.closeCancel} tone="danger" icon={Ban} closeLabel={t("close")} origin={c?.from}
-      title={c ? t("approved.cancel_title", { n: formatNumber(c.order.idBill, language) }) : ""} context={t("title")}
+      title={shown ? t("approved.cancel_title", { n: formatNumber(shown.order.idBill, language) }) : ""} context={t("title")}
       footer={<Button variant="danger" touch={touch} loading={a.busy} data-help="order-cancel-save" onClick={() => void a.cancel()}>{t("approved.cancel")}</Button>}>
       <div className={styles.form}>
         <Input label={t("approved.reason")} touch={touch} maxLength={300} value={a.reason} onChange={(e) => a.setReason(e.target.value)} />

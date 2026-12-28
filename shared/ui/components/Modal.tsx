@@ -46,6 +46,14 @@ type Props = {
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const s = (ms: number) => ms / 1000;
 
+/** Keeps the last non-null payload of a modal while it plays its 300ms exit animation, so the title and body never flash
+ *  blank or switch modes mid-close (STRICT SCREEN RULES 27). */
+export function useLast<T>(value: T | null | undefined): T | null {
+  const kept = useRef<T | null>(value ?? null);
+  if (value !== null && value !== undefined) kept.current = value;
+  return value ?? kept.current;
+}
+
 export function Modal(props: Props) {
   // the portal needs the browser's document; the static build draws nothing here
   const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
@@ -171,7 +179,7 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
         <Part reduce={reduce} className={styles.header}>
           {back && (
             <button type="button" className={styles.back} onClick={back.onBack}>
-              <Icon icon={rtl ? ChevronRight : ChevronLeft} />{back.label}
+              <Icon icon={rtl ? ChevronRight : ChevronLeft} size={16} />{back.label}
             </button>
           )}
           <span className={[styles.badge, tone === "danger" && styles.badgeDanger].filter(Boolean).join(" ")}><Icon icon={icon} size={18} /></span>

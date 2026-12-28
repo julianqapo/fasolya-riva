@@ -40,6 +40,22 @@ export type Dictionary = Record<string, string>;
  *  Kurdish Sorani is ckb; Syriac has no locale of its own in browsers, so it formats like Arabic (Iraq). */
 const LOCALE: Record<Language, string> = { ar: "ar-IQ-u-nu-latn", en: "en-IQ", syr: "ar-IQ-u-nu-latn", ku: "ckb-IQ-u-nu-latn" };
 
+const DATE_LOCALE_CACHE = new Map<Language, string>();
+
+/** The Intl locale used for dates and weekdays: uses the language's own locale when supported by the runtime (e.g.
+ *  ckb-IQ-u-nu-latn for Kurdish Sorani), falling back to ar-IQ-u-nu-latn when a browser ships without ckb/syr date
+ *  names (Chromium small-ICU otherwise falls back to English "Sun, Dec 13" inside Kurdish/Syriac RTL screens). */
+export function dateLocale(language: Language): string {
+  const hit = DATE_LOCALE_CACHE.get(language);
+  if (hit) return hit;
+  const want = LOCALE[language];
+  const base = want.split("-")[0];
+  const resolved = new Intl.DateTimeFormat(want).resolvedOptions().locale.toLowerCase();
+  const chosen = resolved.startsWith(base) ? want : "ar-IQ-u-nu-latn";
+  DATE_LOCALE_CACHE.set(language, chosen);
+  return chosen;
+}
+
 /** Makes the t() function for one language and one business type.
  *  A word that differs by type is looked up as "<key>.<type>" first (place.restaurant = "Table", place.hotel =
  *  "Room"), then as "<key>". On a shop PC's address (`shopPc`) a word that says otherwise there is looked up as
@@ -196,10 +212,15 @@ export function ungroupAmount(text: string): string {
   return text.replace(/,/g, "");
 }
 
+/** A percentage in the user's language, always with Western digits (0-9). */
+export function formatPercent(value: number, language: Language, fractionDigits = 0): string {
+  return new Intl.NumberFormat(LOCALE[language], { style: "percent", maximumFractionDigits: fractionDigits }).format(value);
+}
+
 /** A date and time in the user's language and the business's time zone (TIME RULE: every time is saved in UTC). */
 export function formatDateTime(date: Date, language: Language, timeZone: string,
                                options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }): string {
-  return new Intl.DateTimeFormat(LOCALE[language], { ...options, timeZone }).format(date);
+  return new Intl.DateTimeFormat(dateLocale(language), { ...options, timeZone }).format(date);
 }
 
 /** How long something has waited, written the same on every page (STRICT SCREEN RULES 28): "38 min", "1 h 10", "2 d 6 h".

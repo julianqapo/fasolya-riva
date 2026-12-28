@@ -24,12 +24,23 @@ const minutes = (from: number, now: number) => Math.max(0, Math.floor((now - fro
  *  the cards could be tapped), then what it holds; loading and a refusal look the same on every card. */
 function Card<D>({ t, part, icon, title, href, s, wide, index, children }: Pick<P, "t" | "s"> & { part: Part<D>; icon: LucideIcon; title: string;
   href: string; wide?: boolean; index: number; children: (d: D) => ReactNode }) {
+  const head = <><Icon icon={icon} size={14} />{title}<span className={styles.go}><Icon icon={ChevronRight} size={14} /></span></>;
+  const body = part.error ? <span className={styles.refused}>{t(part.error)}</span>
+    : part.data === undefined ? <Skeleton height={84} radius={8} /> : children(part.data);
+  if (wide) {
+    return (
+      <m.section className={`${styles.card} ${styles.wide}`}
+        initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index, 8) * 0.035, duration: 0.22 }}>
+        <button type="button" className={`${styles.title} ${styles.wideHead}`} data-help="card" onClick={() => s.go(href)}>{head}</button>
+        {body}
+      </m.section>
+    );
+  }
   return (
-    <m.button type="button" className={`${styles.card} ${wide ? styles.wide : ""}`} data-help="card" onClick={() => s.go(href)}
+    <m.button type="button" className={styles.card} data-help="card" onClick={() => s.go(href)}
       initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index, 8) * 0.035, duration: 0.22 }}>
-      <span className={styles.title}><Icon icon={icon} size={14} />{title}<span className={styles.go}><Icon icon={ChevronRight} size={14} /></span></span>
-      {part.error ? <span className={styles.refused}>{t(part.error)}</span>
-        : part.data === undefined ? <Skeleton height={56} radius={8} /> : children(part.data)}
+      <span className={styles.title}>{head}</span>
+      {body}
     </m.button>
   );
 }

@@ -16,7 +16,7 @@ export function StaffDesktop({ t, language, rtl, s }: ViewProps) {
       headerActions={<HelpButton help={staffHelp} t={t} rtl={rtl} />} bandEnd band={<AddPerson t={t} s={s} />}>
       <div className={styles.page}>
         <section className={styles.main}>
-          <div className={styles.listArea}><TeamList t={t} language={language} s={s} rtl={rtl} /></div>
+          <div className={styles.listArea}><TeamList t={t} language={language} s={s} rtl={rtl} touch={false} /></div>
           <Legend t={t} language={language} s={s} />
         </section>
         <PersonDetail {...p} />

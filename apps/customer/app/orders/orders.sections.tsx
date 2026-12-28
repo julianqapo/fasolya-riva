@@ -2,10 +2,11 @@
 // a card (its place, step, what happens now, a five-part progress bar), and the chosen order's steps, dishes, total and
 // its one action (Cancel order while it waits, otherwise Order again). Props in, callbacks out; no data access.
 import Link from "next/link";
-import { ShoppingBag } from "lucide-react";
-import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
+import { Check, ShoppingBag } from "lucide-react";
+import { Icon } from "@fasolya/ui/components/Icon";
+import { Reveal } from "@fasolya/ui/components/Reveal";
+import { Button, Empty, Failure, Loading, PageFailure } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import type { Language } from "@fasolya/ui/i18n";
-import { Empty, Loading, PageFailure } from "../ui.tsx";
 import { LiveCard, nowText, STEPS } from "../live-parts.tsx";
 import { money, word } from "../format.ts";
 import type { T } from "../customer-shell.tsx";
@@ -25,6 +26,7 @@ export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolea
   const card = (i: OrdersState["items"][number]) => <LiveCard key={i.key} t={t} i={i} selected={large && s.item?.key === i.key} onOpen={() => s.choose(i.key)} />;
   return (
     <div className={`${ui.list} ${ui.cards}`}>
+      <Reveal show={!!s.error && s.items.length > 0}>{s.error && <Failure text={t(s.error)} onRetry={s.retry} t={t} />}</Reveal>
       {on.length ? <>
         <h2 className={ui.area}>{t("on_its_way")}</h2>
         <div className={`${live.lives} ${styles.grid}`}>{on.map(card)}</div>
@@ -51,26 +53,30 @@ export function OrderDetail({ t, lang, s }: Omit<ViewProps, "rtl">) {
     <>
       <div className={ui.head}><div className={ui.sub}>{i.place?.name} · {t(`kind.${i.type}`)}</div><b>{t("your_order")}</b></div>
       <div className={ui.lines}>
-        {i.ended ? <p className={styles.reason}>{t(`ended.${i.ended}`)}{i.reason ? `: ${i.reason}` : ""}</p> : <>
-          <div className={ui.sec}>{t("where_it_is")}</div>
-          {STEPS.map((k, n) => (
-            <div key={k} className={`${styles.step} ${n < i.step || i.step === 4 ? styles.done : n === i.step ? styles.now : ""}`}>
-              <i>{n < i.step || i.step === 4 ? "✓" : ""}</i>
-              <div><b>{t(k)}</b>{n === i.step && i.step < 4 && <span className={ui.sub}>{nowText(t, i)}</span>}</div>
-            </div>
+        <section>
+          {i.ended ? <p className={styles.reason}>{t(`ended.${i.ended}`)}{i.reason ? `: ${i.reason}` : ""}</p> : <>
+            <div className={ui.sec}>{t("where_it_is")}</div>
+            {STEPS.map((k, n) => (
+              <div key={k} className={`${styles.step} ${n < i.step || i.step === 4 ? styles.done : n === i.step ? styles.now : ""}`}>
+                <i>{n < i.step || i.step === 4 ? <Icon icon={Check} size={13} /> : ""}</i>
+                <div><b>{t(k)}</b>{n === i.step && i.step < 4 && <span className={ui.sub}>{nowText(t, i)}</span>}</div>
+              </div>
+            ))}
+          </>}
+        </section>
+        <section>
+          <div className={ui.sec}>{t("what_you_ordered")}</div>
+          {i.lines.map((l, n) => (
+            <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{word(l.product, lang)}{l.note && <span className={ui.lineNote} dir="auto">{l.note}</span>}</span>
+              <span className={ui.amt}>{money(l.quantity * l.price, c, lang)}</span></div>
           ))}
-        </>}
-        <div className={ui.sec}>{t("what_you_ordered")}</div>
-        {i.lines.map((l, n) => (
-          <div key={n} className={ui.row}><span className={ui.qty}>{l.quantity}</span><span className={ui.grow}>{word(l.product, lang)}{l.note && <span className={ui.lineNote} dir="auto">{l.note}</span>}</span>
-            <span className={ui.amt}>{money(l.quantity * l.price, c, lang)}</span></div>
-        ))}
+        </section>
       </div>
       <div className={ui.tot}><div className={ui.big}><span>{t("total")}</span><span className={ui.amt}>{money(i.total, c, lang)}</span></div></div>
       <div className={ui.acts}>
-        {i.cancel ? <Button variant="quietDanger" data-help="cancel-order" loading={s.busy} onClick={() => void s.cancel()}>{t("cancel_order")}</Button>
-          : i.restore ? <Button data-help="restore-order" loading={s.busy} onClick={() => void s.restore()}>{t("still_want")}</Button>
-          : i.place && <Button data-help="order-again" onClick={() => s.again(i.place!.slug)}>{t("order_again")}</Button>}
+        {i.cancel ? <Button touch variant="quietDanger" data-help="cancel-order" loading={s.busy} onClick={() => void s.cancel()}>{t("cancel_order")}</Button>
+          : i.restore ? <Button touch data-help="restore-order" loading={s.busy} onClick={() => void s.restore()}>{t("still_want")}</Button>
+          : i.place && <Button touch data-help="order-again" onClick={() => s.again(i.place!.slug)}>{t("order_again")}</Button>}
       </div>
     </>
   );

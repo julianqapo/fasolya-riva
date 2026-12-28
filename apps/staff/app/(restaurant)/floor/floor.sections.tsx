@@ -11,7 +11,7 @@ import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { ListRow } from "@fasolya/ui/components/ListRow";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
@@ -55,12 +55,13 @@ export function FilterStrip({ t, language, s }: Pick<P, "t" | "language" | "s">)
 
 /** Add table and Takeaway, small in the top bar (large screen, tablet); on the phone they sit in the bar under the thumb. */
 export function FloorActions({ t, s, touch, bar = false }: Pick<P, "t" | "s" | "touch"> & { bar?: boolean }) {
+  const iconSize = touch ? 18 : 14;
   return (
     <div className={touch && !bar ? styles.actionsTouch : styles.actions}>
       <Button touch={touch} className={touch ? undefined : styles.small} data-help="table-add"
-        onClick={(e) => s.openTable(null, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("table.add")}</Button>
+        onClick={(e) => s.openTable(null, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} size={iconSize} />{t("table.add")}</Button>
       <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="takeaway" loading={s.opening === "takeaway"}
-        onClick={() => void s.takeaway()}><Icon icon={ShoppingBag} />{t("takeaway")}</Button>
+        onClick={() => void s.takeaway()}><Icon icon={ShoppingBag} size={iconSize} />{t("takeaway")}</Button>
     </div>
   );
 }
@@ -193,25 +194,26 @@ export function TableDetail({ t, language, s, touch }: P) {
 /** The table window: its number and label, open for guests or closed for repair, and Remove. */
 export function TableWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const f = s.form;
+  const shown = useLast(f);
   return (
-    <Modal help={null} open={f !== null} onClose={s.closeTable} title={t(f?.place ? "table.edit" : "table.add")} icon={Armchair} context={t("title")}
+    <Modal help={null} open={f !== null} onClose={s.closeTable} title={t(shown?.place ? "table.edit" : "table.add")} icon={Armchair} context={t("title")}
       closeLabel={t("close")} origin={f?.from}
       footer={<div className={styles.windowActions}>
-        {f?.place && <Button variant="quietDanger" touch={touch} data-help="table-remove" disabled={s.busy} onClick={() => s.saveTable(true)}>
+        {shown?.place && <Button variant="quietDanger" touch={touch} data-help="table-remove" disabled={s.busy} onClick={() => s.saveTable(true)}>
           <Icon icon={Trash2} />{t("remove")}</Button>}
         <Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveTable()}>
-          {t(f?.place ? "save" : "table.add")}</Button>
+          {t(shown?.place ? "save" : "table.add")}</Button>
       </div>}>
-      {f && (
+      {shown && (
         <div className={styles.form}>
           <div className={styles.pair}>
-            <Input label={t("field.number")} touch={touch} inputMode="numeric" dir="ltr" value={f.number} onChange={(e) => s.setField("number", e.target.value)} />
-            <Input label={t("field.label")} touch={touch} maxLength={10} value={f.label} onChange={(e) => s.setField("label", e.target.value)} />
+            <Input label={t("field.number")} touch={touch} inputMode="numeric" dir="ltr" value={shown.number} onChange={(e) => s.setField("number", e.target.value)} />
+            <Input label={t("field.label")} touch={touch} maxLength={10} value={shown.label} onChange={(e) => s.setField("label", e.target.value)} />
           </div>
           <p className={styles.hint}>{t("field.label_hint")}</p>
-          {f.place && <Switch on={f.available} label={t("field.available")} touch={touch} data-help="table-available"
+          {shown.place && <Switch on={shown.available} label={t("field.available")} touch={touch} data-help="table-available"
             onChange={(on) => s.setField("available", on)} />}
-          {f.place && <p className={styles.hint}>{t(f.available ? "field.available_on" : "field.available_off")}</p>}
+          {shown.place && <p className={styles.hint}>{t(shown.available ? "field.available_on" : "field.available_off")}</p>}
           <Reveal show={!!s.problem} gap={16}>
             <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(errorKey(s.problem)) : ""}</p>
           </Reveal>
@@ -225,7 +227,7 @@ export function TableWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
 export function MoveWindow({ t, language, s, touch }: Omit<P, "touch"> & { touch: boolean }) {
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   const m = s.move;
-  const from = m && s.selected?.kind === "table" ? s.selected.place.number : null;
+  const from = useLast(m && s.selected?.kind === "table" ? s.selected.place.number : null);
   return (
     <Modal help={null} open={m !== null} onClose={s.closeMove} title={t("move_title", { n: from === null ? "" : formatNumber(from, language) })} icon={ArrowRightLeft}
       context={t("title")} closeLabel={t("close")} origin={m?.from}>

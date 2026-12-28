@@ -14,13 +14,13 @@ import ui from "./ui.module.css";
 type P = { t: T; c: NewContact };
 
 export function PhoneFields({ t, c }: P) {
-  return <Input label={t("new_phone")} inputMode="tel" dir="ltr" value={c.phone} onChange={(e) => c.setPhone(e.target.value)} />;
+  return <Input touch label={t("new_phone")} inputMode="tel" dir="ltr" value={c.phone} onChange={(e) => c.setPhone(e.target.value)} />;
 }
 
 export function AddressFields({ t, lang, c }: P & { lang: Language }) {
   return (
     <>
-      <Input label={t("city")} value={c.city ? word(c.city.name, lang) : c.cityText} onChange={(e) => { c.setCity(null); c.setCityText(e.target.value); }} />
+      <Input touch label={t("city")} value={c.city ? word(c.city.name, lang) : c.cityText} onChange={(e) => { c.setCity(null); c.setCityText(e.target.value); }} />
       {/* the cities that match, only once the customer types (an open list before typing looked like a stuck dropdown),
           opening and closing smoothly (NOTHING POPS IN) */}
       <Reveal show={!c.city && c.cityText.trim() !== "" && c.cities.length > 0}>
@@ -32,8 +32,8 @@ export function AddressFields({ t, lang, c }: P & { lang: Language }) {
           ))}
         </div>
       </Reveal>
-      <Input label={t("street")} value={c.street} maxLength={200} onChange={(e) => c.setStreet(e.target.value)} />
-      <Input label={t("unit")} value={c.unit} maxLength={60} onChange={(e) => c.setUnit(e.target.value)} />
+      <Input touch label={t("street")} value={c.street} maxLength={200} onChange={(e) => c.setStreet(e.target.value)} />
+      <Input touch label={t("unit")} value={c.unit} maxLength={60} onChange={(e) => c.setUnit(e.target.value)} />
     </>
   );
 }

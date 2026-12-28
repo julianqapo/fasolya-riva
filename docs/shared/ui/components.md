@@ -58,14 +58,16 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   never said where, and the switch stayed grey until a reload after the person allowed it (owner, 2026-12-20).
 - `AppStatus` — `OfflineStrap` (the customer app): one thin line at the top of the page while the device has no
   internet; the page moves down under it and it slides away when the internet returns (owner, 2026-12-01: a line, not a
-  screen). `OfflineScreen` (the staff app): a card over the whole screen while the device has no network (the page stays under
+  screen). `OfflineScreen` (the staff app): a card over the whole screen (`z-index: 180`, above open modals and `HelpPanel`)
+  while the device has no network (the page stays under
   it, so nothing typed is lost; it leaves by itself; Try again counts any answer from the address as back online); `NewVersionNotice`: a slim line under
   the top bar when `/version.json` names another version than the running build's (`NEXT_PUBLIC_APP_VERSION`), checked
   when the app opens, every 30 minutes and when it comes back to the front; it never refreshes by itself.
 - `AppLogo` — Fasolya's logo inside a page (both logins, the customer app's top bar, the install window): always the
   app's own `/icon.svg`, so the customer app shows the brand and each staff type its own logo ([brand.md](brand.md)).
   Why one component: three pages once typed a letter "F", and a new logo never reached them (guard: `AppLogo.test.ts`).
-- `Icon` — Lucide icons at a 1.8px stroke; decorative unless given a label; never squashed by the words beside it.
+- `Icon` — Lucide icons at a 1.8px stroke; decorative unless given a label; never squashed by the words beside it;
+  optional `flip` mirrors directional icons (`LogOut`, `Undo2`, `Send`, `ExternalLink`, `LogIn`) in RTL (`[dir="rtl"]`).
 - `Button` — Apple's style, `10px` corners, `34px` high (`36px` touch), as wide as its words (CLAUDE.md rule 17): primary (orange), subtle (a grey fill with dark words and a 1px edge from the text colour at 10%; owner, 2026-12-07: orange words on every quiet button meant orange stopped meaning "press here"; the hairline 2026-12-08: in dark the fill blended into the midnight cards) or danger; `loading`
   keeps its size, shows a spinner and blocks a second tap (one tap = one request, CLAUDE.md section 9); a click handler that
   returns a promise (`onClick={() => s.closeBill()}`) spins the button by itself until it settles (owner, 2026-12-10: the final
@@ -103,9 +105,11 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   and split-pane pages keep enough room on narrow or short tablets.
   Phone: a row with the initials and the help button, the large title and its line, the page's tools, the page, its
   main actions floating at the reading end with no card around them (the Bill's bar, which shows the total, draws its own;
-  owner, 2026-12-07), and a frosted tab bar (the first four pages and More: the rest, the look and Log out)
+  owner, 2026-12-07; when `phoneActions` is mounted, `--toast-bottom` lifts toasts above it), and a frosted tab bar (the
+  first four pages with their live counts and More, which sums hidden-tab counts, the rest, the look and Log out)
   whose chosen tab's icon sits on an orange pill; on very short screens (under 500px / 440px tall) chrome and `TileStrip`
-  compact and the header caps at `42dvh` so the page keeps room. `width="reading"` centers a reading page at 896px; working pages use
+  compact and the header caps at `42dvh` so the page keeps room. When the desktop/tablet sidebar can scroll further down,
+  a subtle `16px` bottom edge fade (`data-more="true"`) hints more pages exist without obscuring the last visible item. `width="reading"` centers a reading page at 896px; working pages use
   the full width. (Replaced 2026-11-27: the bright look's header band and rounded 272px side menu.)
 - `AppShell` `account` — on signed-in pages, the user card at the bottom of the side menu says who is signed in; tapped,
   it opens a window with the look, the language and Log out (an avatar only on the rail). The staff
@@ -128,7 +132,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   the old page's content fades and moves 12px away, the new one comes in from 12px, overlapping by 50ms, mirrored in right-to-left. If the page does not
   change (offline), the old page comes back after 1.5s instead of staying faded.
 - `Reveal` and `SmoothHeight` (`Reveal.tsx`) — nothing changes size at once: `Reveal` opens and closes a message,
-  field or part that comes and goes (its parent's gap included); `SmoothHeight` glides a box to its new height when
+  field or part that comes and goes (its parent's gap included), relaxing `overflow` from `"hidden"` to `"visible"` once
+  settled open so focus rings and shadows inside revealed inputs/buttons are never clipped; `SmoothHeight` glides a box to its new height when
   its content changes (the login card when the form switches). Both set `flexShrink: 0` so tight flex columns never
   squash banners or notices to 0px. Used for every error box, the reason field under a
   left-out item, and the login forms.
@@ -258,7 +263,10 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   then the card; content fades in. Closing: the content fades in 0.1s and the card collapses in 0.3s; the moment
   closing starts, the modal stops catching taps and gives back focus and scrolling (a waiter taps again at once).
   A modal opened from a modal sits on top; the one under it moves back; Escape closes the top one only; Tab stays
-  inside; phones get a sheet from the bottom. The portaled root carries `data-layout` so phone/tablet touch rules match
+  inside; phones get a sheet from the bottom (bottom safe-area padding lives on `.sheet .footer` so short sheets never
+  add double gaps). `useLast<T>(value)` (`Modal.tsx`) keeps the last non-null value while a modal is animating out so
+  titles and body content never flash blank during the 300ms close animation. In dark themes `--window-footer` matches
+  `--bg-surface` so the footer sits cleanly below `--bg-card`. The portaled root carries `data-layout` so phone/tablet touch rules match
   inside modals, and on short viewports (`<= 500px` tall) header/body/footer padding compacts to preserve scrolling body
   room. Reduced motion: a plain fade. (`modal-stack.ts` keeps the order.)
   Its `frozen` prop (FREEZE RULE, owner, 2026-12-16; sql/RULES.md) disables the window's body after
@@ -267,9 +275,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   `RequestKeys` (shared/services/request-key.ts); Modal only draws it.
 - `Notifications` — the bell's notification cards, the one thing that is not a window (CLAUDE.md section 8, The bell):
   each notice its own solid card (icon, one bold line, when, one line more, its answer buttons, 31px), stacked from the
-  top, positioned dynamically below the bell (`from`) so `OfflineStrap` or compacted headers never overlap it, with
-  symmetric gutters on phones and `data-layout` stamped on the portaled veil; they grow out of the bell (`from`) and
-  shrink back into it on a tap outside. The app gives the notices and what their buttons do (the customer app:
+  top inside `<AnimatePresence initial={false}>` so cards animate smoothly when arriving or dismissed, positioned dynamically below the bell (`from`) so `OfflineStrap` or compacted headers never overlap it, with
+  symmetric gutters on phones (with shadow clearance) and `data-layout` stamped on the portaled veil; they grow out of the bell (`from`) and
+  shrink back into it on a tap outside or `Escape`. The app gives the notices and what their buttons do (the customer app:
   frame.tsx, alerts.logic.ts). Why shared: one bell, the same on every page of every app.
 - `HelpPanel` — the help of a page whose help is questions (`PageHelp.questions`; CLAUDE.md section 7, HELP IS
   QUESTIONS): "How do I …?" rows; one tapped replaces the list with only its ordered steps and Back (a red warning when

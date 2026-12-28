@@ -7,6 +7,7 @@
 // or delete it, its returns under it) and the money, with Discount, Pay and Receive stock. Every change opens a window
 // (supplier.windows.tsx). Props in, callbacks out; no data access.
 import { businessZone } from "@fasolya/services/zone";
+import type { ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { BadgePercent, Ban, Barcode, CalendarClock, ChevronLeft, ChevronRight, FilePlus2, FileText, HandCoins, PackagePlus, Pencil, Truck, TriangleAlert,
   Undo2 } from "lucide-react";
@@ -50,37 +51,38 @@ export function SupplierTools({ t, s, touch = false, edit = false }: Pick<P, "t"
   return (
     <>
       <Button touch={touch} className={touch ? undefined : styles.small} data-help="supplier-edit" disabled={!c}
-        onClick={(e) => s.open({ kind: "supplier" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Pencil} />{t("edit")}</Button>
+        onClick={(e) => s.open({ kind: "supplier" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Pencil} size={touch ? 18 : 14} />{t("edit")}</Button>
       {!edit && <NewInvoice t={t} s={s} touch={touch} />}
     </>
   );
 }
 export function NewInvoice({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
   return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="invoice-add" disabled={!s.current?.isActive}
-    onClick={(e) => s.open({ kind: "invoice" }, e.currentTarget.getBoundingClientRect())}><Icon icon={FilePlus2} />{t("new_invoice")}</Button>;
+    onClick={(e) => s.open({ kind: "invoice" }, e.currentTarget.getBoundingClientRect())}><Icon icon={FilePlus2} size={touch ? 18 : 14} />{t("new_invoice")}</Button>;
 }
 
 /** The four cards: what you owe them (overdue in raspberry), what is overdue, what you bought and what you paid, all
  *  their invoices together in the base currency. */
 export function Summary({ t, language, s }: Omit<P, "touch">) {
   const p = s.page;
-  const card = (label: string, value: string | null, line: string, tone = "") => (
+  const lineSkel = <Skeleton width={88} height={12} radius={4} />;
+  const card = (label: string, value: string | null, line: ReactNode, tone = "") => (
     <div className={`${styles.card} ${tone}`}>
       <span className={styles.cardLabel}>{label}</span>
       {value === null ? <Skeleton height={22} radius={6} /> : <strong className={`numeric ${styles.cardValue}`}>{value}</strong>}
       <span className={styles.cardLine}>{line}</span>
     </div>
   );
-  const n = (k: keyof NonNullable<typeof s.counts>) => (s.counts ? formatNumber(s.counts[k], language) : "");
+  const c = s.counts;
   return (
     <div className={styles.cards}>
       {card(t("card.due"), p ? money(Math.max(p.due, 0), s.base, language) : null,
-        p && p.due < 0 ? t("card.due_back", { amount: money(-p.due, s.base, language) }) : t("card.due_line", { n: s.counts ? formatNumber(s.counts.open + s.counts.overdue, language) : "" }),
+        p && p.due < 0 ? t("card.due_back", { amount: money(-p.due, s.base, language) }) : c ? t("card.due_line", { n: formatNumber(c.open + c.overdue, language) }) : lineSkel,
         p && p.due > 0 ? styles.cardMain : "")}
-      {card(t("card.overdue"), p ? money(p.overdueDue, s.base, language) : null, t("card.overdue_line", { n: n("overdue") }),
+      {card(t("card.overdue"), p ? money(p.overdueDue, s.base, language) : null, c ? t("card.overdue_line", { n: formatNumber(c.overdue, language) }) : lineSkel,
         p && p.overdueDue > 0 ? styles.cardOverdue : "")}
-      {card(t("card.bought"), p ? money(p.bought, s.base, language) : null, t("card.bought_line", { n: n("all") }))}
-      {card(t("card.paid"), p ? money(p.paid, s.base, language) : null, t("card.paid_line", { n: n("paid") }), p && p.paid > 0 ? styles.cardPaid : "")}
+      {card(t("card.bought"), p ? money(p.bought, s.base, language) : null, c ? t("card.bought_line", { n: formatNumber(c.all, language) }) : lineSkel)}
+      {card(t("card.paid"), p ? money(p.paid, s.base, language) : null, c ? t("card.paid_line", { n: formatNumber(c.paid, language) }) : lineSkel, p && p.paid > 0 ? styles.cardPaid : "")}
     </div>
   );
 }
@@ -266,7 +268,7 @@ export function InvoicePanel({ t, language, s, touch, back }: P & { back?: { rtl
                   {b.returns.map((r) => (
                     <button key={r.id} type="button" className={`${styles.returnRow} ${r.cancelled ? styles.cancelled : ""}`} data-help="line-return-row"
                       disabled={r.cancelled || !s.canReturn} onClick={(e) => s.open({ kind: "return", batch: b, ret: r }, e.currentTarget.getBoundingClientRect())}>
-                      <Icon icon={r.cancelled ? Ban : Undo2} size={16} />
+                      <Icon icon={r.cancelled ? Ban : Undo2} size={16} flip={!r.cancelled} />
                       <span className={`numeric ${styles.amount}`} dir="auto">{t("returned", { n: `${n(r.quantity)}${unit}` })}</span>
                       <span className={styles.meta}>
                         {(r.cancelled || r.note) && <span>{`${r.cancelled ? t("cancelled") : r.note} ·`}</span>}
@@ -281,10 +283,10 @@ export function InvoicePanel({ t, language, s, touch, back }: P & { back?: { rtl
         </div>}
         {d.discount && <div className={styles.discountRow}><Icon icon={BadgePercent} size={18} />
           <span className={styles.name}>{d.discount.type === "percent" ? t("discount_percent", { n: formatNumber(d.discount.value, language) }) : t("discount")}</span>
-          <span className={`numeric ${styles.amount}`}>−{money(off, c, language)}</span></div>}
+          <span className={`numeric ${styles.amount}`}><bdi dir="ltr">{`−${money(off, c, language)}`}</bdi></span></div>}
         {(d.discount || d.batches.length > 0) && <div className={styles.sumRow}>
           <span>{t("before_discount")}</span><span className="numeric">{money(inv.total, c, language)}</span>
-          <span>{t("discount")}</span><span className="numeric">{off > 0 ? `−${money(off, c, language)}` : "—"}</span>
+          <span>{t("discount")}</span><span className="numeric">{off > 0 ? <bdi dir="ltr">{`−${money(off, c, language)}`}</bdi> : "—"}</span>
           <b>{t("total")}</b><b className="numeric">{money(inv.finalTotal, c, language)}</b></div>}
         <h3 className={styles.sub}>{t("money")}</h3>
         {d.money.filter((m) => !m.isReversal).length === 0 && <p className={styles.hint}>{t("empty.money")}</p>}
@@ -293,12 +295,12 @@ export function InvoicePanel({ t, language, s, touch, back }: P & { back?: { rtl
             <ListRow key={m.id} index={i}>
               <button type="button" className={`${styles.row} ${m.cancelled ? styles.cancelled : ""}`} data-help="money" disabled={m.cancelled}
                 onClick={(e) => s.open({ kind: "money", money: m }, e.currentTarget.getBoundingClientRect())}>
-                <span className={styles.docIcon}><Icon icon={m.cancelled ? Ban : m.type === "refund" ? Undo2 : HandCoins} size={18} /></span>
+                <span className={styles.docIcon}><Icon icon={m.cancelled ? Ban : m.type === "refund" ? Undo2 : HandCoins} size={18} flip={!m.cancelled && m.type === "refund"} /></span>
                 <span className={styles.rowText}>
                   <span className={styles.name}>{t(`type.${m.type}`)}</span>
                   <span className={styles.meta}>{m.cancelled ? t("cancelled") : [m.method ? t(`method.${m.method}`) : "", day(m.createdAt, language), m.note ?? ""].filter(Boolean).join(" · ")}</span>
                 </span>
-                <span className={`numeric ${styles.amount}`}>{m.type === "refund" ? "−" : ""}{money(m.amount, m.currency, language)}</span>
+                <span className={`numeric ${styles.amount}`}><bdi dir="ltr">{`${m.type === "refund" ? "−" : ""}${money(m.amount, m.currency, language)}`}</bdi></span>
               </button>
             </ListRow>
           ))}

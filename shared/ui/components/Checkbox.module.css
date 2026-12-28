@@ -12,5 +12,7 @@
 .box:checked { background: var(--accent-primary); border-color: var(--accent-primary); }
 .box:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); opacity: 1; }
 .box:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.row:active .box { transform: scale(0.9); }
-@media (hover: hover) { .row:hover .box { box-shadow: var(--elev-2); } }
+.row:active .box:not(:disabled) { transform: scale(0.9); }
+.row:has(.box:disabled) { opacity: 0.55; cursor: not-allowed; }
+.box:disabled { cursor: not-allowed; }
+@media (hover: hover) { .row:hover .box:not(:disabled) { box-shadow: var(--elev-2); } }

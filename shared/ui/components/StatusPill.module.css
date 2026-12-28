@@ -4,7 +4,10 @@
   font-weight: 500; white-space: normal; overflow-wrap: break-word; border: 0;
   transition: background-color var(--dur-base) var(--ease-in-out), color var(--dur-base) var(--ease-in-out); }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; transition: background-color var(--dur-base) var(--ease-in-out); }
-.button { cursor: pointer; min-height: 28px; font: inherit; font-size: 13px; font-weight: 500; }
+.button { position: relative; cursor: pointer; min-height: 28px; font: inherit; font-size: 13px; font-weight: 500;
+  transition: background-color var(--dur-base) var(--ease-in-out), color var(--dur-base) var(--ease-in-out), filter var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .button:hover { filter: brightness(0.95); } }
+@media (pointer: coarse) { .button::after { content: ""; position: absolute; inset: -12px 0; } }
 .button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .primary { background: var(--accent-primary-tint); color: var(--accent-primary-text); } .primary .dot { background: var(--accent-primary); }
 .secondary { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); } .secondary .dot { background: var(--accent-secondary); }

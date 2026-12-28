@@ -17,7 +17,7 @@ test("a failed read of the currencies or rates is kept, never swallowed", () => 
 });
 
 test("the debt window says the currencies failed, with Try again, and its Save waits for them", () => {
-  assert.match(view, /\{dw && !c && \(s\.moneyError/);
+  assert.match(view, /\{dwShow && !c && \(s\.moneyError/);
   assert.match(view, /t\("money_failed"\)/);
   assert.match(view, /onClick=\{\(\) => s\.retryMoney\(\)\}/);
   assert.match(view, /disabled=\{!c\} data-help="pay-save"/);

@@ -38,10 +38,13 @@ export function SectionChips({ t, language, s }: Omit<P, "touch">) {
     <div className={styles.sections} role="group" aria-label={t("sections.label")}>
       <button type="button" className={styles.chip} aria-pressed={s.allShown} data-help="kitchen-sections"
         onClick={() => s.pickSection(null)}>{t("sections.all")}</button>
-      {s.sections.map((x) => (
-        <button key={x.id} type="button" className={styles.chip} aria-pressed={s.picked.has(x.id)} data-help="kitchen-sections"
-          onClick={() => s.pickSection(x.id)}>{pickText(x.name, language)}</button>
-      ))}
+      {s.sections.map((x) => {
+        const on = s.picked.has(x.id);
+        return (
+          <button key={x.id} type="button" className={`${styles.chip} ${on && s.allShown ? styles.chipIncluded : ""}`} aria-pressed={on} data-help="kitchen-sections"
+            onClick={() => s.pickSection(x.id)}>{on && <Icon icon={Check} size={13} />}{pickText(x.name, language)}</button>
+        );
+      })}
     </div>
   );
 }
@@ -87,7 +90,7 @@ export function Legend({ t, language, s }: Omit<P, "touch">) {
   const dishes = s.tickets.reduce((a, x) => a + x.lines.reduce((b, l) => b + l.quantity, 0), 0);
   return (
     <div className={styles.legend}>
-      <span>{t("legend.count", { tickets: formatNumber(s.tickets.length, language), dishes: formatNumber(dishes, language) })}</span>
+      <span>{t("legend.tickets", { n: formatNumber(s.tickets.length, language) })} · {t("legend.dishes", { n: formatNumber(dishes, language) })}</span>
       <span className={styles.legendLate}><i className={styles.dot} />{t("legend.late", { n: formatNumber(LATE_MINUTES, language) })}</span>
     </div>
   );

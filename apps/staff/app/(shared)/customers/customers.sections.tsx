@@ -13,7 +13,7 @@ import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { ListRow } from "@fasolya/ui/components/ListRow";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
@@ -52,7 +52,7 @@ export function SearchField({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?
 export function AddCustomer({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
   return (
     <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="customer-add"
-      onClick={(e) => s.open({ kind: "customer", customer: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={UserPlus} />{t("add")}</Button>
+      onClick={(e) => s.open({ kind: "customer", customer: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={UserPlus} size={touch ? 18 : 14} />{t("add")}</Button>
   );
 }
 
@@ -86,7 +86,7 @@ export function CustomerTable({ t, language, s }: Omit<P, "touch">) {
         <tr key={c.id} className={c.isActive ? "" : styles.off} data-help="customer" aria-selected={s.current?.id === c.id} tabIndex={0}
           onClick={() => s.pick(c.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(c.id); } }}>
           <td><b className={styles.cellName}>{isolate(c.name)}</b></td>
-          <td dir="ltr" className={styles.phoneCell}>{c.phone ?? "—"}</td>
+          <td className={styles.phoneCell}>{c.phone ? <bdi dir="ltr">{c.phone}</bdi> : "—"}</td>
           <td className={styles.subCell}>{c.note ? isolate(c.note) : ""}</td>
           <td className={`numeric ${styles.r}`}>{c.debt > 0 ? money(c.debt, s.base, language) : "—"}</td>
         </tr>
@@ -114,7 +114,7 @@ export function CustomerList({ t, language, s, rtl, chosen = true }: Omit<P, "to
               <button type="button" className={`${styles.insetRow} ${chosen && s.current?.id === c.id ? styles.sel : ""} ${c.isActive ? "" : styles.off}`}
                 data-help="customer" aria-pressed={chosen ? s.current?.id === c.id : undefined} onClick={() => s.pick(c.id)}>
                 <span className={styles.rowText}><span className={styles.cellName}>{isolate(c.name)}</span>
-                  <span className={styles.subCell} dir="ltr">{c.phone ?? t("no_phone")}</span></span>
+                  <span className={styles.subCell}>{c.phone ? <bdi dir="ltr">{c.phone}</bdi> : t("no_phone")}</span></span>
                 <span className={`numeric ${styles.amount}`}>{c.debt > 0 ? money(c.debt, s.base, language) : "—"}</span>
                 <span className={styles.chev}><Icon icon={Next} size={16} /></span>
               </button>
@@ -145,7 +145,7 @@ export function CustomerDetail({ t, language, s, touch, back }: P & { back?: { r
     <aside className={styles.detail}>
       <div className={styles.head}>
         {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
-        <span className={styles.headSub} dir="ltr">{c.phone ?? t("no_phone")}{c.isActive ? "" : ` · ${t("off")}`}</span>
+        <span className={styles.headSub}>{c.phone ? <bdi dir="ltr">{c.phone}</bdi> : t("no_phone")}{c.isActive ? "" : ` · ${t("off")}`}</span>
         <b className={styles.headTitle}>{isolate(c.name)}</b>
         <span className={`numeric ${styles.headLine}`}>{c.debt > 0 ? t("owes", { amount: money(c.debt, s.base, language) }) : t("owes_nothing")}</span>
       </div>
@@ -190,29 +190,32 @@ export function Windows({ t, language, s, touch }: P) {
   const cw = w?.kind === "customer" ? w : null;
   const dw = w?.kind === "pay" || w?.kind === "write_off" ? w : null;
   const rm = w?.kind === "remove" ? w : null;
+  const cwShow = useLast(cw);
+  const dwShow = useLast(dw);
+  const rmShow = useLast(rm);
   const c = s.payCurrency;
   return (
     <>
-      <Modal frozen={s.frozen} help={null} open={!!cw} onClose={s.close} title={t(cw?.customer ? "edit_title" : "add")} icon={cw?.customer ? Pencil : UserPlus} context={t("title")}
+      <Modal frozen={s.frozen} help={null} open={!!cw} onClose={s.close} title={t(cwShow?.customer ? "edit_title" : "add")} icon={cwShow?.customer ? Pencil : UserPlus} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<div className={styles.actions}>
-          {cw?.customer && <Button variant="quietDanger" touch={touch} data-help="customer-remove" disabled={s.busy} onClick={() => s.askRemove()}>
+          {cwShow?.customer && <Button variant="quietDanger" touch={touch} data-help="customer-remove" disabled={s.busy} onClick={() => s.askRemove()}>
             <Icon icon={Trash2} />{t("remove")}</Button>}
           <Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveCustomer()}>
-            {t(cw?.customer ? "save" : "add")}</Button>
+            {t(cwShow?.customer ? "save" : "add")}</Button>
         </div>}>
         <div className={styles.form}>
           <Input label={t("field.name")} touch={touch} maxLength={200} value={s.form.name} onChange={(e) => s.setForm("name", e.target.value)} />
           <Input label={t("field.phone")} touch={touch} inputMode="tel" dir="ltr" maxLength={20} value={s.form.phone} onChange={(e) => s.setForm("phone", e.target.value)} />
-          {!cw?.customer && <p className={styles.hint}>{t("field.phone_hint")}</p>}
-          {cw?.customer && <Input label={t("field.note")} touch={touch} maxLength={500} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />}
-          {cw?.customer && <Switch on={s.form.isActive} label={t("field.active")} touch={touch} data-help="customer-active" onChange={(on) => s.setForm("isActive", on)} />}
-          {cw?.customer && <p className={styles.hint}>{t("field.active_hint")}</p>}
+          {!cwShow?.customer && <p className={styles.hint}>{t("field.phone_hint")}</p>}
+          {cwShow?.customer && <Input label={t("field.note")} touch={touch} maxLength={500} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />}
+          {cwShow?.customer && <Switch on={s.form.isActive} label={t("field.active")} touch={touch} data-help="customer-active" onChange={(on) => s.setForm("isActive", on)} />}
+          {cwShow?.customer && <p className={styles.hint}>{t("field.active_hint")}</p>}
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
       <Modal frozen={s.frozen} help={null} open={!!rm} onClose={s.close} tone="danger" icon={Trash2}
-        title={rm ? t("remove_title", { name: rm.customer.name }) : ""} context={t("edit_title")} closeLabel={t("close")} origin={s.origin}
+        title={rmShow ? t("remove_title", { name: rmShow.customer.name }) : ""} context={t("edit_title")} closeLabel={t("close")} origin={s.origin}
         back={{ label: t("edit_title"), onBack: s.backToEdit }}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="customer-remove-confirm" onClick={() => void s.removeCustomer()}>
           <Icon icon={Trash2} />{t("remove")}</Button>}>
@@ -221,26 +224,26 @@ export function Windows({ t, language, s, touch }: P) {
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
-      <Modal frozen={s.frozen} help={null} open={!!dw} onClose={s.close} title={t(dw?.kind === "write_off" ? "write_off_title" : "pay_title")} icon={dw?.kind === "write_off" ? Trash2 : HandCoins}
-        tone={dw?.kind === "write_off" ? "danger" : "accent"} closeLabel={t("close")} origin={s.origin} wide
-        context={dw ? `${dw.customer.name} · ${t("bill", { n: String(dw.debt.idBill) })}` : t("title")}
-        footer={dw?.kind === "write_off"
+      <Modal frozen={s.frozen} help={null} open={!!dw} onClose={s.close} title={t(dwShow?.kind === "write_off" ? "write_off_title" : "pay_title")} icon={dwShow?.kind === "write_off" ? Trash2 : HandCoins}
+        tone={dwShow?.kind === "write_off" ? "danger" : "accent"} closeLabel={t("close")} origin={s.origin} wide
+        context={dwShow ? `${dwShow.customer.name} · ${t("bill", { n: String(dwShow.debt.idBill) })}` : t("title")}
+        footer={dwShow?.kind === "write_off"
           ? <Button variant="danger" touch={touch} loading={s.busy} disabled={!c} data-help="write-off-save" onClick={() => void s.saveDebt()}>
               <Icon icon={Trash2} />{t("write_off_save")}</Button>
           : <Button variant="primary" touch={touch} loading={s.busy} disabled={!c} data-help="pay-save" onClick={() => void s.saveDebt()}>
               <Icon icon={HandCoins} />{t("pay_save")}</Button>}>
         {/* the currencies could not be read: said, with Try again, never an empty window whose Pay does nothing */}
-        {dw && !c && (s.moneyError
+        {dwShow && !c && (s.moneyError
           ? <div className={styles.form} role="alert"><p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("money_failed")}</p>
               <p className={styles.hint}>{t(s.moneyError)}</p>
               {/* in a block of its own, so the column does not stretch it (a button is as wide as its words) */}
               {retryHelps(s.moneyError) && <div><Button touch={touch} data-help="obvious" onClick={() => s.retryMoney()}>{t("retry")}</Button></div>}</div>
           : <div className={styles.form}>{[0, 1, 2].map((i) => <Skeleton key={i} height={34} radius={10} />)}</div>)}
-        {dw && c && (
+        {dwShow && c && (
           <div className={styles.payWrap}><div className={styles.payGrid}>
             <div className={styles.form}>
-              <div className={styles.fact}><span>{t("owed")}</span><strong className="numeric">{money(dw.debt.owed, s.base, language)}</strong></div>
-              {dw.kind === "pay"
+              <div className={styles.fact}><span>{t("owed")}</span><strong className="numeric">{money(dwShow.debt.owed, s.base, language)}</strong></div>
+              {dwShow.kind === "pay"
                 ? <Choice label={t("paid_by")} value={s.pay.method} data-help="pay-method" touch={touch} fill
                     options={METHODS.map((m) => ({ id: m.id, label: t(`method.${m.id}`), icon: m.icon }))} onPick={(v) => s.setPay("method", v)} />
                 : <><Input label={t("write_off_reason")} touch={touch} maxLength={200} value={s.pay.note} onChange={(e) => s.setPay("note", e.target.value)} />
@@ -248,20 +251,20 @@ export function Windows({ t, language, s, touch }: P) {
               {/* beyond what is owed: cash gets the rest back as change (CHANGE GIVEN BACK RULE, 0258), in the currency chosen when
                   the business uses more than one (CHANGE CURRENCY RULE, 0278), drawn as on the Bill; a card or a transfer is
                   charged no more than is owed */}
-              {dw.kind === "pay" && <Reveal show={s.change > 0 && s.changeCurrencies.length > 1} gap={0}>
+              {dwShow.kind === "pay" && <Reveal show={s.change > 0 && s.changeCurrencies.length > 1} gap={0}>
                 <Choice label={t("change_in")} value={s.changeCur?.id ?? s.base?.id ?? 0} data-help="pay-change-currency" touch={touch} fill
                   options={s.changeCurrencies.map((x) => ({ id: x.id, label: x.code }))} onPick={s.setChangeCurrency} />
               </Reveal>}
-              {dw.kind === "pay" && <SmoothHeight>
+              {dwShow.kind === "pay" && <SmoothHeight>
                 {s.change > 0 ? <p className={styles.change}><Icon icon={HandCoins} size={18} />{t("pay_change", { n: money(s.change, s.changeCur ?? s.base, language) })}</p>
-                  : s.extra > 0 ? <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("pay_exact_only", { n: money(dw.debt.owed, s.base, language) })}</p>
+                  : s.extra > 0 ? <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("pay_exact_only", { n: money(dwShow.debt.owed, s.base, language) })}</p>
                   : !c.isBase ? <p className={styles.hint}>{t("other_currency")}</p> : null}
               </SmoothHeight>}
               <Problem t={t} code={s.problem} />
             </div>
             <AmountPad value={s.pay.amount} onChange={(v) => s.setPay("amount", v)} label={t("amount")} currency={c.code}
               eraseLabel={t("erase")} touch={touch} currencyLabel={t("currency")}
-              {...(dw.kind === "pay" ? { currencies: s.currencies, currencyId: s.pay.idCurrency, onCurrency: (id: number) => s.setPay("idCurrency", id) } : {})} />
+              {...(dwShow.kind === "pay" ? { currencies: s.currencies, currencyId: s.pay.idCurrency, onCurrency: (id: number) => s.setPay("idCurrency", id) } : {})} />
           </div></div>
         )}
       </Modal>

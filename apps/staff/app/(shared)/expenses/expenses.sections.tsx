@@ -48,7 +48,7 @@ export function TopTools({ t, s, add = true, touch = false }: Pick<P, "t" | "s">
 /** + Expense: small in the top bar, or under the thumb in the phone's action bar. */
 export function AddExpense({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
   return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="expense-add" disabled={!s.data}
-    onClick={(e) => s.open({ kind: "expense" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_short")}</Button>;
+    onClick={(e) => s.open({ kind: "expense" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} size={touch ? 18 : 14} />{t("add_short")}</Button>;
 }
 
 /** The phone: the expenses or the drawer, as Apple's segmented switch. */
@@ -157,7 +157,7 @@ export function DrawerDetail({ t, language, s, touch }: P) {
                   <span>{t(m.isTipPayout ? "way.tips" : m.amount > 0 ? "way.in" : "way.out")}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
                   <span className={styles.subCell}>{[when(m.createdAt, language), m.isTipPayout ? t(`method.${m.method}`) : "", m.note ? isolate(m.note) : ""].filter(Boolean).join(" · ")}</span>
                 </span>
-                <span className={`numeric ${styles.amount} ${m.amount < 0 ? styles.out : ""}`}>{m.amount > 0 ? "+" : "−"}{money(Math.abs(m.amount), m.currency, language)}</span>
+                <span className={`numeric ${styles.amount} ${m.amount < 0 ? styles.out : ""}`}><bdi dir="ltr">{`${m.amount > 0 ? "+" : "−"}${money(Math.abs(m.amount), m.currency, language)}`}</bdi></span>
               </button>
             </ListRow>
           ))}

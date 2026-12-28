@@ -13,7 +13,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
 import type { MonthSnapshot } from "@fasolya/services/reports";
 import type { ReportsState } from "./reports.logic.ts";
@@ -70,8 +70,8 @@ export function Cards({ t, language, s, touch }: P) {
 const columns = (t: T): Column[] => [{ id: "month", label: t("col.month"), sortable: true }, { id: "cash", label: t("col.cash"), end: true, sortable: true },
   { id: "debt", label: t("col.debt"), end: true, sortable: true }, { id: "tips", label: t("col.tips"), end: true, sortable: true },
   { id: "customer_debt", label: t("col.customer_debt"), end: true, sortable: true }];
-const monthName = (language: Language, iso: string) => new Intl.DateTimeFormat(language === "en" ? "en" : `${language}-IQ`,
-  { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+const monthName = (language: Language, iso: string) =>
+  formatDateTime(new Date(`${iso}T00:00:00Z`), language, "UTC", { month: "short", year: "numeric" });
 // a month-end in another currency than the base names its currency under the month
 const monthCell = (language: Language, x: MonthSnapshot) => (
   <><b className={styles.cellName}>{monthName(language, x.month)}</b>{!x.currency.isBase && <div className={styles.subCell}>{x.currency.code}</div>}</>);

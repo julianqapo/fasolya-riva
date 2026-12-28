@@ -10,7 +10,7 @@ import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Select } from "@fasolya/ui/components/Select";
 import { errorKey } from "./expenses.logic.ts";
@@ -30,6 +30,7 @@ function Problem({ t, code }: { t: T; code: string | null }) {
 /** `compact`: the phone, where labels the pills already say are kept for screen readers only, so every sheet fits. */
 export function ExpensesWindows({ t, language, s, touch, compact = false }: P & { compact?: boolean }) {
   const w = s.win;
+  const cancelWin = useLast(w?.kind === "cancel_expense" || w?.kind === "cancel_cash" ? w : null);
   const d = s.data;
   const c = s.currency;
   const pad = c && d && <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("amount")} currency={c.code}
@@ -120,16 +121,16 @@ export function ExpensesWindows({ t, language, s, touch, compact = false }: P & 
 
       {/* cancel an expense or a cash move */}
       <Modal frozen={s.frozen} help={null} open={w?.kind === "cancel_expense" || w?.kind === "cancel_cash"} onClose={s.close} tone="danger" icon={Ban} closeLabel={t("close")} origin={s.origin}
-        title={w?.kind === "cancel_expense" ? w.expense.kind : w?.kind === "cancel_cash" ? t(w.move.isTipPayout ? "way.tips" : w.move.amount > 0 ? "way.in" : "way.out") : ""}
-        context={t(w?.kind === "cancel_cash" ? "drawer" : "title")}
+        title={cancelWin?.kind === "cancel_expense" ? cancelWin.expense.kind : cancelWin?.kind === "cancel_cash" ? t(cancelWin.move.isTipPayout ? "way.tips" : cancelWin.move.amount > 0 ? "way.in" : "way.out") : ""}
+        context={t(cancelWin?.kind === "cancel_cash" ? "drawer" : "title")}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="cancel-confirm" onClick={() => void s.cancel()}>
           <Icon icon={Ban} />{t("cancel_it")}</Button>}>
-        {(w?.kind === "cancel_expense" || w?.kind === "cancel_cash") && (
+        {cancelWin && (
           <div className={styles.form}>
             <div className={styles.fact}><span>{t("amount")}</span><strong className="numeric">
-              {w.kind === "cancel_expense" ? money(w.expense.amount, w.expense.currency, language) : money(Math.abs(w.move.amount), w.move.currency, language)}</strong></div>
+              {cancelWin.kind === "cancel_expense" ? money(cancelWin.expense.amount, cancelWin.expense.currency, language) : money(Math.abs(cancelWin.move.amount), cancelWin.move.currency, language)}</strong></div>
             <Input label={t("why_optional")} touch={touch} maxLength={200} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />
-            <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t(w.kind === "cancel_cash" && w.move.method !== "cash" ? "cancel_warning_tips_non_cash" : "cancel_warning")}</p>
+            <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t(cancelWin.kind === "cancel_cash" && cancelWin.move.method !== "cash" ? "cancel_warning_tips_non_cash" : "cancel_warning")}</p>
             <Problem t={t} code={s.problem} />
           </div>
         )}

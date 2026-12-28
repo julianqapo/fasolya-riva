@@ -10,7 +10,7 @@ const view = (l: string) => readFileSync(`apps/customer/app/[slug]/[slug].view.$
 test("the order shows only once a dish is in it, on every screen", () => {
   for (const l of ["desktop", "tablet"]) assert.match(view(l), /detail=\{ready && o\.count \? <OrderCard [^>]*withKind/, l);
   assert.doesNotMatch(view("phone"), /KindSwitch|whereLine/, "phone: how you order sits in the order only");
-  assert.match(readFileSync("apps/customer/app/menu-parts.tsx", "utf8"), /export function OrderBar[\s\S]*?if \(!o\.count/);
+  assert.match(readFileSync("apps/customer/app/menu-parts.tsx", "utf8"), /export function OrderBar[\s\S]*?(?:if \(!o\.count|show = !!o\.count)/);
 });
 
 test("no install banner and a visitor's Sign in on every screen", () => {

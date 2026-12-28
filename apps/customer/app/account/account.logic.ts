@@ -143,7 +143,8 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
       if (w === "passkeys") void loadPasskeys();
       setWin(w);
     },
-    push, install, contacts, addresses, debts, pendingDebts: debts.filter((d) => d.status === "pending"), blocks,
+    push, install, contacts, addresses, debts,
+    openDebts: debts.filter((d) => d.status === "pending" || (d.status === "confirmed" && d.stillOwed > 0)), blocks,
     name, setName, nickname, setNickname, fresh,
     // an account made with Face ID and no email types the Delete button's word instead (delete-confirm.ts: confirmWord)
     deleteEmail, setDeleteEmail, deleteSure, setDeleteSure, canDelete: canDelete(deleteEmail, confirmWord(me, t("delete")), deleteSure),

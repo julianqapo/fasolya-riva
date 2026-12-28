@@ -198,8 +198,49 @@ export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "r
   );
 }
 
+/** The bill's totals (subtotal, discount, paid, left/total): pinned inside the bill column and sticky in the phone sheet. */
+export function BillTotals({ t, language, s, sticky = false }: Omit<P, "rtl" | "touch"> & { sticky?: boolean }) {
+  const b = s.bill;
+  const c = s.base;
+  return (
+    <div className={`${styles.tot} ${sticky ? styles.sheetTot : ""}`}>
+      <div><span>{t("subtotal")}</span><span className="numeric">{b ? money(b.total, c, language) : "…"}</span></div>
+      <button type="button" className={styles.totButton} data-help="discount" disabled={!b || b.isClosed || b.lines.length === 0}
+        onClick={(e) => s.open({ kind: "discount" }, e.currentTarget.getBoundingClientRect())}>
+        <span>{b?.discount ? (b.discount.type === "percent"
+          ? t("discount.percent_line", { n: formatNumber(b.discount.value, language, Number.isInteger(b.discount.value) ? 0 : 2) })
+          : t("discount.amount_line")) : t("discount")}</span>
+        <span className="numeric">{b?.discount ? <bdi dir="ltr">{`−${money(b.total - b.finalTotal, c, language)}`}</bdi> : t("discount.add")}</span>
+      </button>
+      {b && b.paid > 0 && <div><span>{t("paid")}</span><span className="numeric">{money(Math.min(b.paid, b.finalTotal), c, language)}</span></div>}
+      <div className={styles.big}><span>{t(b && b.paid > 0 ? "left" : "total")}</span>
+        <span className="numeric">{b && c ? <AnimatedNumber value={b.paid > 0 ? s.left : b.finalTotal}
+          format={(n) => money(n, c, language)} /> : "…"}</span></div>
+    </div>
+  );
+}
+
+/** The bill's main buttons (Pay, Clear after a failed Send, Send or Close bill): in the bill column, or in the phone sheet's footer. */
+export function BillActions({ t, language, s, touch, inFooter = false }: Omit<P, "rtl"> & { inFooter?: boolean }) {
+  const b = s.bill;
+  const waiting = s.cart.reduce((n, l) => n + l.quantity, 0);
+  return (
+    <div className={inFooter ? styles.actions : styles.acts}>
+      <Button touch={touch} data-help="pay" disabled={!b || b.isClosed || s.left === 0}
+        onClick={(e) => s.open({ kind: "pay" }, e.currentTarget.getBoundingClientRect())}>{t("pay_short")}</Button>
+      {/* only a failed Send freezes the dishes; Clear drops them for a fresh start (FREEZE RULE). A window's own failed save never shows it */}
+      {s.cartFrozen && waiting > 0 && <Button touch={touch} data-help="obvious" onClick={() => s.clearCart()}>{t("clear_cart")}</Button>}
+      {waiting > 0
+        ? <Button variant="primary" touch={touch} data-help="send" loading={s.busy} onClick={() => void s.send()}>
+            <Icon icon={Send} flip />{t("send_count", { n: formatNumber(waiting, language) })}</Button>
+        : <Button variant="primary" touch={touch} data-help="close-bill" disabled={!b || b.isClosed}
+            onClick={(e) => s.open({ kind: "close" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Lock} />{t("close_bill")}</Button>}
+    </div>
+  );
+}
+
 /** The bill: its heading, what is not sent yet, what is in the kitchen, the money taken, the totals and its buttons. */
-export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
+export function BillColumn({ t, language, s, touch, sheet = false }: Omit<P, "rtl"> & { sheet?: boolean }) {
   const b = s.bill;
   if (s.loadError) return null;   // said once, in the menu's place (DishGrid)
   const c = s.base;
@@ -263,31 +304,8 @@ export function BillColumn({ t, language, s, touch }: Omit<P, "rtl">) {
           ))}
         </AnimatePresence>
       </div>
-      <div className={styles.tot}>
-        <div><span>{t("subtotal")}</span><span className="numeric">{b ? money(b.total, c, language) : "…"}</span></div>
-        <button type="button" className={styles.totButton} data-help="discount" disabled={!b || b.isClosed || b.lines.length === 0}
-          onClick={(e) => s.open({ kind: "discount" }, e.currentTarget.getBoundingClientRect())}>
-          <span>{b?.discount ? (b.discount.type === "percent"
-            ? t("discount.percent_line", { n: formatNumber(b.discount.value, language, Number.isInteger(b.discount.value) ? 0 : 2) })
-            : t("discount.amount_line")) : t("discount")}</span>
-          <span className="numeric">{b?.discount ? `−${money(b.total - b.finalTotal, c, language)}` : t("discount.add")}</span>
-        </button>
-        {b && b.paid > 0 && <div><span>{t("paid")}</span><span className="numeric">{money(Math.min(b.paid, b.finalTotal), c, language)}</span></div>}
-        <div className={styles.big}><span>{t(b && b.paid > 0 ? "left" : "total")}</span>
-          <span className="numeric">{b && c ? <AnimatedNumber value={b.paid > 0 ? s.left : b.finalTotal}
-            format={(n) => money(n, c, language)} /> : "…"}</span></div>
-      </div>
-      <div className={styles.acts}>
-        <Button touch={touch} data-help="pay" disabled={!b || b.isClosed || s.left === 0}
-          onClick={(e) => s.open({ kind: "pay" }, e.currentTarget.getBoundingClientRect())}>{t("pay_short")}</Button>
-        {/* only a failed Send freezes the dishes; Clear drops them for a fresh start (FREEZE RULE). A window's own failed save never shows it */}
-        {s.cartFrozen && waiting > 0 && <Button touch={touch} data-help="obvious" onClick={() => s.clearCart()}>{t("clear_cart")}</Button>}
-        {waiting > 0
-          ? <Button variant="primary" touch={touch} data-help="send" loading={s.busy} onClick={() => void s.send()}>
-              <Icon icon={Send} />{t("send_count", { n: formatNumber(waiting, language) })}</Button>
-          : <Button variant="primary" touch={touch} data-help="close-bill" disabled={!b || b.isClosed}
-              onClick={(e) => s.open({ kind: "close" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Lock} />{t("close_bill")}</Button>}
-      </div>
+      <BillTotals t={t} language={language} s={s} sticky={sheet} />
+      {!sheet && <BillActions t={t} language={language} s={s} touch={touch} />}
     </>
   );
 }
@@ -320,7 +338,7 @@ export function PhoneBar({ t, language, s }: Omit<P, "touch" | "rtl">) {
       {/* nothing waiting: the same Close bill as the large screen, never a dead Send (owner, 2026-12-07) */}
       {waiting > 0 || !b || b.isClosed
         ? <Button variant="primary" touch data-help="send" disabled={waiting === 0} loading={s.busy} onClick={() => void s.send()}>
-            <Icon icon={Send} />{t("send")}</Button>
+            <Icon icon={Send} flip />{t("send")}</Button>
         : <Button variant="primary" touch data-help="close-bill"
             onClick={(e) => s.open({ kind: "close" }, e.currentTarget.getBoundingClientRect())}><Icon icon={Lock} />{t("close_bill")}</Button>}
     </div>

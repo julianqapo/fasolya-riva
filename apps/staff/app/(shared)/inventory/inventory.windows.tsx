@@ -7,7 +7,7 @@ import { Button } from "@fasolya/ui/components/Button";
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import type { LossKind } from "@fasolya/services/inventory";
 import { pickText } from "@fasolya/services/text";
@@ -29,10 +29,11 @@ const KINDS: { id: LossKind; icon: typeof Flame }[] = [
 
 export function InventoryWindows({ t, language, s, touch }: P) {
   const w = s.win;
-  const c = w?.product ?? null;   // the product the window was opened for, never the one picked behind it now
+  const c = useLast(w?.product ?? null);   // the product the window was opened for, never the one picked behind it now
+  const moveWin = useLast(w?.kind === "movement" ? w : null);
   const unit = c ? t(`unit.${c.unit}`) : "";
   const where = c ? pickText(c.name, language) : t("title");
-  const batch = s.winBatch;   // as the page shows it now: "left" follows every save and refusal
+  const batch = useLast(s.winBatch);   // as the page shows it now: "left" follows every save and refusal
   return (
     <>
       {/* stock out of one batch */}
@@ -66,13 +67,13 @@ export function InventoryWindows({ t, language, s, touch }: P) {
       </Modal>
 
       {/* cancel a loss */}
-      <Modal frozen={s.frozen} help={null} open={w?.kind === "movement"} onClose={s.close} title={w?.kind === "movement" ? t(`kind.${w.movement.type}`) : ""} icon={Ban} tone="danger"
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "movement"} onClose={s.close} title={moveWin ? t(`kind.${moveWin.movement.type}`) : ""} icon={Ban} tone="danger"
         context={where} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="loss-cancel" onClick={() => void s.cancelMovement()}>
           <Icon icon={Ban} />{t("cancel_loss")}</Button>}>
-        {w?.kind === "movement" && (
+        {moveWin && (
           <div className={styles.form}>
-            <div className={styles.fact}><span>{t("quantity")}</span><strong className="numeric">{qty(w.movement.quantity, language)} {unit}</strong></div>
+            <div className={styles.fact}><span>{t("quantity")}</span><strong className="numeric">{qty(moveWin.movement.quantity, language)} {unit}</strong></div>
             <Input label={t("why_optional")} touch={touch} maxLength={200} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />
             <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("cancel_warning")}</p>
             <Problem t={t} code={s.problem} />

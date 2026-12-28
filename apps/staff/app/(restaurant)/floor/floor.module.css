@@ -11,7 +11,7 @@
 .tile { width: 100%; height: 100%; min-height: 92px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 12px;
   border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-card); box-shadow: var(--elev-1); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
   transition: transform var(--dur-instant) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
-@media (hover: hover) { .tile:hover:not(:disabled) { box-shadow: var(--elev-2); } }
+@media (hover: hover) { .tile:hover:not(:disabled) { box-shadow: var(--elev-2); transform: translateY(-2px); } }
 .tile:active:not(:disabled) { transform: scale(0.97); }
 .tile:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .tile:disabled { cursor: default; }
@@ -35,7 +35,7 @@
 .head { flex: none; display: grid; padding: 16px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
 .headSub { font-size: 12px; color: var(--text-secondary); }
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.lines { flex: 1; min-height: 0; overflow: auto; }
+.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 8px; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; padding: 8px 16px;
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }

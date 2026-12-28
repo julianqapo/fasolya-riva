@@ -67,6 +67,13 @@ button, input, select, textarea { font: inherit; }
 :dir(rtl), :dir(rtl)::before, :dir(rtl)::after { letter-spacing: 0 !important; }
 button, label, nav a { font-weight: 500; }
 
+/* One keyboard focus ring across every app (STRICT SCREEN RULES 26): :where() keeps zero specificity so controls with
+   their own focus style (inputs, search fields) keep theirs. */
+:where(a, button, [role="radio"], [role="tab"], select, textarea, input):focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+
+/* Dark themes where --bg-canvas is lighter than --bg-card use --bg-surface for modal/sheet footers so footers never turn into bright slabs. */
+html[data-theme="dark"] { --window-footer: var(--bg-surface); }
+
 /* Respect the device's "reduce motion" setting (ui-instructions.txt section 6). */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important;

@@ -14,7 +14,7 @@ main > .area:first-child, main > :first-child > .area:first-child, main > :first
 .inset > div:not(:last-child) > .row:last-child { border-bottom: 0.5px solid var(--border-hairline); }
 button.row, a.row { width: 100%; background: none; font-weight: 400; border-inline: 0; border-top: 0; color: inherit; text-align: start; cursor: pointer; text-decoration: none;
   transition: background-color var(--dur-fast) var(--ease-out); }
-button.row:hover, a.row:hover { background: var(--bg-canvas); }
+@media (hover: hover) { button.row:hover, a.row:hover { background: var(--bg-canvas); } }
 button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the chosen row stays tinted (button.row's background: none hid .sel) */
 .sel { background: var(--accent-primary-tint); }
 .grow { flex: 1; min-width: 0; overflow-wrap: break-word; }
@@ -38,7 +38,7 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 /* a dish's note for the kitchen under its name, the same grey line as in the order being built (menu.module.css
    .noteSet), never italic: Arabic, Syriac and Kurdish have none, so the browser only slants the letters; a long note wraps,
    never cut */
-.lineNote { display: block; margin-top: 2px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.lineNote { display: block; margin-top: 2px; font-size: 13px; color: var(--text-secondary); overflow-wrap: break-word; }
 .amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qty { min-width: 26px; height: 22px; border-radius: 6px; background: var(--bg-canvas); display: grid; place-items: center; font-size: 12px; font-weight: 500; flex: none; }
 .sec { composes: title from "../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
@@ -49,7 +49,7 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 .hrow:empty { display: none; }   /* a menu not read yet has no chips: no gap where they would be */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 12px; }   /* wraps beside the detail card, never cut at its edge */
 .chip { font-size: 12px; font-weight: 500; max-width: 100%; padding: 4px 12px; border-radius: 99px; background: var(--bg-canvas); color: var(--text-primary); cursor: pointer;
-  white-space: normal; overflow-wrap: anywhere; text-align: center; border: 0; display: inline-flex; align-items: center; gap: 4px; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out); }
+  white-space: normal; overflow-wrap: break-word; text-align: center; border: 0; display: inline-flex; align-items: center; gap: 4px; transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out); }
 [data-layout="phone"] .chip, [data-layout="tablet"] .chip { font-size: 14px; padding: 8px 16px; }
 .chip.on { background: var(--accent-primary); color: var(--on-accent-primary); }
 /* Apple's own search field: a soft grey fill, no outline; while typing it turns white and lifts a little, × clears it */
@@ -128,15 +128,9 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 [data-layout="phone"] .chip::after, [data-layout="tablet"] .chip::after { content: ""; position: absolute; inset: -8px 0; }
 /* chips that wrap onto a second row (phone History, tablet Places) leave 20px between rows, so the touch areas never cover each other */
 [data-layout="phone"] .chips, [data-layout="tablet"] .chips { row-gap: 20px; }
-[data-layout="phone"] :global([role="radiogroup"]), [data-layout="tablet"] :global([role="radiogroup"]) { row-gap: 24px; }
-[data-layout="phone"] :global([role="radio"]), [data-layout="tablet"] :global([role="radio"]) { position: relative; }
-[data-layout="phone"] :global([role="radio"])::after, [data-layout="tablet"] :global([role="radio"])::after { content: ""; position: absolute; inset: -12px 0; }
 /* the pin star (32×32) takes a 48px touch on a phone and a tablet */
 [data-layout="phone"] .pin, [data-layout="tablet"] .pin { position: relative; }
 [data-layout="phone"] .pin::after, [data-layout="tablet"] .pin::after { content: ""; position: absolute; inset: -8px; }
-/* touch: a segment is at least 48px wide (they measured 40), and chips on two lines sit 18px apart, so their 48px touch
-   areas (9px above and under each chip) never meet */
-[data-layout="phone"] :global([role="radio"]), [data-layout="tablet"] :global([role="radio"]) { min-width: 48px; }
 [data-layout="phone"] .hrow, [data-layout="tablet"] .hrow { row-gap: 20px; }
 /* the phone: lists of cards leave 16px at their sides (the page's own margin), so a pin star's 48px touch area at a
    card's end and a dish's + with its shadow at its start are not cut; 12px under, and 4px above as on every size: more

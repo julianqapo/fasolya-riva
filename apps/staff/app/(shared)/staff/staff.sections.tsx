@@ -11,7 +11,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { PasswordRules } from "@fasolya/ui/components/PasswordRules";
 import { ListRow } from "@fasolya/ui/components/ListRow";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
@@ -38,14 +38,14 @@ const initials = (t: T, x: StaffMember) => nameOf(t, x).slice(0, 2).toUpperCase(
 /** + Person: small, at the end of the top bar (the phone: under the large title). */
 export function AddPerson({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
   return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="person-add" disabled={!s.data}
-    onClick={(e) => s.open({ kind: "person", person: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_short")}</Button>;
+    onClick={(e) => s.open({ kind: "person", person: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} size={touch ? 18 : 14} />{t("add_short")}</Button>;
 }
 
 /** The team, the owner first: a badge with the initials, who they are, how many permissions; a switched-off login faded. */
-export function TeamList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean }) {
+export function TeamList({ t, language, s, rtl, chosen = true, touch = true }: Omit<P, "touch"> & { rtl: boolean; chosen?: boolean; touch?: boolean }) {
   const noStaff = useTapKey("empty.all", "person-add");
   if (s.loadError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
-    {retryHelps(s.loadError) && <Button touch data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>;
+    {retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>;
   const Next = rtl ? ChevronLeft : ChevronRight;
   return (
     <div className={styles.inset}>
@@ -57,7 +57,7 @@ export function TeamList({ t, language, s, rtl, chosen = true }: Omit<P, "touch"
             <button type="button" className={`${styles.insetRow} ${chosen && s.current?.id === x.id ? styles.sel : ""} ${x.isActive ? "" : styles.faded}`}
               data-help="person" aria-pressed={chosen ? s.current?.id === x.id : undefined} onClick={() => s.pick(x.id)}>
               <span className={styles.av}>{initials(t, x)}</span>
-              <span className={styles.rowText}><span dir="ltr" className={styles.name}>{nameOf(t, x)}</span>
+              <span className={styles.rowText}><span className={styles.name}>{x.username ? <bdi dir="ltr">{x.username}</bdi> : t("owner")}</span>
                 <span className={styles.subCell}>{x.isOwner ? t("owner_all") : t("perms_n", { n: formatNumber(x.permissions.length, language) })}</span></span>
               {!x.isActive && <span className={styles.badgeOff}>{t("off")}</span>}
               <span className={styles.chev}><Icon icon={Next} size={16} /></span>
@@ -87,12 +87,12 @@ export function PersonDetail({ t, language, s, touch, back }: P & { back?: { rtl
       <div className={styles.head}>
         {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={s.back} />}
         <span className={styles.headSub}>{t(c.isOwner ? "owner" : "staff_login")}{c.isActive ? "" : ` · ${t("switched_off")}`}</span>
-        <b className={styles.headTitle} dir="ltr">{nameOf(t, c)}</b>
+        <b className={styles.headTitle}>{c.username ? <bdi dir="ltr">{c.username}</bdi> : t("owner")}</b>
       </div>
       <div className={styles.lines}>
         {/* what this person types to sign in: the business's link name and their username (owner, 2026-12-06) */}
         {s.slug && c.username && <div className={`${styles.line} ${styles.signIn}`}><span>{t("signs_in_with")}</span>
-          <span dir="ltr">{s.slug} · {c.username}</span></div>}
+          <span><bdi dir="ltr">{s.slug} · {c.username}</bdi></span></div>}
         <div className={styles.line}>
           <Switch on={c.isActive} label={t("can_log_in")} touch={touch} data-help="person-active" disabled={c.isOwner || s.saving !== null}
             onChange={(on) => s.setActive(c, on)} className={styles.switchRow} />
@@ -132,27 +132,29 @@ export function StaffWindows({ t, s, touch }: P) {
   const w = s.win;
   const pw = w?.kind === "person" ? w : null;
   const rm = w?.kind === "remove" ? w : null;
+  const pwShow = useLast(pw);
+  const rmShow = useLast(rm);
   return (
     <>
-      <Modal help={null} open={!!pw} onClose={s.close} title={pw?.person ? t("edit_title", { name: nameOf(t, pw.person) }) : t("add")} icon={pw?.person ? Pencil : UserPlus}
+      <Modal help={null} open={!!pw} onClose={s.close} title={pwShow?.person ? t("edit_title", { name: nameOf(t, pwShow.person) }) : t("add")} icon={pwShow?.person ? Pencil : UserPlus}
         context={t("title")} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.savePerson()}>
-          {t(pw?.person ? "save" : "add_person")}</Button>}>
+          {t(pwShow?.person ? "save" : "add_person")}</Button>}>
         <div className={styles.form}>
           <div className={styles.pair}>
             <Input label={t("field.username")} touch={touch} dir="ltr" autoComplete="off" autoCapitalize="none" maxLength={40} value={s.form.username}
               onChange={(e) => s.setForm("username", e.target.value)} />
-            <Input label={t(pw?.person ? "field.new_password" : "field.password")} touch={touch} dir="ltr" type="password" autoComplete="new-password"
+            <Input label={t(pwShow?.person ? "field.new_password" : "field.password")} touch={touch} dir="ltr" type="password" autoComplete="new-password"
               maxLength={72} value={s.form.password}
               onChange={(e) => s.setForm("password", e.target.value)} />
           </div>
           <PasswordRules checks={s.pwChecks} />
-          <p className={styles.hint}>{t(pw?.person ? "field.logout_hint" : "then_switch")}</p>
+          <p className={styles.hint}>{t(pwShow?.person ? "field.logout_hint" : "then_switch")}</p>
           {s.slug && <p className={styles.hint}>{t("signs_in_hint", { slug: s.slug })}</p>}
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
-      <Modal help={null} open={!!rm} onClose={s.close} tone="danger" title={rm ? t("remove_title", { name: nameOf(t, rm.person) }) : ""} icon={UserMinus}
+      <Modal help={null} open={!!rm} onClose={s.close} tone="danger" title={rmShow ? t("remove_title", { name: nameOf(t, rmShow.person) }) : ""} icon={UserMinus}
         context={t("title")} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="person-remove-confirm" onClick={() => void s.savePerson(true)}>
           <Icon icon={Trash2} />{t("remove")}</Button>}>

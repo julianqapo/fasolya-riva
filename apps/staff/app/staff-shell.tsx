@@ -11,6 +11,7 @@
 import { Eye } from "lucide-react";
 import { AppShell, type AppShellProps } from "@fasolya/ui/components/AppShell";
 import { Icon } from "@fasolya/ui/components/Icon";
+import { isolate } from "@fasolya/ui/i18n";
 import { ViewOnlyProvider } from "@fasolya/ui/view-only";
 import { TYPE } from "../business-types/current.ts";
 import { useSession } from "./session.tsx";
@@ -46,7 +47,7 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
           onSignOut: () => void signOut(), signOutLabel: props.t("sign_out") } : undefined}>
         {viewOnly && session && (
           <p className={styles.viewOnly} role="note"><Icon icon={Eye} size={15} />
-            {props.t("view_only").replace("{address}", `${session.business.slug}.local.fasolya.com`)}</p>
+            {props.t("view_only").replace("{address}", isolate(`${session.business.slug}.local.fasolya.com`))}</p>
         )}
         {/* the lines under the top bar, in one box that never shrinks: inside the page's column a short phone squeezed
             each sliding line, down to nothing (STRICT SCREEN RULES 22; 2026-12-11) */}

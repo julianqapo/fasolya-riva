@@ -90,6 +90,12 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
   const [leaving, setLeaving] = useState(false);
   const safety = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(safety.current), []);
+  // raise phone toasts above the floating action bar whenever a phone page renders one
+  useEffect(() => {
+    if (layout !== "phone" || !phoneActions) return;
+    document.documentElement.style.setProperty("--toast-bottom", "148px");
+    return () => { document.documentElement.style.removeProperty("--toast-bottom"); };
+  }, [layout, phoneActions]);
   // the page list scrolls inside the menu when there are many pages. Every page draws its own shell, so a click builds a
   // new menu: it opens exactly where the last one was left, before it is drawn, and never scrolls by itself (owner,
   // 2026-12-13: "just keep things still"; it used to jump to centre the clicked row, so the person lost their place).
@@ -227,7 +233,7 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
       <span className={styles.avatar} aria-hidden>{account ? initials(account.label) || <Icon icon={UserRound} /> : <Icon icon={UserRound} />}</span>
       {!compact && <><span className={styles.youText}><span className={styles.youLabel}>{youLabel}</span>
         {account?.detail && <span className={styles.youDetail}>{account.detail}</span>}</span>
-        <span className={styles.youMore} aria-hidden><Icon icon={ChevronsUpDown} /></span></>}
+        <span className={styles.youMore} aria-hidden><Icon icon={ChevronsUpDown} size={16} /></span></>}
     </button>
   );
   // the look, the language and Log out are the person's own: they work on a view-only screen too
@@ -237,7 +243,7 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
       {notifications && <PushSwitch {...notifications} />}
       {account && (
         <button type="button" className={styles.signOut} onClick={account.onSignOut}>
-          <Icon icon={LogOut} />{account.signOutLabel}
+          <Icon icon={LogOut} size={16} flip />{account.signOutLabel}
         </button>
       )}
     </ViewOnlyProvider>
@@ -269,6 +275,7 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
   if (layout === "phone") {
     // the first four pages in the tab bar, under the thumb; the rest, the look and Log out behind More
     const tabs = nav.slice(0, 4);
+    const moreCount = nav.slice(4).reduce((sum, n) => sum + (n.count ?? 0), 0);
     return (
       <div className={`${styles.shell} ${styles.phone} ${styles.fit}`}>
         <header className={styles.phoneHead}>
@@ -289,11 +296,11 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
           {tabs.map((n) => (
             <Link key={`${n.href}|${n.label}`} href={n.href} className={[styles.tab, n.active && styles.tabActive].filter(Boolean).join(" ")}
               aria-current={n.active ? "page" : undefined} onClick={(e) => go(e, n.href)}>
-              <span className={styles.tabIcon}><Icon icon={n.icon} /></span><span>{n.label}</span>
+              <span className={styles.tabIcon}><Icon icon={n.icon} />{n.count ? <span className={styles.tabCount}>{n.count}</span> : null}</span><span>{n.label}</span>
             </Link>
           ))}
           <button type="button" className={styles.tab} aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
-            <span className={styles.tabIcon}><Icon icon={MoreHorizontal} /></span><span>{t("more")}</span>
+            <span className={styles.tabIcon}><Icon icon={MoreHorizontal} />{moreCount > 0 ? <span className={styles.tabCount}>{moreCount}</span> : null}</span><span>{t("more")}</span>
           </button>
         </nav>
         {menu}

@@ -13,14 +13,18 @@
 .card { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; padding: 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: var(--elev-1);
   transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
-@media (hover: hover) { .card:hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
-.card:active { transform: scale(0.98); }
+@media (hover: hover) { .card:not(.wide):hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
+.card:not(.wide):active { transform: scale(0.98); }
 .card:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* the latest changes: the rest of the height under the cards, its lines scrolling inside it */
-.wide { flex: 1 0 160px; min-height: 160px; grid-template-rows: auto minmax(0, 1fr); }
+.wide { flex: 1 0 160px; min-height: 160px; grid-template-rows: auto minmax(0, 1fr); cursor: default; }
 .wide .changes { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
 /* the small grey title with its icon */
 .title { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; display: flex; align-items: center; gap: 8px; }
+.wideHead { width: 100%; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; text-align: start;
+  transition: color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .wideHead:hover, .wideHead:hover .go { color: var(--text-primary); } }
+.wideHead:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* the › at the title's end: the card opens its page; it points the reading way (mirrored right to left) */
 .go { margin-inline-start: auto; display: inline-flex; color: var(--text-muted); }
 :global([dir="rtl"]) .go { transform: scaleX(-1); }
@@ -31,12 +35,12 @@
 @container (max-width: 600px) { .big, .grid > :first-child .big { font-size: 20px; } }
 /* a line: its label, and its value at the reading end */
 .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
-.line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.line > span:first-child { min-width: 0; overflow-wrap: break-word; }
 /* what is past its due day: in red, beside its own label */
 .late { font-weight: 600; color: var(--danger-text); }
 .changes { display: grid; gap: 8px; }
 /* one change: who (only on the first of their run), what, and the time at the reading end */
-.change { display: grid; grid-template-columns: minmax(0, 8em) minmax(0, 1fr) auto; gap: 12px; font-size: 12px; color: var(--text-secondary); }
+.change { display: grid; grid-template-columns: minmax(0, 6em) minmax(0, 1fr) auto; gap: 12px; font-size: 12px; color: var(--text-secondary); }
 .who { min-width: 0; overflow-wrap: anywhere; color: var(--text-muted); }
 .what { min-width: 0; overflow-wrap: anywhere; color: var(--text-primary); }
 @container (max-width: 460px) { .change { grid-template-columns: minmax(0, 5em) minmax(0, 1fr) auto; } }

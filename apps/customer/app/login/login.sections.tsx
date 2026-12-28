@@ -2,7 +2,7 @@
 // arranges them. The look is the staff app's login (parked/apple-design/: Fasolya's mark and name above one centred
 // card), with the customer's three steps: Face ID or email, code, name (one Face ID button: it signs in, or starts a new
 // account when the phone has none of ours; a new account either way gives its name and nickname). Props in, callbacks out; no data access.
-import { m } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { Info, MailCheck, ScanFace, TriangleAlert } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { Button } from "../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
@@ -48,8 +48,10 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
   const enter = rtl ? -24 : 24;
   return (
     <SmoothHeight>
+      <AnimatePresence mode="wait" initial={false}>
       {s.step === "email" ? (
-        <m.form key="email" className={styles.form} onSubmit={s.sendCode} noValidate initial={{ opacity: 0, x: -enter }} animate={{ opacity: 1, x: 0 }}>
+        <m.form key="email" className={styles.form} onSubmit={s.sendCode} noValidate
+          initial={{ opacity: 0, x: -enter }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -enter }} transition={{ duration: 0.18 }}>
           {/* Face ID first (PASSKEY SIGN-UP RULE: shown above the email, to encourage it); only where the browser can use it.
               One button, one tap, the finger: it signs in, or makes a new account when this phone has no passkey of ours */}
           <Reveal show={s.passkey === true} gap={0}>
@@ -71,10 +73,11 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
             disabled={s.busy && s.doing !== "email"} data-help="send-code">{t("send_code")}</Button>
         </m.form>
       ) : s.step === "code" ? (
-        <m.form key="code" className={styles.form} onSubmit={s.submitCode} noValidate initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }}>
+        <m.form key="code" className={styles.form} onSubmit={s.submitCode} noValidate
+          initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: enter }} transition={{ duration: 0.18 }}>
           <div className={styles.sent}>
             <span className={styles.sentIcon}><Icon icon={MailCheck} /></span>
-            <p>{t("code_sent")} <strong dir="ltr">{s.email}</strong></p>
+            <p>{t("code_sent")} <strong><bdi dir="ltr">{s.email}</bdi></strong></p>
             <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>{t("change_email")}</button>
           </div>
           <Input className={styles.code} label={t("code")} inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
@@ -86,10 +89,11 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
           </button>
         </m.form>
       ) : (
-        <m.form key="name" className={styles.form} onSubmit={s.start} noValidate initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }}>
+        <m.form key="name" className={styles.form} onSubmit={s.start} noValidate
+          initial={{ opacity: 0, x: enter }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: enter }} transition={{ duration: 0.18 }}>
           {/* every new account has this step, with email or Face ID: a name and a nickname, both required (0291) */}
           <div className={styles.who}>
-            {s.byPasskey ? <p>{t("name.by_passkey")}</p> : <p>{t("business.signed_in")} <strong dir="ltr">{s.email}</strong></p>}
+            {s.byPasskey ? <p>{t("name.by_passkey")}</p> : <p>{t("business.signed_in")} <strong><bdi dir="ltr">{s.email}</bdi></strong></p>}
             <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>
               {t(s.byPasskey ? "name.use_email" : "change_email")}</button>
             {s.byPasskey && <p className={styles.hint}>{t("name.email_later")}</p>}
@@ -102,13 +106,14 @@ export function LoginForm({ t, s, touch, rtl }: { t: T; s: LoginState; touch: bo
           <Button type="submit" variant="primary" touch className={styles.submit} loading={s.busy} data-help="start">{t("start")}</Button>
         </m.form>
       )}
+      </AnimatePresence>
     </SmoothHeight>
   );
 }
 
 function Problem({ t, error }: { t: T; error: string | null }) {
   return (
-    <Reveal show={!!error} gap={16}>
+    <Reveal show={!!error} gap={8}>
       <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{error ? t(error) : ""}</p>
     </Reveal>
   );

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { formatUnitCost, createTranslator, applyLanguage, parseAmount, parseQuantity, parseRate, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatQuantity, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
+import { dateLocale, formatPercent, formatUnitCost, createTranslator, applyLanguage, parseAmount, parseQuantity, parseRate, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatQuantity, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
 
 test("Arabic is the default; ar, syr and ku are right to left, en left to right", () => {
   assert.equal(DEFAULT_LANGUAGE, "ar");
@@ -153,4 +153,16 @@ test("parseRate accepts Western, Arabic and Kurdish/Persian digits, separators a
   assert.equal(parseRate("-1310"), null);
   assert.equal(parseRate("1e3"), null);
   assert.equal(parseRate(""), null);
+});
+
+test("dateLocale never falls back to English for RTL languages and formatPercent uses Western digits", () => {
+  for (const lang of ["ar", "ku", "syr"] as const) {
+    assert.ok(!dateLocale(lang).startsWith("en"), `${lang}: dateLocale must stay RTL, got ${dateLocale(lang)}`);
+    const out = formatDateTime(new Date("2026-12-13T20:16:00Z"), lang, "UTC", { weekday: "short", month: "short", day: "numeric" });
+    assert.doesNotMatch(out, /\b(Sun|Mon|Tue|Wed|Thu|Fri|Sat|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/, `${lang}: no English weekday/month fallback (${out})`);
+  }
+  assert.equal(formatPercent(0.25, "en"), "25%");
+  for (const lang of ["ar", "ku", "syr"] as const) {
+    assert.doesNotMatch(formatPercent(0.42, lang), /[٠-٩۰-۹]/, `${lang}: percent uses Western digits`);
+  }
 });

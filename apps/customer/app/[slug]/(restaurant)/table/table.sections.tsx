@@ -5,14 +5,14 @@
 // wish). Props in, callbacks out; no data access.
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { Armchair, Ban, Check, ChevronRight, Clock, Gift, Lock, LogOut, QrCode as QrIcon, Receipt, UserPlus, Wallet, X } from "lucide-react";
+import { Armchair, Check, ChevronRight, Clock, Gift, Lock, LogOut, MessageCircle, QrCode as QrIcon, Receipt, UserPlus, Wallet, X } from "lucide-react";
 import { Input } from "@fasolya/ui/components/Input";
 import { Button } from "../../../ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
 import { Choice } from "@fasolya/ui/components/Choice";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { useReduceMotion } from "@fasolya/ui/reduce-motion";
 import { Icon } from "@fasolya/ui/components/Icon";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { QrCode } from "@fasolya/ui/components/QrCode";
 import type { Language } from "@fasolya/ui/i18n";
 import type { Person, PayMethod } from "@fasolya/services/customer";
@@ -179,7 +179,7 @@ export function LeaveRow({ t, s }: { t: T; s: TableState }) {
         <Icon icon={UserPlus} size={16} /><span className={ui.grow}>{t("invite")}</span>
       </button>}
       <button type="button" className={`${styles.link} ${styles.red} ${s.inviteLink ? "" : styles.first}`} data-help="leave" onClick={() => s.openWin("leave")}>
-        <Icon icon={LogOut} size={16} /><span className={ui.grow}>{t("leave_table")}</span>
+        <Icon icon={LogOut} size={16} flip /><span className={ui.grow}>{t("leave_table")}</span>
       </button>
     </div>
   );
@@ -191,7 +191,7 @@ export function GiftCard({ t, lang, s }: P) {
   if (!s.giftReady) return (
     <div className={`${ui.inset} ${styles.gift}`} aria-busy="true">
       <div className={styles.gtop}><span className={styles.gic}><Icon icon={Gift} size={18} /></span>
-        <div className={ui.grow}><span className={ui.sub}>{t("loading")}</span></div></div>
+        <div className={`${ui.grow} ${ui.skelLines}`}><Skeleton width={120} height={14} radius={4} /><Skeleton width={180} height={12} radius={4} /></div></div>
     </div>
   );
   return (
@@ -229,15 +229,19 @@ export function Wishes({ t, lang, s }: P) {
       <div className={`${ui.inset} ${ui.list} ${styles.cards}`}>
         {s.wishes.length ? s.wishes.map((w) => {
           const d = s.o.dishes.find((x) => x.id === w.idProduct);
+          const photo = d?.photos[0] ? s.o.photos[d.photos[0]] : undefined;
           return (
             <div key={w.id} className={ui.row}>
-              <span className={styles.ph}>{word(d?.name, lang).slice(0, 1)}</span>
+              <span className={styles.ph}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload */}
+                {photo ? <img src={photo} alt="" /> : word(d?.name, lang).slice(0, 1)}
+              </span>
               <div className={ui.grow}>{w.table ? t("wisher", { name: w.nickname, table: w.table }) : w.nickname}
                 <div className={ui.sub}>{t("wishes_for", { dish: word(d?.name, lang) })}{d ? ` · ${money(d.price, money0(s), lang)}` : ""}</div></div>
               <Button data-help="gift-it" onClick={() => s.openWin({ gift: w })}>{t("gift_it")}</Button>
             </div>
           );
-        }) : <div className={ui.row}><span className={ui.sub}>{t("no_wishes")}</span></div>}
+        }) : <div className={`${ui.row} ${styles.emptyCard}`}><span className={ui.sub}>{t("no_wishes")}</span></div>}
       </div>
     </>
   );
@@ -266,8 +270,9 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
       <div className={`${ui.inset} ${ui.list} ${styles.cards}`}>
         {s.people.length ? s.people.map((p) => {
           const st = state(s, p), c = s.chatOf(p.idJoin);
+          const picked = large && !!c && s.chat?.id === c.id;
           return (
-            <div key={p.idJoin} className={`${ui.row} ${styles.person} ${st === "declined" ? styles.off : ""} ${large && c && s.chat?.id === c.id ? ui.sel : ""}`}>
+            <div key={p.idJoin} className={`${ui.row} ${styles.person} ${st === "declined" ? styles.off : ""} ${picked ? `${ui.sel} ${styles.selCard}` : ""}`}>
               <span className={styles.av}>{p.nickname.slice(0, 1)}</span>
               <div className={ui.grow}>{p.nickname}
                 <div className={`${ui.sub} ${styles.state}`}>{p.table ? <>{t("table_n", { n: p.table })} · </> : null}<i className={`${styles.dot} ${DOT[st]}`} />{t(`state.${st}`)}</div></div>
@@ -281,7 +286,7 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
               </span>
             </div>
           );
-        }) : <div className={ui.row}><span className={ui.sub}>{t("no_people")}</span></div>}
+        }) : <div className={`${ui.row} ${styles.emptyCard}`}><span className={ui.sub}>{t("no_people")}</span></div>}
       </div>
       <p className={ui.note}>{t("chat_note")}</p>
     </>
@@ -325,7 +330,7 @@ export function ChatPane({ t, lang, s }: P) {
   }, [first, older, showOlder]);
   if (!c || c.status !== "accepted")
     return <><div className={ui.head}><div className={ui.sub}>{s.o.place?.name}</div><b>{t("chat")}</b></div>
-      <div className={ui.lines}><Empty icon={Ban} title={t("no_chat.title")} line={t("no_chat.line")} /></div></>;
+      <div className={ui.lines}><Empty icon={MessageCircle} title={t("no_chat.title")} line={t("no_chat.line")} /></div></>;
   return (
     <>
       <div className={styles.chatHead}>
@@ -346,12 +351,12 @@ export function ChatPane({ t, lang, s }: P) {
             {/* above the first message: placeholders while older ones wait, then the chat's start, so nothing more is looked for */}
             {s.older ? <Loading t={t} count={1} /> : <p className={`${ui.sub} ${styles.chatStart}`}>{t("chat_start", { name: c.nickname })}</p>}
             {s.messages.map((m) => (
-              <div key={m.id} data-message={m.id} className={`${styles.bub} ${m.mine ? styles.me : styles.them}`}>{m.body === null ? <span className={styles.lockedText}>{t("lock.elsewhere")}</span> : <span>{m.body}</span>}<em>{clock(m.at, lang)}</em></div>
+              <div key={m.id} data-message={m.id} className={`${styles.bub} ${m.mine ? styles.me : styles.them}`}>{m.body === null ? <span className={styles.lockedText}>{t("lock.elsewhere")}</span> : <span dir="auto">{m.body}</span>}<em>{clock(m.at, lang)}</em></div>
             ))}
           </> : <p className={ui.sub}>{t("say_hello", { name: c.nickname })}</p>}
       </div>
       <form className={styles.compose} onSubmit={(e) => { e.preventDefault(); void s.send(); }}>
-        <input value={s.draft} maxLength={1000} placeholder={t("message_to", { name: c.nickname })} onChange={(e) => s.setDraft(e.target.value)} />
+        <input dir="auto" value={s.draft} maxLength={1000} placeholder={t("message_to", { name: c.nickname })} onChange={(e) => s.setDraft(e.target.value)} />
         <Button type="submit" variant="primary" data-help="send" disabled={!s.draft.trim()} loading={s.busy}>{t("send")}</Button>
       </form>
     </>
@@ -361,16 +366,19 @@ export function ChatPane({ t, lang, s }: P) {
 export function TableWindows({ t, lang, s }: P) {
   const p = s.o.place;
   const gift = s.win && typeof s.win === "object" ? s.win.gift : null;
-  const d = gift ? s.o.dishes.find((x) => x.id === gift.idProduct) : null;
+  const shownGift = useLast(gift);
+  const d = shownGift ? s.o.dishes.find((x) => x.id === shownGift.idProduct) : null;
   // slides in, never pops; a provider's failure names the one chosen ("Qi Card didn't answer"), never always ZainCash
-  const err = <Reveal show={!!s.winError}><p className={ui.err} role="alert">{s.winError ? t(s.winError, { provider: PAY_NAME[s.payMethod ?? "zaincash"] }) : ""}</p></Reveal>;
+  const err = <Reveal show={!!s.winError}><p className={`${ui.err} ${ui.flush}`} role="alert">{s.winError ? t(s.winError, { provider: PAY_NAME[s.payMethod ?? "zaincash"] }) : ""}</p></Reveal>;
   return (
     <>
-      <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={X} tone="danger" context={tableName(t, s.seat?.place)} closeLabel={t("close")} help={null}
+      <Modal open={s.win === "leave"} onClose={s.closeWin} title={t("leave_q")} icon={LogOut} tone="danger" context={tableName(t, s.seat?.place)} closeLabel={t("close")} help={null}
         footer={<><Button touch data-help="obvious" onClick={s.closeWin}>{t("stay")}</Button>
           <Button touch variant="danger" data-help="leave" loading={s.busy} onClick={() => void s.leave()}>{t("leave_table")}</Button></>}>
-        <ol className={ui.steps}><li>{t("leave.1")}</li><li>{t("leave.2")}</li><li>{t("leave.3")}</li></ol>
-        {err}
+        <div className={ui.form}>
+          <ol className={ui.steps}><li>{t("leave.1")}</li><li>{t("leave.2")}</li><li>{t("leave.3")}</li></ol>
+          {err}
+        </div>
       </Modal>
       {/* Pay online: three choices (owner, 2026-12-13): all that is left, my dishes, or an amount I type; the way to pay when the
           place has more than one (0299); then that provider's page */}
@@ -414,38 +422,44 @@ export function TableWindows({ t, lang, s }: P) {
       </Modal>
       <Modal open={s.win === "invite"} onClose={s.closeWin} title={t("invite")} icon={QrIcon} context={tableName(t, s.seat?.place)} closeLabel={t("close")} help={null}
         footer={<Button touch variant="primary" data-help="obvious" onClick={() => s.copyInvite()}>{t("copy_link")}</Button>}>
-        <div className={styles.qr}>{s.inviteLink && <QrCode text={s.inviteLink} label={t("invite_qr")} size={220} />}</div>
-        <ol className={ui.steps}><li>{t("invite.1")}</li><li>{t("invite.2")}</li></ol>
+        <div className={ui.form}>
+          <div className={styles.qr}>{s.inviteLink && <QrCode text={s.inviteLink} label={t("invite_qr")} size={220} />}</div>
+          <ol className={ui.steps}><li>{t("invite.1")}</li><li>{t("invite.2")}</li></ol>
+        </div>
       </Modal>
       <Modal open={s.win === "wish"} onClose={s.closeWin} title={t("make_wish")} icon={Gift} context={tableName(t, s.seat?.place)} closeLabel={t("close")} help={null} wide
         footer={<><Button touch data-help="obvious" onClick={s.closeWin}>{t("cancel")}</Button>
           <Button touch variant="primary" data-help="wish-ok" disabled={s.wishPick === null} loading={s.busy} onClick={() => void s.makeWish()}>{t("wish_for_it")}</Button></>}>
-        <p className={ui.sub}>{t("wish_line")}</p>
-        <div className={styles.wishgrid}>
-          {s.o.dishes.filter((x) => x.available).map((x) => (
-            <button key={x.id} type="button" className={`${styles.wishpick} ${s.wishPick === x.id ? styles.sel : ""}`} data-help="wish-pick" onClick={() => s.setWishPick(x.id)}>
-              <span className={styles.wishph}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload */}
-                {x.photos[0] && s.o.photos[x.photos[0]] ? <img src={s.o.photos[x.photos[0]]} alt="" /> : word(x.name, lang).slice(0, 1)}
-              </span>
-              <b>{word(x.name, lang)}</b>{p && <em>{money(x.price, p.currency, lang)}</em>}
-            </button>
-          ))}
+        <div className={ui.form}>
+          <p className={`${ui.sub} ${ui.flush}`}>{t("wish_line")}</p>
+          <div className={styles.wishgrid}>
+            {s.o.dishes.filter((x) => x.available).map((x) => (
+              <button key={x.id} type="button" className={`${styles.wishpick} ${s.wishPick === x.id ? styles.sel : ""}`} data-help="wish-pick" onClick={() => s.setWishPick(x.id)}>
+                <span className={styles.wishph}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a photo already made small on upload */}
+                  {x.photos[0] && s.o.photos[x.photos[0]] ? <img src={s.o.photos[x.photos[0]]} alt="" /> : word(x.name, lang).slice(0, 1)}
+                </span>
+                <b>{word(x.name, lang)}</b>{p && <em>{money(x.price, p.currency, lang)}</em>}
+              </button>
+            ))}
+          </div>
+          {err}
         </div>
-        {err}
       </Modal>
-      <Modal open={!!gift} onClose={s.closeWin} title={t("gift_q", { dish: word(d?.name, lang), name: gift?.nickname ?? "" })} icon={Gift}
+      <Modal open={!!gift} onClose={s.closeWin} title={t("gift_q", { dish: word(d?.name, lang), name: shownGift?.nickname ?? "" })} icon={Gift}
         context={s.seat?.place ? tableName(t, s.seat.place) : t("gift_context")} closeLabel={t("close")} help={null}
         footer={<><Button touch data-help="obvious" onClick={s.closeWin}>{t("not_now")}</Button>
           <Button touch variant="primary" data-help="gift-it" loading={s.busy} onClick={() => gift && void s.gift(gift)}>{t("gift_it")}</Button></>}>
-        <ol className={ui.steps}>
-          {/* a bill with no table (from a booking, say) gets the lines without one, never "table ." */}
-          <li>{s.seat?.place ? t("gift.1", { price: d && p ? money(d.price, p.currency, lang) : "", table: s.seat.place })
-            : t("gift.1_nt", { price: d && p ? money(d.price, p.currency, lang) : "" })}</li>
-          <li>{gift?.table ? t("gift.2", { table: gift.table }) : t("gift.2_nt", { name: gift?.nickname ?? "" })}</li>
-          <li>{s.seat?.place ? t("gift.3", { name: gift?.nickname ?? "", table: s.seat.place }) : t("gift.3_nt", { name: gift?.nickname ?? "" })}</li>
-        </ol>
-        {err}
+        <div className={ui.form}>
+          <ol className={ui.steps}>
+            {/* a bill with no table (from a booking, say) gets the lines without one, never "table ." */}
+            <li>{s.seat?.place ? t("gift.1", { price: d && p ? money(d.price, p.currency, lang) : "", table: s.seat.place })
+              : t("gift.1_nt", { price: d && p ? money(d.price, p.currency, lang) : "" })}</li>
+            <li>{shownGift?.table ? t("gift.2", { table: shownGift.table }) : t("gift.2_nt", { name: shownGift?.nickname ?? "" })}</li>
+            <li>{s.seat?.place ? t("gift.3", { name: shownGift?.nickname ?? "", table: s.seat.place }) : t("gift.3_nt", { name: shownGift?.nickname ?? "" })}</li>
+          </ol>
+          {err}
+        </div>
       </Modal>
     </>
   );

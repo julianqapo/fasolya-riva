@@ -29,7 +29,7 @@ export function OnlineOrdersPhone({ t, language, rtl, s }: ViewProps) {
             : <ApprovedDetail t={t} language={language} s={s} touch back={{ rtl }} />)
           : level === 0
           ? <div className={`${styles.listArea} ${styles.phoneArea}`}><div className={styles.listGroups}><ConflictCards t={t} language={language} s={s} touch />
-              <OrderList t={t} language={language} s={s} rtl={rtl} chosen={null} /></div></div>
+              <OrderList t={t} language={language} s={s} rtl={rtl} chosen={null} touch /></div></div>
           : <OrderDetail t={t} language={language} s={s} touch o={o} back={{ rtl }} />}
       </m.div>
       <RejectModal t={t} s={s} touch />

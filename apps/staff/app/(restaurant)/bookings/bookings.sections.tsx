@@ -13,7 +13,7 @@ import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { ListRow } from "@fasolya/ui/components/ListRow";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
@@ -47,7 +47,7 @@ export function DayStrip({ t, s }: Pick<P, "t" | "s">) {
 /** + Booking: small, at the end of the top bar (the phone: under the large title). */
 export function AddBooking({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
   return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="booking-add" onClick={(e) => s.open({ kind: "booking", booking: null }, e.currentTarget.getBoundingClientRect())}>
-    <Icon icon={Plus} />{t("add_short")}</Button>;
+    <Icon icon={Plus} size={touch ? 18 : 14} />{t("add_short")}</Button>;
 }
 
 const columns = (t: T): Column[] => [{ id: "when", label: t("col.time"), sortable: true }, { id: "name", label: t("col.name"), sortable: true },
@@ -73,7 +73,7 @@ export function BookingTable({ t, language, s }: Omit<P, "touch">) {
         <tr key={b.id} className={faded(b)} data-help="booking" aria-selected={s.current?.id === b.id} tabIndex={0} onClick={() => s.pick(b.id)}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(b.id); } }}>
           <td className="numeric"><b className={styles.cellName}>{dayTime(b.at, language, s.day)}</b></td>
-          <td>{isolate(who(t, b))}{b.name && b.phone && <div className={styles.subCell} dir="ltr">{b.phone}</div>}</td>
+          <td>{isolate(who(t, b))}{b.name && b.phone && <div className={styles.subCell}><bdi dir="ltr">{b.phone}</bdi></div>}</td>
           <td>{b.placeNumber === null ? <span className={styles.subCell}>{t("not_chosen")}</span> : t("table_n", { n: formatNumber(b.placeNumber, language) })}</td>
           <td className={`numeric ${styles.r}`}>{b.people === null ? "—" : formatNumber(b.people, language)}</td>
           <td><span className={styles.badges}><Badges t={t} b={b} /></span></td>
@@ -138,7 +138,7 @@ export function BookingDetail({ t, language, s, touch, back }: P & { back?: { rt
       <div className={styles.lines}>
         {line(t("col.people"), b.people === null ? "—" : formatNumber(b.people, language))}
         {line(t("col.table"), b.placeNumber === null ? t("on_the_day") : t("table_n", { n: formatNumber(b.placeNumber, language) }))}
-        {line(t("phone"), b.phone ? <span dir="ltr">{b.phone}</span> : "—")}
+        {line(t("phone"), b.phone ? <bdi dir="ltr">{b.phone}</bdi> : "—")}
         {line(t("deposit"), b.deposit > 0 ? money(b.deposit) : t("none"))}
         {b.note && <div className={styles.line}><span className={styles.subCell}>{isolate(b.note)}</span></div>}
       </div>
@@ -177,11 +177,15 @@ function Tables({ t, language, s, none, noneKey = "on_the_day" }: Pick<P, "t" | 
 export function BookingWindows({ t, language, s, touch }: P) {
   const w = s.win;
   const bw = w?.kind === "booking" ? w : null;
+  const bwShow = useLast(bw);
+  const depShow = useLast(w?.kind === "deposit" ? w : null);
+  const arrShow = useLast(w?.kind === "arrived" ? w : null);
+  const canShow = useLast(w?.kind === "cancel" ? w : null);
   return (
     <>
-      <Modal frozen={s.frozen} help={null} open={!!bw} onClose={s.close} title={bw?.booking ? t("edit_title") : t("new_title")} icon={CalendarPlus} context={t("title")} closeLabel={t("close")}
+      <Modal frozen={s.frozen} help={null} open={!!bw} onClose={s.close} title={bwShow?.booking ? t("edit_title") : t("new_title")} icon={CalendarPlus} context={t("title")} closeLabel={t("close")}
         origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveBooking()}>{t(bw?.booking ? "save" : "book_it")}</Button>}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveBooking()}>{t(bwShow?.booking ? "save" : "book_it")}</Button>}>
         <div className={styles.form}>
           <div className={styles.pair}>
             <Input label={t("date")} type="date" touch={touch} value={s.form.date} onChange={(e) => s.setForm("date", e.target.value)} />
@@ -203,7 +207,7 @@ export function BookingWindows({ t, language, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal frozen={s.frozen} help={null} open={w?.kind === "deposit"} onClose={s.close} title={t("deposit")} icon={Wallet} context={w?.booking ? who(t, w.booking) : t("title")} closeLabel={t("close")}
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "deposit"} onClose={s.close} title={t("deposit")} icon={Wallet} context={depShow?.booking ? who(t, depShow.booking) : t("title")} closeLabel={t("close")}
         origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="deposit-save" onClick={() => void s.saveDeposit()}>{t("take_deposit")}</Button>}>
         {s.base && (
@@ -220,25 +224,25 @@ export function BookingWindows({ t, language, s, touch }: P) {
         )}
       </Modal>
 
-      <Modal frozen={s.frozen} help={null} open={w?.kind === "arrived"} onClose={s.close} title={t("arrived_title")} icon={Armchair} context={w?.booking ? who(t, w.booking) : t("title")} closeLabel={t("close")}
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "arrived"} onClose={s.close} title={t("arrived_title")} icon={Armchair} context={arrShow?.booking ? who(t, arrShow.booking) : t("title")} closeLabel={t("close")}
         origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="arrived-save" onClick={() => void s.saveArrived()}>{t("seat_them")}</Button>}>
         <div className={styles.form}>
           <span className={styles.label}>{t("seat_at")}</span>
-          <Tables t={t} language={language} s={s} none={w?.kind === "arrived" && w.booking.idPlace === null} noneKey="no_table" />
-          <p className={styles.hint}>{t(w?.kind === "arrived" && w.booking.idPlace === null ? "arrived_hint_none" : "arrived_hint")}</p>
+          <Tables t={t} language={language} s={s} none={arrShow?.booking.idPlace === null} noneKey="no_table" />
+          <p className={styles.hint}>{t(arrShow?.booking.idPlace === null ? "arrived_hint_none" : "arrived_hint")}</p>
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
 
-      <Modal frozen={s.frozen} help={null} open={w?.kind === "cancel"} onClose={s.close} tone="danger" title={t("cancel_title")} icon={Ban} context={w?.booking ? who(t, w.booking) : t("title")} closeLabel={t("close")}
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "cancel"} onClose={s.close} tone="danger" title={t("cancel_title")} icon={Ban} context={canShow?.booking ? who(t, canShow.booking) : t("title")} closeLabel={t("close")}
         origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="cancel-save" onClick={() => void s.saveCancel()}>{t("cancel_title")}</Button>}>
         <div className={styles.form}>
           <Choice label={t("what_happened")} value={s.form.status} data-help="cancel-kind" touch={touch} fill onPick={(v) => s.setForm("status", v)}
             options={[{ id: "cancelled", label: t("status.cancelled") }, { id: "no_show", label: t("status.no_show") }]} />
           <Input label={t("note")} touch={touch} maxLength={500} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />
-          {w?.kind === "cancel" && w.booking.billOpen && <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("cancel_deposit")}</p>}
+          {canShow?.booking.billOpen && <p className={styles.warn}><Icon icon={TriangleAlert} size={18} />{t("cancel_deposit")}</p>}
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

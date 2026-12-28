@@ -16,13 +16,17 @@ const move = { duration: duration.base / 1000, ease: easing.inOut };
 
 export function Reveal({ show, gap = 0, className, children }: { show: boolean; gap?: number; className?: string; children: ReactNode }) {
   const reduce = useReduceMotion();
+  // overflow stays hidden while opening/closing so height clips cleanly, then relaxes to visible at rest so focus rings
+  // and --elev-1 shadows on revealed inputs/buttons are never sliced off (STRICT SCREEN RULES 14, 26)
+  const [settled, setSettled] = useState(show);
   const closed = reduce ? { opacity: 0 } : { opacity: 0, height: 0, marginTop: -gap };
   const open = reduce ? { opacity: 1 } : { opacity: 1, height: "auto", marginTop: 0 };
   return (
-    <AnimatePresence initial={false}>
+    <AnimatePresence initial={false} onExitComplete={() => setSettled(false)}>
       {show && (
-        <m.div key="reveal" className={className} style={{ overflow: "hidden", flexShrink: 0 }}
-          initial={closed} animate={open} exit={closed} transition={reduce ? { duration: 0.12 } : move}>
+        <m.div key="reveal" className={className} style={{ overflow: settled ? "visible" : "hidden", flexShrink: 0 }}
+          initial={closed} animate={open} exit={closed} transition={reduce ? { duration: 0.12 } : move}
+          onAnimationStart={() => setSettled(false)} onAnimationComplete={() => setSettled(true)}>
           {children}
         </m.div>
       )}

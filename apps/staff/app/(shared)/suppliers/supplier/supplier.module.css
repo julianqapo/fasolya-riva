@@ -62,6 +62,7 @@
   border-inline-start: 3px solid transparent; background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .insetRow:active { transform: scale(0.99); }
+@media (hover: hover) { .insetRow:hover { background: var(--bg-canvas); } .insetRow.sel:hover { background: var(--accent-primary-tint); } }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.row_overdue { border-inline-start-color: var(--accent-highlight); background: color-mix(in srgb, var(--accent-highlight-tint) 60%, transparent); }
 .insetRow.row_paid { border-inline-start-color: var(--accent-secondary); }
@@ -77,7 +78,7 @@
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .headLine { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 .back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
-.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 16px 16px; }
+.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 16px 24px; }
 .list { display: grid; gap: 8px; }
 .list > * { min-width: 0; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr)); gap: 8px; }
@@ -137,9 +138,12 @@
 @container (min-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 48px; padding: 8px 16px; border-radius: 10px;
   border: 1px solid var(--border-hairline); background: var(--bg-card); color: var(--text-primary); font: inherit; text-align: start; cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .pick:hover { background: var(--bg-canvas); } }
 .exact { min-height: 32px; padding-inline: 12px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
-  color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
+  color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .exact:hover { background: var(--accent-primary-tint); } }
 .exact:active { transform: scale(0.96); }
 .exact:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 
@@ -168,7 +172,7 @@
 .paper { display: grid; gap: 12px; min-width: 0; }
 /* the field that adds lines stays in view while the lines scroll under it */
 .finder { position: sticky; top: -16px; z-index: 2; margin-top: -4px; padding-block: 4px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 8px;
-  background: var(--bg-card); }
+  border-bottom: 1px solid var(--border-hairline); background: var(--bg-card); }
 @media (width < 768px) { .finder { position: static; margin-top: 0; } }
 .searchField { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
 .searchField > :last-child { flex: 1; min-width: 0; }
@@ -186,7 +190,7 @@
 .lineHead .name { flex: 1; min-width: 0; }
 .lineNum { flex: none; min-width: 24px; height: 24px; padding-inline: 8px; border-radius: 12px; display: grid; place-items: center; font-size: 12px;
   font-weight: 600; background: var(--bg-canvas); color: var(--text-secondary); }
-.newTag { flex: 1; font-size: 13px; font-weight: 600; color: var(--accent-primary); }
+.newTag { flex: 1; font-size: 13px; font-weight: 600; color: var(--accent-primary-text); }
 /* two fields to a row when the window is wide enough, one column on very narrow phones so date/barcode never crush */
 .lineNew, .lineFields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 @container (min-width: 440px) {
@@ -197,8 +201,9 @@
   .lineNew { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
   .lineNew > :first-child { grid-column: auto; }
 }
-.inScan { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--accent-primary);
-  cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
+.inScan { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--accent-primary-text);
+  cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .inScan:hover { background: var(--accent-primary-tint); } }
 .inScan:active { transform: scale(0.92); }
 .inScan:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .paperSum { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 4px 4px 0; font-size: 13px; color: var(--text-secondary); }

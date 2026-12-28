@@ -21,7 +21,7 @@ import { Input } from "@fasolya/ui/components/Input";
 import { PasswordRules } from "@fasolya/ui/components/PasswordRules";
 import { ProgressBar } from "@fasolya/ui/components/ProgressBar";
 import { ListRow } from "@fasolya/ui/components/ListRow";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
@@ -58,7 +58,7 @@ const rateText = (t: T, language: Language, s: SettingsState, c: SettingsCurrenc
 /** + Currency: small, at the end of the top bar (the phone: under the large title). */
 export function AddCurrency({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
   return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="currency-add" disabled={s.loading}
-    onClick={(e) => s.open({ kind: "currency", currency: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} />{t("add_short")}</Button>;
+    onClick={(e) => s.open({ kind: "currency", currency: null }, e.currentTarget.getBoundingClientRect())}><Icon icon={Plus} size={touch ? 18 : 14} />{t("add_short")}</Button>;
 }
 
 const columns = (t: T): Column[] => [{ id: "code", label: t("col.currency"), sortable: true }, { id: "symbol", label: t("col.symbol"), sortable: true },
@@ -80,7 +80,7 @@ export function CurrencyTable({ t, language, s }: Omit<P, "touch">) {
       {s.list.map((c) => (
         <tr key={c.id} className={c.isActive ? "" : styles.faded} data-help="currency" aria-selected={s.current?.id === c.id} tabIndex={0}
           onClick={() => s.pick(c.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(c.id); } }}>
-          <td><b className={styles.cellName} dir="ltr">{c.code}</b></td>
+          <td><b className={styles.cellName}><bdi dir="ltr">{c.code}</bdi></b></td>
           <td>{isolate(c.symbol)}</td>
           <td className={`numeric ${styles.r}`}>{rateText(t, language, s, c)}</td>
           <td className={styles.r}>{badge(t, c)}</td>
@@ -107,7 +107,7 @@ export function CurrencyList({ t, language, s, rtl, chosen = true }: Omit<P, "to
             <ListRow key={c.id} index={i}>
               <button type="button" className={`${styles.insetRow} ${chosen && s.current?.id === c.id ? styles.sel : ""} ${c.isActive ? "" : styles.faded}`}
                 data-help="currency" aria-pressed={chosen ? s.current?.id === c.id : undefined} onClick={() => s.pick(c.id)}>
-                <span className={styles.rowText}><b className={styles.cellName} dir="ltr">{c.symbol === c.code ? c.code : `${c.code} ${c.symbol}`}</b>
+                <span className={styles.rowText}><b className={styles.cellName}><bdi dir="ltr">{c.symbol === c.code ? c.code : `${c.code} ${c.symbol}`}</bdi></b>
                   <span className={styles.subCell}>{c.isBase ? t("all_totals", { code: c.code }) : rateText(t, language, s, c)}</span></span>
                 {badge(t, c)}
                 <span className={styles.chev}><Icon icon={Next} size={16} /></span>
@@ -151,7 +151,7 @@ export function CurrencyDetail({ t, language, s, touch, back }: P & { back?: { r
         {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
         <span className={styles.headSub}>{t(c.isBase ? "state.base" : c.isActive ? "state.on" : "state.off")}</span>
         {/* a symbol the same as its code is said once: "IQD", never "IQD IQD" */}
-        <b className={styles.headTitle} dir="ltr">{c.symbol === c.code ? c.code : `${c.code} ${c.symbol}`}</b>
+        <b className={styles.headTitle}><bdi dir="ltr">{c.symbol === c.code ? c.code : `${c.code} ${c.symbol}`}</bdi></b>
       </div>
       <div className={styles.lines}>
         <div className={styles.line}><span className={styles.key}>{t("col.symbol")}</span><b>{isolate(c.symbol)}</b></div>   {/* isolated: "CA$" read as "$CA" in Arabic */}
@@ -183,24 +183,27 @@ export function SettingsWindows({ t, s, touch }: P) {
   const cw = w?.kind === "currency" ? w : null;
   const rw = w?.kind === "rate" ? w : null;
   const xw = w?.kind === "remove" ? w : null;
+  const cwShow = useLast(cw);
+  const rwShow = useLast(rw);
+  const xwShow = useLast(xw);
   const base = s.base?.code ?? "";
   return (
     <>
-      <Modal help={null} open={!!cw} onClose={s.close} title={cw?.currency ? t("edit_title", { code: cw.currency.code }) : t("add_currency")} icon={Coins} context={t("title")}
+      <Modal help={null} open={!!cw} onClose={s.close} title={cwShow?.currency ? t("edit_title", { code: cwShow.currency.code }) : t("add_currency")} icon={Coins} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveCurrency()}>
-          {t(cw?.currency ? "save" : "add_currency")}</Button>}>
+          {t(cwShow?.currency ? "save" : "add_currency")}</Button>}>
         <div className={styles.form}>
           <div className={styles.pair}>
             <Input label={t("field.code")} touch={touch} dir="ltr" maxLength={3} autoCapitalize="characters" value={s.form.code} onChange={(e) => s.setForm("code", e.target.value)} />
             <Input label={t("field.symbol")} touch={touch} maxLength={10} value={s.form.symbol} onChange={(e) => s.setForm("symbol", e.target.value)} />
           </div>
-          {cw?.currency && <p className={styles.hint}>{t("field.locked_hint")}</p>}
+          {cwShow?.currency && <p className={styles.hint}>{t("field.locked_hint")}</p>}
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>
 
-      <Modal help={null} open={!!xw} onClose={s.close} tone="danger" title={xw ? t("remove_title", { code: xw.currency.code }) : ""} icon={Trash2} context={t("title")}
+      <Modal help={null} open={!!xw} onClose={s.close} tone="danger" title={xwShow ? t("remove_title", { code: xwShow.currency.code }) : ""} icon={Trash2} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="currency-delete-confirm" onClick={() => void s.saveCurrency()}>
           <Icon icon={Trash2} />{t("remove")}</Button>}>
@@ -210,14 +213,14 @@ export function SettingsWindows({ t, s, touch }: P) {
         </div>
       </Modal>
 
-      <Modal help={null} open={!!rw} onClose={s.close} title={t("rate_title", { code: rw?.currency.code ?? "" })} icon={ArrowLeftRight} context={t("title")}
+      <Modal help={null} open={!!rw} onClose={s.close} title={t("rate_title", { code: rwShow?.currency.code ?? "" })} icon={ArrowLeftRight} context={t("title")}
         closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveRate()}>{t("save_rate")}</Button>}>
-        {rw && (
+        {rwShow && (
           <div className={styles.form}>
             <Choice label={t("rate_way")} value={s.form.direction} data-help="rate-way" touch={touch} fill onPick={(v) => s.setForm("direction", v)}
-              options={[{ id: "base_per_unit", label: t("rate_q", { a: rw.currency.code, b: base }) }, { id: "units_per_base", label: t("rate_q", { a: base, b: rw.currency.code }) }]} />
-            <Input label={t("rate_value", { b: s.form.direction === "base_per_unit" ? base : rw.currency.code })} touch={touch} inputMode="decimal" dir="ltr"
+              options={[{ id: "base_per_unit", label: t("rate_q", { a: rwShow.currency.code, b: base }) }, { id: "units_per_base", label: t("rate_q", { a: base, b: rwShow.currency.code }) }]} />
+            <Input label={t("rate_value", { b: s.form.direction === "base_per_unit" ? base : rwShow.currency.code })} touch={touch} inputMode="decimal" dir="ltr"
               value={s.form.rate} onChange={(e) => s.setForm("rate", e.target.value)} />
             <p className={styles.hint}>{t("rate_hint")}</p>
             <Problem t={t} code={s.problem} />
@@ -303,7 +306,7 @@ export function GeneralPart({ t, language, s, touch }: P) {
         {s.slug && <Card icon={Link2} title={t("link.title")} lines={[[t("link.name"), isolate(s.slug)]]}
           extra={<>
             <span className={styles.cardLink}><span>{t("link.customers")}</span>
-              <b dir="ltr">go.fasolya.com/<wbr />{s.slug}</b></span>
+              <b><bdi dir="ltr">go.fasolya.com/<wbr />{s.slug}</bdi></b></span>
             {s.biz.inSearch !== null && <Switch on={s.biz.inSearch} label={t("link.search")} touch={touch} disabled={s.listing}
               onChange={(on) => void s.setInSearch(on)} className={styles.searchRow} viewOnlyOk data-help="link-search" />}
           </>}>
@@ -331,7 +334,7 @@ export function PaymentsPart({ t, language, s, touch }: P) {
     <div className={styles.partBody}>
       <div className={styles.cards}>
         {order.map((p) => (
-          <m.div key={p} layout="position" transition={reduce ? { duration: 0 } : { duration: duration.base / 1000, ease: easing.inOut }}>
+          <m.div key={p} className={styles.cardWrap} layout="position" transition={reduce ? { duration: 0 } : { duration: duration.base / 1000, ease: easing.inOut }}>
             <ProviderCard provider={p} t={t} language={language} s={s} touch={touch} />
           </m.div>))}
       </div>
@@ -468,8 +471,8 @@ function ProviderCard({ provider, t, language, s, touch }: P & { provider: Payme
       extra={<>
         {/* under their label, as the link: an id is one long word, and the check's answer and time share no line well */}
         {Object.keys(PAY_FIELDS[provider]).map((k) => (
-          <span key={k} className={styles.cardLink}><span>{t(`pay.f.${k}`)}</span><b dir="ltr">{g.settings[k] || "—"}</b></span>))}
-        <span className={styles.cardLink}><span>{t(`pay.${provider}.secret`)}</span><b dir="ltr">{isolate(`••••${g.secretLast4}`)}</b></span>
+          <span key={k} className={styles.cardLink}><span>{t(`pay.f.${k}`)}</span><b><bdi dir="ltr">{g.settings[k] || "—"}</bdi></b></span>))}
+        <span className={styles.cardLink}><span>{t(`pay.${provider}.secret`)}</span><b><bdi dir="ltr">{`••••${g.secretLast4}`}</bdi></b></span>
         <span className={styles.cardLink}><span>{t("pay.checked")}</span>
           <b>{g.checkedAt ? t(g.checkPassed ? "pay.passed" : "pay.refused", { date: when(g.checkedAt, language) }) : "—"}</b></span>
         <Switch on={g.enabled} label={t("pay.online", { name })} touch={touch} disabled={s.paySwitching !== null || (!g.enabled && !g.checkPassed)}
@@ -498,12 +501,14 @@ export function BusinessWindows({ t, language, s, touch }: P) {
           ) : (
             <>
               <Input label={t("location.city_search")} touch={touch} value={s.loc.search} onChange={(e) => s.setLoc("search", e.target.value)} />
-              <div className={styles.cityList}>
-                {s.cities.map((c) => (
-                  <button key={c.id} type="button" className={styles.cityRow} data-help="city-pick" onClick={() => s.setLoc("city", c)}>
-                    <b>{cityName(c, language)}</b>{c.province && <span className={styles.subCell}>{c.province}</span>}</button>
-                ))}
-              </div>
+              <Reveal show={s.cities.length > 0}>
+                <div className={styles.cityList}>
+                  {s.cities.map((c) => (
+                    <button key={c.id} type="button" className={styles.cityRow} data-help="city-pick" onClick={() => s.setLoc("city", c)}>
+                      <b>{cityName(c, language)}</b>{c.province && <span className={styles.subCell}>{c.province}</span>}</button>
+                  ))}
+                </div>
+              </Reveal>
             </>
           )}
           <div className={styles.pair}>

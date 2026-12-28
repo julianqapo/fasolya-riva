@@ -3,9 +3,9 @@
    line and its buttons. Tokens only. */
 .box { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; place-content: center; justify-items: center; gap: 12px;
   padding: 24px; text-align: center; }
-.full { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--bg-canvas); }
+.full { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--bg-surface); }
 .icon { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center;
-  background: var(--accent-primary-tint); color: var(--accent-primary); }
+  background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
 .line { margin: 0; max-width: 40ch; font-size: 14px; color: var(--text-secondary); }
 .box > button, .actions { margin-block-start: 4px; }

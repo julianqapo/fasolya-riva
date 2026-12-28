@@ -12,7 +12,7 @@ import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { ChipSelect, loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatDateTime, formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, isolate, LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import { fieldChange, type LogEntry, type LogPeriod } from "@fasolya/services/logs";
 import { HIDDEN_FIELD, fieldName, logValue, sentence as logSentence } from "@fasolya/ui/log-words";
 import type { LogsState } from "./logs.logic.ts";
@@ -49,7 +49,9 @@ function summary(t: T, language: Language, s: LogsState, e: LogEntry) {
   const f = fields.find(([, v]) => v !== null && v !== "") ?? fields[0];
   if (!f) return "—";
   const c = fieldChange(f[1]);
-  return c.changed ? `${shown(t, language, s, e, f[0], c.old)} → ${shown(t, language, s, e, f[0], c.now)}` : `${fieldName(t, f[0])}: ${shown(t, language, s, e, f[0], c.now)}`;
+  const arrow = LANGUAGES[language].dir === "rtl" ? "←" : "→";
+  return c.changed ? `${isolate(shown(t, language, s, e, f[0], c.old))} ${arrow} ${isolate(shown(t, language, s, e, f[0], c.now))}`
+    : `${fieldName(t, f[0])}: ${isolate(shown(t, language, s, e, f[0], c.now))}`;
 }
 const which = (language: Language, e: LogEntry) => (e.recordId === null ? "—" : `#${e.recordId}`);
 
@@ -87,7 +89,7 @@ export function LogTable({ t, language, s }: Omit<P, "touch">) {
           <td><b className={styles.cellName} dir="auto">{who(t, e)}</b></td>
           <td>{sentence(t, e)}</td>
           <td className="numeric">{which(language, e)}</td>
-          <td className={styles.change}>{isolate(summary(t, language, s, e))}</td>
+          <td className={styles.change}>{summary(t, language, s, e)}</td>
         </tr>
       ))}
     </Table>
@@ -148,12 +150,13 @@ export function LogDetail({ t, language, s, back }: Omit<P, "touch"> & { back?: 
         {fields.length === 0 && <div className={styles.line}><span className={styles.subCell}>{t("no_details")}</span></div>}
         {fields.map(([k, v]) => {
           const c = fieldChange(v);
+          const arrow = LANGUAGES[language].dir === "rtl" ? "←" : "→";
           return (
             <div key={k} className={styles.line}>
               <span className={styles.key}>{fieldName(t, k)}</span>
               <span className={styles.value}>{c.changed
-                ? <><span className={styles.old}>{shown(t, language, s, e, k, c.old)}</span> → <b>{shown(t, language, s, e, k, c.now)}</b></>
-                : <b>{shown(t, language, s, e, k, c.now)}</b>}</span>
+                ? <><span className={styles.old}>{isolate(shown(t, language, s, e, k, c.old))}</span> {arrow} <b>{isolate(shown(t, language, s, e, k, c.now))}</b></>
+                : <b>{isolate(shown(t, language, s, e, k, c.now))}</b>}</span>
             </div>
           );
         })}

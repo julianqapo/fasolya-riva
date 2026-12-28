@@ -7,6 +7,7 @@
 // words are the shared `photos.*` (shared/ui/i18n). Its photo buttons carry `dish-photo`: every page using it lists it.
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Icon } from "./Icon.tsx";
 import { useReduceMotion } from "../reduce-motion.tsx";
 import { useT } from "../language.tsx";
 import styles from "./PhotoSlides.module.css";
@@ -40,9 +41,9 @@ export function PhotoSlides({ urls, start = 0, name, onOpen, big, touch }: Props
       </div>
       {many && (
         <div className={styles.dotsRow}>
-          {big && <button type="button" className={styles.nav} data-help="obvious" aria-label={t("photos.prev")} disabled={at === 0} onClick={() => go(at - 1)}><ChevronLeft aria-hidden className={styles.flip} /></button>}
+          {big && <button type="button" className={styles.nav} data-help="obvious" aria-label={t("photos.prev")} disabled={at === 0} onClick={() => go(at - 1)}><Icon icon={ChevronLeft} size={18} flip /></button>}
           <span className={styles.dots} aria-hidden>{urls.map((u, i) => <i key={u} className={i === at ? styles.on : ""} />)}</span>
-          {big && <button type="button" className={styles.nav} data-help="obvious" aria-label={t("photos.next")} disabled={at === urls.length - 1} onClick={() => go(at + 1)}><ChevronRight aria-hidden className={styles.flip} /></button>}
+          {big && <button type="button" className={styles.nav} data-help="obvious" aria-label={t("photos.next")} disabled={at === urls.length - 1} onClick={() => go(at + 1)}><Icon icon={ChevronRight} size={18} flip /></button>}
         </div>
       )}
     </div>

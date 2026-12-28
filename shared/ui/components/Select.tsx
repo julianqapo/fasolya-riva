@@ -19,7 +19,7 @@ export function Select({ label, options, placeholder, touch = false, id, classNa
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
       <label htmlFor={selectId} className={styles.label}>{label}</label>
-      <span className={styles.chevron} aria-hidden><Icon icon={ChevronDown} /></span>
+      <span className={styles.chevron} aria-hidden><Icon icon={ChevronDown} size={16} /></span>
     </div>
   );
 }

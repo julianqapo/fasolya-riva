@@ -51,6 +51,7 @@
   background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .insetRow:active { transform: scale(0.99); }
+@media (hover: hover) { .insetRow:hover { background: var(--bg-canvas); } .insetRow.sel:hover { background: var(--accent-primary-tint); } }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.sel { background: var(--accent-primary-tint); }
 .rowText { flex: 1 1 120px; min-width: 0; display: grid; overflow-wrap: anywhere; }
@@ -62,7 +63,7 @@
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .headLine { margin-top: 4px; font-size: 13px; font-weight: 500; }
 .back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
-.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 8px; }
 .lines .empty { min-height: 0; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; padding: 8px 16px;

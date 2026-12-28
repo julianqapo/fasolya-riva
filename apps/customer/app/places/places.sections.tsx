@@ -5,9 +5,10 @@
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, MapPin, Search } from "lucide-react";
-import type { Language } from "@fasolya/ui/i18n";
+import { formatNumber, type Language } from "@fasolya/ui/i18n";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Empty, Failure, Loading, Logo, PageFailure, PinStar, SearchField } from "../ui.tsx";
+import { word } from "../format.ts";
 import type { PlacesState } from "./places.logic.ts";
 import { TYPES } from "./places.logic.ts";
 import type { T } from "../customer-shell.tsx";
@@ -51,7 +52,7 @@ export function PlaceList({ t, lang, s }: { t: T; lang: Language; s: PlacesState
     : s.loading ? <Loading t={t} /> : <Empty icon={Search} title={t("none.title")} line={t("none.line")} />;
   return (
     <div className={ui.stack}>
-      {s.error && <Failure text={t(s.error)} onRetry={s.retry} t={t} />}
+      <Reveal show={!!s.error}>{s.error && <Failure text={t(s.error)} onRetry={s.retry} t={t} />}</Reveal>
       {s.list.length > 0 && <h2 className={ui.area}>{t(s.near ? "nearest" : "all_places")}</h2>}
       <div className={`${ui.list} ${ui.cards}`}>
       <div className={styles.list}>
@@ -60,7 +61,7 @@ export function PlaceList({ t, lang, s }: { t: T; lang: Language; s: PlacesState
             <Logo id={p.id} name={p.name} className={styles.logo} />
             <div className={ui.grow}>
               <b>{p.name}</b>
-              <span className={ui.sub}>{[t(`kind.${p.type}`), p.city?.[lang], p.distanceKm != null ? t("km", { n: p.distanceKm }) : null].filter(Boolean).join(" · ")}</span>
+              <span className={ui.sub}>{[t(`kind.${p.type}`), p.city ? word(p.city, lang) : null, p.distanceKm != null ? t("km", { n: formatNumber(p.distanceKm, lang, Number.isInteger(p.distanceKm) ? 0 : 1) }) : null].filter(Boolean).join(" · ")}</span>
               {!p.takesOrders && <span className={styles.off}>{t("not_taking")}</span>}
             </div>
             <PinStar on={p.pinned} onPin={() => void s.pin(p)} t={t} />

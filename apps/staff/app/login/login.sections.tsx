@@ -174,7 +174,7 @@ function OwnerForm({ t, s, touch, rtl, compact }: { t: T; s: LoginState; touch: 
           {/* one slim row: where the code went, and the way to change it (the code field gets the height) */}
           <div className={styles.sent}>
             <span className={styles.sentIcon}><Icon icon={MailCheck} size={18} /></span>
-            <p>{t("code_sent")}<strong dir="ltr">{s.email}</strong></p>
+            <p>{t("code_sent")}<strong><bdi dir="ltr">{s.email}</bdi></strong></p>
             <button type="button" className={styles.link} data-help="change-email" onClick={s.changeEmail}>{t("change_email")}</button>
           </div>
           <Input className={styles.code} label={t("code")} inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
@@ -204,14 +204,14 @@ function BusinessStep({ t, s, touch, rtl, compact }: { t: T; s: LoginState; touc
     <m.form key="business" className={`${styles.form} ${styles.business}`} onSubmit={s.createBusiness} noValidate
       initial={{ opacity: 0, x: rtl ? -24 : 24 }} animate={{ opacity: 1, x: 0 }}>
       <div className={styles.who}>
-        <p>{t("business.signed_in")} <strong dir="ltr">{s.email}</strong></p>
+        <p>{t("business.signed_in")} <strong><bdi dir="ltr">{s.email}</bdi></strong></p>
         <button type="button" className={styles.link} data-help="leave-sign-up" onClick={s.leaveSignUp}>{t("change_email")}</button>
       </div>
       <div className={styles.fields}>
         <Input label={t("business.name")} touch={touch} value={s.bizName} maxLength={120} onChange={(e) => s.setBizName(e.target.value)} />
         <Input label={t("business.slug")} touch={touch} dir="ltr" autoCapitalize="none" spellCheck={false} maxLength={40}
           value={s.bizSlug} onChange={(e) => s.setBizSlug(e.target.value)} />
-        <p className={styles.hint} dir="ltr">go.fasolya.com/<strong>{s.bizSlug || "…"}</strong></p>
+        <p className={styles.hint}><bdi dir="ltr">go.fasolya.com/<strong>{s.bizSlug || "…"}</strong></bdi></p>
         <div className={styles.pair}>
           <Select label={t("business.currency")} touch={touch} placeholder={t("business.choose")} value={s.currency}
             onChange={(e) => s.setCurrency(e.target.value)}

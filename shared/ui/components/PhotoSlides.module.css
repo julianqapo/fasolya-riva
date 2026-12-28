@@ -5,13 +5,13 @@
   scrollbar-width: none; }
 .slides::-webkit-scrollbar { display: none; }
 .slide { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; padding: 0; border: 0; background: none; cursor: zoom-in; }
-.slide:focus-visible { outline-offset: -2px; }   /* inside itself: the card around it clips outside */
+.slide:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }   /* inside itself: the card around it clips outside */
 .slide img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; }
 /* a dot per photo, centred at the bottom; the shown one grows (transform only, smoothly) */
 .dotsRow { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .slidesWrap .dotsRow { position: absolute; inset-inline: 0; bottom: 8px; pointer-events: none; }
 .dots { display: flex; gap: 4px; padding: 4px 8px; border-radius: 99px; }
-.slidesWrap .dots { background: var(--bg-card); opacity: 0.85; box-shadow: var(--elev-1); }
+.slidesWrap .dots { background: var(--bg-card); opacity: 0.9; border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); }
 .dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--text-muted); opacity: 0.5;
   transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
 .dots i.on { opacity: 1; transform: scale(1.35); background: var(--accent-primary); }
@@ -22,9 +22,9 @@
 .bigSlides .slides { width: min(100%, 62dvh); aspect-ratio: 1; height: auto; margin-inline: auto; border-radius: 14px; background: var(--bg-canvas); }
 .bigSlides .slide { cursor: default; }
 .nav { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 99px; background: var(--bg-canvas);
-  color: var(--text-primary); cursor: pointer; transition: opacity var(--dur-base) var(--ease-out); }
+  color: var(--text-primary); cursor: pointer; transition: opacity var(--dur-base) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .nav:hover:not(:disabled) { background: var(--border-hairline); } }
+.nav:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .nav:disabled { opacity: 0.35; cursor: default; }
-.nav svg { width: 18px; height: 18px; }
 .touch .nav::after, :global([data-layout="phone"]) .nav::after, :global([data-layout="tablet"]) .nav::after { content: ""; position: absolute; inset: -8px; }   /* a 48px touch area, invisible */
 @media (pointer: coarse) { .nav::after { content: ""; position: absolute; inset: -8px; } }
-:global([dir="rtl"]) .flip { transform: scaleX(-1); }   /* Previous points to the start side in Arabic too */

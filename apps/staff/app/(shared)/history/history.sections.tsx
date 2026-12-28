@@ -197,7 +197,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
             <div key={l.id} className={`${styles.line} ${styles.items}`}><span>{formatNumber(l.quantity, language)} × {isolate(pickText(l.name, language))}</span>
               <span className="numeric">{amount(l.total)}</span></div>
           ))}
-          {d.discount && <div className={styles.line}><span className={styles.subCell}>{t("discount")}</span><span className="numeric" dir="ltr">−{amount(d.total - d.finalTotal)}</span></div>}
+          {d.discount && <div className={styles.line}><span className={styles.subCell}>{t("discount")}</span><span className="numeric"><bdi dir="ltr">{`−${amount(d.total - d.finalTotal)}`}</bdi></span></div>}
           <div className={styles.line}><b>{t("col.total")}</b><b className="numeric">{amount(d.finalTotal)}</b></div>
           {(["paid", "debt"] as const).map((tone) => {
             const rows = d.money.filter((m) => !m.isReversal && isDebt(m) === (tone === "debt"));
@@ -213,7 +213,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
                     <div key={m.id} className={`${styles.line} ${styles[tone]} ${m.cancelled ? styles.faded : ""}`}>
                       <span className={styles.rowText}><span>{t(`kind.${kindKey}`)}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
                         <span className={styles.subCell}>{[m.method && t(`method.${m.method}`), m.customer?.name && isolate(m.customer.name), m.type === "overpayment" && m.note, when(m.createdAt, language)].filter(Boolean).join(" · ")}</span></span>
-                      <span className={`numeric ${styles.amountTone}`} dir="ltr">{off ? "−" : ""}{amount(Math.abs(m.amount), m.currency)}</span>
+                      <span className={`numeric ${styles.amountTone}`}><bdi dir="ltr">{`${off ? "−" : ""}${amount(Math.abs(m.amount), m.currency)}`}</bdi></span>
                     </div>
                   );
                 })}

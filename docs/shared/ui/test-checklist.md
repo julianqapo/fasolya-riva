@@ -102,6 +102,32 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-28 (Round 4 — deep visual, proportion, localization, and UX polish run across `shared/ui/`, Staff, and Customer):
+audited every shared component, all 23 Staff screens, and all Customer screens for visual craft, hierarchy, RTL mirroring,
+Light/Dark parity, modal exit transitions, focus/hover polish, and empty/loading/error states. Key fixes: added `Icon` `flip`
+for RTL directional icons, `dateLocale(language)` & `formatPercent` in `shared/ui/i18n.ts` (preventing Chromium small-ICU
+English date fallback in Kurdish/Syriac RTL across Staff and Customer), `useLast<T>()` in `Modal.tsx` (eliminating 300ms
+blank-title flashes on modal close across both apps), `Reveal` rest `overflow: "visible"` (preventing focus-ring/shadow
+clipping inside revealed controls), global `:where(...):focus-visible` ring and dark `--window-footer` in `base.css`,
+`AppShell` phone bottom-tab counts (plus hidden-tab sum on `More`), `16px` sidebar bottom edge fade, `--toast-bottom` lift
+above `phoneActions`, `Notifications` `Escape` handler + `AnimatePresence` card transitions + softer veil, `OfflineScreen`
+`z-index: 180`, and scoped phone/tablet 48px radio hitboxes inside `Choice.module.css`. Across Staff: unified `--bg-surface`
+boot/error/body backgrounds (`apps/staff/app/staff.css`), pinned sticky totals + footer actions inside Bill phone sheet,
+properly pluralized Kitchen ticket/dish legend counts (`legend.tickets`/`legend.dishes`) and visually differentiated active
+"All sections" chips, fixed Dashboard Latest-changes card scroll vs click, stretched Settings cards equally (`1120px` cap),
+split Insights `TabStrip` and `SubStrip` into clean single-row top bar + sub-bar with `BusyGrid` scrollbar/sizing polish,
+eliminated Reports `3+1` orphan grid at `768px` (`@container` 2×2 / 4×1), replaced block/cell `dir="ltr"` with `<bdi dir="ltr">`,
+and aligned loading skeletons, split-pane hover/bottom padding, and RTL log arrows. Across Customer: eliminated the desktop
+sidebar double divider when install is unavailable, fixed `OfflineStrap` safe-area top doubling, fixed active phone Account
+avatar contrast + broken-image initials fallback, prevented phone menu `+` → `− 1 +` stepper height jumps, added `<Reveal>`
+`OrderBar` and `SlideMark` `MutationObserver`/`ResizeObserver`, surfaced `SeatCard` on desktop/tablet `[slug]`, fixed
+Customer Account `Debts` badge (`openDebts` counting unpaid confirmed debts too, removing unused `pendingDebts`), pinned
+`HistoryChips` into `CustomerShell` header, added `OfflineStrap` + step animations to Login, and polished `Table` chat/bill/
+wishes cards, `Places`, and `Orders`. Added regression guards in `shared/ui/i18n.test.ts` and `shared/ui/design-rules.test.ts`
+and re-verified all 11 live visual checks across Staff & Customer (`390×844`, `768×1024`, `1280×800`, `2560×1440`; Light &
+Dark; English & Kurdish RTL: 11/11 PASS). Not checked on real hardware: physical iOS/Android devices, seated 4-tab Customer
+`/table` live (account unseated), and live offline/shop-PC overlays.
+
 2026-12-28 (Round 3 — Staff & Customer extreme/cliff-viewport production run): deep static breakpoint/modal audits plus live
 browser sweeps across all Staff and Customer screens, modals, and sheets at `320×568`, `568×320`, `360×600`, `667×375`,
 `768×1024`, `844×390`, `900×600`, `1024×768`, `1081×700`, `1200×600`, `1366×600`, and `2560×1440` in English (Dark) and

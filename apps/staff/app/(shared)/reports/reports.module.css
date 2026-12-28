@@ -2,20 +2,22 @@
    parked/apple-design/studio.html. Tokens only, logical sides only. */
 /* the page: the cards over the month-end table, edge to edge on the part colour (owner, 2026-12-20: one colour on every page) */
 .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(200px, 1fr); gap: clamp(12px, 1.6dvh, 16px); padding: 16px;
-  overflow-y: auto; overscroll-behavior: contain; background: var(--bg-surface); }
+  overflow-y: auto; overscroll-behavior: contain; background: var(--bg-surface); container-type: inline-size; }
 .body:has(> .empty) { grid-template-rows: minmax(0, 1fr); }
 /* the phone: the month list keeps at least 180px under the cards; on a phone too short for both, the body scrolls inside
    itself (the page never does). Before, the list got 0px on a 360×600 phone and vanished under the cards (STRICT SCREEN
    RULES 22, owner 2026-12-01). */
 .phoneBody { padding: 8px 16px 12px; grid-template-rows: auto minmax(180px, 1fr); overflow-y: auto; overscroll-behavior: contain; }
-.cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.cards { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 920px) { .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 319px) { .cards { grid-template-columns: minmax(0, 1fr); } }
 .phoneBody .cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); gap: 12px; }
 .card { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; padding: 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card); box-shadow: var(--elev-1); }
 .cardTitle { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; display: flex; align-items: center; gap: 8px; }
 .big { font-size: clamp(18px, 2.8dvh, 24px); font-weight: 700; overflow-wrap: anywhere; }   /* its currency wraps when it does not fit, never cut (STRICT SCREEN RULES 14) */
 .phoneBody .big { font-size: 17px; }
 .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
-.line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.line > span:first-child { min-width: 0; overflow-wrap: break-word; }
 .months { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 0 4px 8px; }
 .tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-inline: -16px; margin-bottom: -16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); }

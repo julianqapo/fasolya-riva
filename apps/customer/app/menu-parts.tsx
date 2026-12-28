@@ -6,7 +6,7 @@
 // and its window, a delivery's phone and address (chosen by the customer in their windows, never picked for them), the
 // phone's floating bar.
 // Props in, callbacks out; no data access. Their words: the app dictionary app/i18n/ (withMenu); their buttons' marks: each page's help.ts; their windows' help: menuWindows (menu-help.ts).
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, m } from "motion/react";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { duration, easing } from "@fasolya/ui/motion";
@@ -16,15 +16,16 @@ import { PhotoSlides } from "@fasolya/ui/components/PhotoSlides";
 import { ViewSwitch as ListCards } from "@fasolya/ui/components/ViewSwitch";
 import { menuWindows } from "./menu-help.ts";
 import { Choice } from "@fasolya/ui/components/Choice";
+import { Icon } from "@fasolya/ui/components/Icon";
 import { Button } from "./ui.tsx";   // the shared Button, 48px tall under a finger (ui.tsx)
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Input } from "@fasolya/ui/components/Input";
 import type { Language } from "@fasolya/ui/i18n";
 import type { OrderType } from "@fasolya/services/customer";
 import type { OrderState } from "./order.logic.ts";
 import { money, word } from "./format.ts";
 import { Empty, Loading, Logo, PageFailure } from "./ui.tsx";
-import { Images, MapPin, MessageSquareText, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
+import { Check, Images, MapPin, MessageSquareText, Phone, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { AddressFields, PhoneFields } from "./contact-parts.tsx";
 import type { Address } from "@fasolya/services/customer";
 import { NOTE_MAX } from "./order.notes.ts";
@@ -91,17 +92,38 @@ function SlideMark({ id, className }: { id: string; className: string }) {
   return <m.span layoutId={id} className={className} transition={{ duration: (reduce ? 0 : duration.base) / 1000, ease: easing.out }} aria-hidden />;
 }
 
+/** Resets a SlideMark's layoutId when direction (LTR/RTL) or container width changes, preventing stale glide artifacts. */
+function useLayoutMark(ref: React.RefObject<HTMLElement | null>) {
+  const base = useId();
+  const [gen, setGen] = useState(0);
+  useEffect(() => {
+    const bump = () => setGen((n) => n + 1);
+    const mo = new MutationObserver(bump);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["dir"] });
+    const el = ref.current;
+    let lastW = el?.clientWidth ?? 0;
+    const ro = typeof ResizeObserver !== "undefined" && el ? new ResizeObserver(() => {
+      const w = el.clientWidth;
+      if (Math.abs(w - lastW) > 16) { lastW = w; bump(); }
+    }) : null;
+    if (el && ro) ro.observe(el);
+    return () => { mo.disconnect(); ro?.disconnect(); };
+  }, [ref]);
+  return `${base}:${gen}`;
+}
+
 export function SectionChips({ t, lang, o }: P) {
-  const mark = useId();
+  const host = useRef<HTMLDivElement>(null);
+  const mark = useLayoutMark(host);
   if (!o.dishes.length) return null;   // nothing to choose from yet
   return (
-    <>
+    <div ref={host} className={ui.hrow}>
       {[{ id: 0, name: null as never, count: 0 }, ...o.sections].map((s) => (
         <button key={s.id} type="button" className={`${ui.chip} ${o.section === s.id ? ui.on : ""} ${styles.slideChip}`} data-help="section"
           aria-pressed={o.section === s.id} onClick={() => o.setSection(s.id)}>
           {o.section === s.id && <SlideMark id={mark} className={styles.chipMark} />}{s.id ? word(s.name, lang) : t("all")}</button>
       ))}
-    </>
+    </div>
   );
 }
 
@@ -114,14 +136,15 @@ export function ViewSwitch({ o }: { t: T; o: OrderState }) {
 
 /** The phone's sections as chips, with the list / cards switch at the row's end. */
 export function ChipRow(props: P) {
-  return <div className={styles.chipRow}><div className={ui.hrow}><SectionChips {...props} /></div><ViewSwitch t={props.t} o={props.o} /></div>;
+  return <div className={styles.chipRow}><SectionChips {...props} /><ViewSwitch t={props.t} o={props.o} /></div>;
 }
 
 export function SectionRail({ t, lang, o }: P) {
-  const mark = useId();
+  const nav = useRef<HTMLElement>(null);
+  const mark = useLayoutMark(nav);
   if (!o.dishes.length) return null;
   return (
-    <nav className={styles.rail} aria-label={t("sections")}>
+    <nav ref={nav} className={styles.rail} aria-label={t("sections")}>
       <ViewSwitch t={t} o={o} />
       <button type="button" className={o.section === 0 ? styles.on : ""} data-help="section" onClick={() => o.setSection(0)}>
         {o.section === 0 && <SlideMark id={mark} className={styles.railMark} />}{t("all")}<em>{o.dishes.length}</em></button>
@@ -314,7 +337,7 @@ function DeliverRows({ t, lang, o }: P) {   // <bdi>: a phone keeps its digit or
 /** Choosing this delivery's phone or address (STRICT SCREEN RULES 16: in a window): the saved ones to tap, the chosen one
  *  tinted, and under them a new one to add, which this order then uses. */
 function DeliverWindow({ t, lang, o }: P) {
-  const shown = o.deliverWin ?? "phone";   // keeps the closing window's look while it shrinks away
+  const shown = useLast(o.deliverWin) ?? "phone";   // keeps the closing window's look while it shrinks away
   const saved = shown === "phone" ? o.contacts.length > 0 : o.addresses.length > 0;
   return (
     <Modal open={!!o.deliverWin} onClose={o.closeDeliver} title={t(shown === "phone" ? "deliver.phone_title" : "deliver.address_title")}
@@ -326,11 +349,11 @@ function DeliverWindow({ t, lang, o }: P) {
         {saved && <div className={ui.inset}>
           {shown === "phone" ? o.contacts.map((c) => (
             <button key={c.id} type="button" className={`${ui.row} ${c.id === o.contact?.id ? ui.sel : ""}`} data-help="obvious" onClick={() => o.choosePhone(c.id)}>
-              <span className={ui.grow} dir="ltr">{c.phone}</span>{c.id === o.contact?.id && <span className={ui.sub}>✓</span>}
+              <span className={ui.grow}><bdi dir="ltr">{c.phone}</bdi></span>{c.id === o.contact?.id && <span className={ui.sub}><Icon icon={Check} size={16} /></span>}
             </button>
           )) : o.addresses.map((a) => (
             <button key={a.id} type="button" className={`${ui.row} ${styles.pick} ${a.id === o.address?.id ? ui.sel : ""}`} data-help="obvious" onClick={() => o.chooseAddress(a.id)}>
-              <span className={ui.grow} dir="auto">{addressLine(a, lang)}</span>{a.id === o.address?.id && <span className={ui.sub}>✓</span>}
+              <span className={ui.grow} dir="auto">{addressLine(a, lang)}</span>{a.id === o.address?.id && <span className={ui.sub}><Icon icon={Check} size={16} /></span>}
             </button>
           ))}
         </div>}
@@ -362,13 +385,18 @@ function NoteWindow({ t, lang, o, from }: P & { from: "menu" | "order" }) {
 
 /** The phone's floating bar while the order has dishes: how many, the total, View order. */
 export function OrderBar({ t, lang, o, onOpen }: P & { onOpen: () => void }) {
-  if (!o.count || !o.place) return null;
+  const show = !!o.count && !!o.place;
+  const shown = useLast(show ? { count: o.count, total: o.total, currency: o.place!.currency, kind: o.kind } : null);
   return (
-    <div className={styles.pbar} data-help="view-order" onClick={onOpen}>
-      <span className={styles.pcount}>{o.count}</span>
-      <span className={ui.grow}><b className={ui.amt}>{money(o.total, o.place.currency, lang)}</b><span className={ui.sub}>{t(`kind.${o.kind}`)}</span></span>
-      <Button variant="primary" data-help="view-order" onClick={(e) => { e.stopPropagation(); onOpen(); }}>{t("view_order")}</Button>
-    </div>
+    <Reveal show={show}>
+      {shown && (
+        <div className={styles.pbar} data-help="view-order" onClick={onOpen}>
+          <span className={styles.pcount}>{shown.count}</span>
+          <span className={ui.grow}><b className={ui.amt}>{money(shown.total, shown.currency, lang)}</b><span className={ui.sub}>{t(`kind.${shown.kind}`)}</span></span>
+          <Button variant="primary" data-help="view-order" onClick={(e) => { e.stopPropagation(); onOpen(); }}>{t("view_order")}</Button>
+        </div>
+      )}
+    </Reveal>
   );
 }
 

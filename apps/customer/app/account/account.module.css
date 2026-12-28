@@ -32,7 +32,7 @@
 }
 /* a wide sideways tablet or computer (1080px+): three columns keep Choices wide enough for its theme switch in every language */
 @container (min-width: 1080px) {
-  .page { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "profile choices orders" "data choices orders";
+  .page { max-width: 1280px; width: 100%; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "profile choices orders" "data choices orders";
     grid-template-rows: max-content minmax(max-content, 1fr); gap: var(--space-group); }
   .profile .me { justify-content: center; padding: 28px 20px 20px; }
   .profile .meTop { flex-direction: column; text-align: center; gap: 8px; }
@@ -58,5 +58,6 @@
 .debt { flex-wrap: wrap; row-gap: 16px; column-gap: 8px; padding-block: 8px; }
 .debt > :first-child { flex: 1 1 140px; }
 .email { flex: 0 1 auto; max-width: 60%; min-width: 0; overflow-wrap: anywhere; text-align: end; }   /* a long email wraps, never cut (STRICT SCREEN RULES 14) */
+.sentLine { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 /* as designed: a row's icon is as tall as its words (1em, the text's colour); the value and the arrow are small and grey */
 .page svg { width: 1em; height: 1em; flex: none; }   /* a row's icon at 15px, the arrow at the grey value's 12px */

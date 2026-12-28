@@ -2,9 +2,10 @@
 /* HELP AT THE END OF THE TOP BAR (CLAUDE.md section 7): the last thing in the page's top bar, at its reading end (right
    in English, left in Arabic, Syriac and Kurdish), on every page and size, so nobody has to look for it. A round
    Apple-style icon button: no frame until the pointer is on it. */
-.button { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent;
+.button { position: relative; flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent;
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+@media (pointer: coarse) { .button::after { content: ""; position: absolute; inset: -8px; } }
 @media (hover: hover) { .button:hover { color: var(--text-primary); background: var(--bg-canvas); } }
 .pulse { animation: helpPulse 2.4s var(--ease-in-out) infinite; }
 @keyframes helpPulse { 50% { background-color: var(--accent-primary-tint); border-color: var(--accent-primary); } }
@@ -23,7 +24,9 @@
 .notes ul { padding-inline-start: 20px; }
 .fold { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px;
   padding: 0 4px; border: 0; border-top: 1px solid var(--border-hairline); background: transparent; color: var(--text-primary);
-  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-align: start; }
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-align: start;
+  transition: color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .fold:hover { color: var(--accent-primary-text); } }
 .fold:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding-inline: 8px; border-radius: 11px;
   background: var(--bg-canvas); color: var(--text-secondary); font-size: 12px; font-weight: 500; }
@@ -31,7 +34,9 @@
 .buttons { display: grid; gap: 8px; padding-top: 8px; }
 .entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: start; width: 100%;
   padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-canvas);
-  color: var(--text-primary); cursor: pointer; font-weight: 500; }
+  color: var(--text-primary); cursor: pointer; font-weight: 500;
+  transition: border-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .entry:hover { border-color: var(--border-input); } }
 .entry:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .warning { display: flex; gap: 8px; padding: 12px 12px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); margin-top: 12px; }
 .viewOnly { margin: 0 0 12px; padding: 12px 12px; border-radius: 12px; background: var(--accent-highlight-tint); color: var(--accent-highlight-text); font-size: 14px; }

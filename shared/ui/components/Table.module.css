@@ -11,18 +11,24 @@
 .sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start;
   cursor: pointer; transition: color var(--dur-fast) var(--ease-out); }
 .end_ .sort { flex-direction: row-reverse; }
-.sort:hover, .on { color: var(--text-primary); font-weight: 600; }
+.sort:hover { color: var(--text-primary); }
+.on { color: var(--text-primary); font-weight: 600; }
 .sort:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; border-radius: 4px; }
 .arrow { display: inline-flex; opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
 .sort:hover .arrow { opacity: 0.4; }
 .on .arrow, .on:hover .arrow { opacity: 1; color: var(--accent-primary-text); }
 .table td { padding: 8px 12px; white-space: nowrap; }
+.th:first-child, .table td:first-child { padding-inline-start: 16px; }
+.th:last-child, .table td:last-child { padding-inline-end: 16px; }
 @container (max-width: 720px) {
   .th, .table td { padding: 8px 8px; white-space: normal; overflow-wrap: break-word; }
+  .th:first-child, .table td:first-child { padding-inline-start: 12px; }
+  .th:last-child, .table td:last-child { padding-inline-end: 12px; }
   .table td:global(.numeric) { white-space: nowrap; }
 }
-.table tbody tr { cursor: pointer; }
+.table tbody tr[tabindex="0"] { cursor: pointer; }
 .table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--text-primary) 3%, transparent); }
+@media (hover: hover) { .table tbody tr[tabindex="0"]:hover:not([aria-selected="true"]) td { background: var(--bg-canvas); } }
 .table tbody tr:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .table tbody tr[aria-selected="true"] td { background: var(--accent-primary-tint); }
 /* under the last row: "Loading more…" or "All 312 loaded" */
@@ -32,7 +38,8 @@
 .picker { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 8px; align-items: center; }
 .pick { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; min-height: 28px; padding: 0 12px; border: 1px solid var(--border-hairline); border-radius: 8px;
   background: var(--bg-surface); color: var(--accent-primary-text); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
-  box-shadow: var(--elev-1); }
+  box-shadow: var(--elev-1); transition: border-color var(--dur-fast) var(--ease-out); }
+@media (hover: hover) { .pick:hover { border-color: var(--border-input); } }
 .select { field-sizing: content; min-width: 0; max-width: 100%; border: 0; background: transparent; background-image: none; color: inherit; font: inherit; cursor: pointer; -webkit-appearance: none; -moz-appearance: none; appearance: none; padding: 0; }  /* as wide as the chosen word */
 .select::picker-icon { display: none; }
 .pick:focus-within, .pick:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

@@ -268,15 +268,15 @@ function MacShell({ p, on, help, enter, contentKey }: { p: ShellProps; on: strin
           ))}
         </nav>
         <div className={styles.sfoot}>
-          <div className={styles.sacts}>
-            <Reveal show={!!install?.available}>
+          <Reveal show={!!install?.available} className={styles.sactsWrap}>
+            <div className={styles.sacts}>
               <button type="button" className={styles.sinstall} data-help="install" title={rail ? p.t("install") : undefined} aria-label={p.t("install")}
                 onClick={(e) => install?.open(e.currentTarget.getBoundingClientRect())}><Icon icon={Download} size={18} />{!rail && <span>{p.t("install")}</span>}</button>
-            </Reveal>
-          </div>
+            </div>
+          </Reveal>
         {me && <Link href="/account" className={styles.sme} data-help="tabs" title={rail ? me.name || p.t("tab.account") : undefined} aria-label={p.t("tab.account")}>
           {/* a Face ID account may have no name yet (PASSKEY SIGN-UP RULE): its nickname, else "Account", never a blank */}
-          <Avatar profile={me} url={photoUrl} />{!rail && <span className={styles.smeText}><b>{me.name || me.nickname || p.t("tab.account")}</b><em>{me.email}</em></span>}
+          <Avatar profile={me} url={photoUrl} />{!rail && <span className={styles.smeText}><b>{me.name || me.nickname || p.t("tab.account")}</b><em><bdi dir="ltr">{me.email}</bdi></em></span>}
         </Link>}
         </div>
       </m.aside>

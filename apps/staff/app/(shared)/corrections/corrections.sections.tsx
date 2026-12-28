@@ -14,7 +14,7 @@ import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { ListRow } from "@fasolya/ui/components/ListRow";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
@@ -124,7 +124,7 @@ const overpaidMoney = (s: CorrectionsState, o: OverpaidBill, language: Language)
   return c ? formatMoney(o.overpaid, c.code, language) : formatNumber(o.overpaid, language);
 };
 const overpaidLine = (t: T, language: Language, o: OverpaidBill) =>
-  [t("bill_n", { n: formatNumber(o.idBill, language) }), where(t, language, o), o.note, when(o.paidAt, language)].filter(Boolean).join(" · ");
+  [t("bill_n", { n: String(o.idBill) }), where(t, language, o), o.note, when(o.paidAt, language)].filter(Boolean).join(" · ");
 
 /** Overpaid reservations on reservation_transaction (type = 'overpayment', 0424). */
 export function OverpaidBills({ t, language, s, touch }: P) {
@@ -165,7 +165,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
       <div className={styles.head}>
         {back && <BackLink className={styles.back} rtl={back.rtl} label={t("title")} data-help="back" onClick={() => s.pick(null)} />}
         <span className={styles.headSub}>{where(t, language, c)} · {t("closed_at", { at: when(c.closedAt, language) })}</span>
-        <b className={styles.headTitle}>{t("bill_n", { n: formatNumber(c.id, language) })}</b>
+        <b className={styles.headTitle}>{t("bill_n", { n: String(c.id) })}</b>
       </div>
       <div className={styles.lines}>
         {s.detailError && !d && <Failed t={t} text={s.detailError} retry={s.retryDetail} touch={touch} />}
@@ -176,7 +176,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
             <div key={l.id} className={styles.line}><span>{formatQuantity(l.quantity, language)} × {isolate(pickText(l.name, language))}</span>
               <span className="numeric">{money(l.total)}</span></div>
           ))}
-          {d.discount && <div className={styles.line}><span className={styles.subCell}>{t("discount")}</span><span className="numeric">−{money(d.total - d.finalTotal)}</span></div>}
+          {d.discount && <div className={styles.line}><span className={styles.subCell}>{t("discount")}</span><span className="numeric"><bdi dir="ltr">{`−${money(d.total - d.finalTotal)}`}</bdi></span></div>}
           <div className={styles.line}><b>{t("col.total")}</b><b className="numeric">{money(d.finalTotal)}</b></div>
           <div className={styles.sec}>{t("money")}</div>
           {d.money.filter((m) => !m.isReversal).map((m) => {
@@ -188,7 +188,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
               {/* a debt row below 0 is what money back took off that person's debt; an overpayment row below 0 is what was returned */}
               <span className={styles.rowText}><span>{t(`kind.${kindKey}`)}{m.cancelled && <> <span className={styles.badgeOff}>{t("cancelled")}</span></>}</span>
                 {sub && <span className={styles.subCell}>{sub}</span>}</span>
-              <span className="numeric">{minus ? "−" : ""}{money(Math.abs(m.amount), m.currency)}</span></>;
+              <span className="numeric"><bdi dir="ltr">{`${minus ? "−" : ""}${money(Math.abs(m.amount), m.currency)}`}</bdi></span></>;
             return fixable(m)
               ? <button key={m.id} type="button" className={styles.moneyRow} data-help="fix-payment" onClick={(e) => s.open({ kind: "fix", money: m }, e.currentTarget.getBoundingClientRect())}>
                   {body}<span className={`${styles.chev} ${styles.flip}`}><Icon icon={ChevronRight} size={16} /></span></button>
@@ -263,10 +263,12 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
   const w = s.win;
   const d = s.detail;
   const fix = w?.kind === "fix" ? w.money : null;
+  const fixShow = useLast(fix);
+  const ovShow = useLast(w?.kind === "overpayment_back" ? w : null);
   const why = <Input label={t("why")} touch={touch} maxLength={500} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />;
   return (
     <>
-      <Modal frozen={s.frozen} help={null} open={w?.kind === "money_back"} onClose={s.close} title={t("money_back_title", { n: d ? formatNumber(d.id, language) : "" })} icon={Wallet}
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "money_back"} onClose={s.close} title={t("money_back_title", { n: d ? String(d.id) : "" })} icon={Wallet}
         context={t("title")} closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="money-back-save" onClick={() => void s.saveMoneyBack()}>{t("give_back")}</Button>}>
         {d && (
@@ -286,7 +288,7 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
         )}
       </Modal>
 
-      <Modal frozen={s.frozen} help={null} open={w?.kind === "items_back"} onClose={s.close} title={t("items_back_title", { n: d ? formatNumber(d.id, language) : "" })} icon={Undo2}
+      <Modal frozen={s.frozen} help={null} open={w?.kind === "items_back"} onClose={s.close} title={t("items_back_title", { n: d ? String(d.id) : "" })} icon={Undo2}
         context={t("title")} closeLabel={t("close")} origin={s.origin}
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="items-back-save" onClick={() => void s.saveItemsBack()}>{t("take_back")}</Button>}>
         {d && (
@@ -320,18 +322,18 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
 
       {/* Returning an overpayment recorded on reservation_transaction (0424) */}
       <Modal frozen={s.frozen} help={null} open={w?.kind === "overpayment_back"} onClose={s.close}
-        title={t("overpayment.window_title", { n: w?.kind === "overpayment_back" ? formatNumber(w.bill, language) : "" })} icon={Wallet}
+        title={t("overpayment.window_title", { n: ovShow ? String(ovShow.bill) : "" })} icon={Wallet}
         context={t("title")} closeLabel={t("close")} origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} loading={s.busy} disabled={!d || (w?.kind === "overpayment_back" && d.id !== w.bill)}
+        footer={<Button variant="primary" touch={touch} loading={s.busy} disabled={!d || (ovShow !== null && d.id !== ovShow.bill)}
           data-help="overpayment-back-save" onClick={() => void s.saveOverpaymentBack()}>{t("give_back")}</Button>}>
-        {w?.kind === "overpayment_back" && (
-          d && d.id === w.bill ? (
+        {ovShow && (
+          d && d.id === ovShow.bill ? (
             <div className={styles.wrap}><div className={styles.grid2}>
               <div className={styles.form}>
                 <Method t={t} s={s} touch={touch} label={t("given_back_by")} />
                 <BackCurrency t={t} s={s} touch={touch} d={d} />
                 {why}
-                <p className={styles.hint}>{t("overpayment.hint", { amount: formatMoney(w.overpaid, d.base.code, language) })}</p>
+                <p className={styles.hint}>{t("overpayment.hint", { amount: formatMoney(ovShow.overpaid, d.base.code, language) })}</p>
                 <Problem t={t} code={s.problem} text={s.problem === "REFUND_MORE_THAN_PAID" ? "overpayment.too_much" : undefined} />
               </div>
               <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("give_back")} currency={d.base.code}
@@ -345,16 +347,16 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
         )}
       </Modal>
 
-      <Modal frozen={s.frozen} help={null} open={!!fix} onClose={s.close} title={t("fix_title", { n: d ? formatNumber(d.id, language) : "" })} icon={RotateCcw} context={t("title")}
+      <Modal frozen={s.frozen} help={null} open={!!fix} onClose={s.close} title={t("fix_title", { n: d ? String(d.id) : "" })} icon={RotateCcw} context={t("title")}
         closeLabel={t("close")} origin={s.origin} wide
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="fix-save" onClick={() => void s.saveFix()}>{t("fix_it")}</Button>}>
-        {fix && (() => {
-          const fixChanges = d ? activeChangesOf(fix, d.money) : [];
+        {fixShow && (() => {
+          const fixChanges = d ? activeChangesOf(fixShow, d.money) : [];
           const oldChange = fixChanges[0] ?? null;
           const rated = d ? d.currencies.filter((c) => c.isBase || d.rates[c.id] !== undefined) : [];
-          const payCurrencies = rated.some((c) => c.id === fix.currency.id) ? rated : [fix.currency, ...rated];
-          const payCurId = s.form.todaysRate ? fix.currency.id : (s.form.payCurrency ?? fix.currency.id);
-          const payCur = payCurrencies.find((c) => c.id === payCurId) ?? fix.currency;
+          const payCurrencies = rated.some((c) => c.id === fixShow.currency.id) ? rated : [fixShow.currency, ...rated];
+          const payCurId = s.form.todaysRate ? fixShow.currency.id : (s.form.payCurrency ?? fixShow.currency.id);
+          const payCur = payCurrencies.find((c) => c.id === payCurId) ?? fixShow.currency;
           const otherCurrencies = (() => {
             const list = rated.filter((c) => c.id !== payCur.id);
             if (oldChange && oldChange.currency.id !== payCur.id && !list.some((c) => c.id === oldChange.currency.id)) list.unshift(oldChange.currency);
@@ -365,19 +367,19 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
           const parsedAmt = parseAmount(s.form.amount);
           const parsedChg = s.form.method === "cash" ? parseChangeAmount(s.form.changeAmount) : 0;
           const net = d && !s.form.todaysRate && parsedAmt && parsedChg !== null
-            ? fixNetDelta(fix, fixChanges, { idCurrency: payCur.id, amount: parsedAmt, changeAmount: parsedChg, changeIdCurrency: parsedChg > 0 ? changeCurId : null }, d)
+            ? fixNetDelta(fixShow, fixChanges, { idCurrency: payCur.id, amount: parsedAmt, changeAmount: parsedChg, changeIdCurrency: parsedChg > 0 ? changeCurId : null }, d)
             : null;
           const exactChg = d && !s.form.todaysRate && s.form.method === "cash" && parsedAmt && changeCur
-            ? exactChangeFor(fix, fixChanges, parsedAmt, payCur.id, changeCur.id, d)
+            ? exactChangeFor(fixShow, fixChanges, parsedAmt, payCur.id, changeCur.id, d)
             : null;
           return (
             <div className={styles.wrap}><div className={styles.grid2}>
               <div className={styles.form}>
                 <p className={styles.hint}>{oldChange
-                  ? t("fix_was_change", { what: t(`method.${fix.method}`), amount: formatMoney(fix.amount, fix.currency.code, language),
-                    change: formatMoney(Math.abs(oldChange.amount), oldChange.currency.code, language), at: when(fix.createdAt, language) })
-                  : t("fix_was", { what: t(`method.${fix.method}`), amount: formatMoney(fix.amount, fix.currency.code, language),
-                    at: when(fix.createdAt, language) })}</p>
+                  ? t("fix_was_change", { what: t(`method.${fixShow.method}`), amount: formatMoney(fixShow.amount, fixShow.currency.code, language),
+                    change: formatMoney(Math.abs(oldChange.amount), oldChange.currency.code, language), at: when(fixShow.createdAt, language) })
+                  : t("fix_was", { what: t(`method.${fixShow.method}`), amount: formatMoney(fixShow.amount, fixShow.currency.code, language),
+                    at: when(fixShow.createdAt, language) })}</p>
                 <Method t={t} s={s} touch={touch} label={t("paid_by")} />
                 {/* Cash change back in another currency (0447): editable or cleared; hidden when recounting at today's rate */}
                 <Reveal show={!s.form.todaysRate && s.form.method === "cash" && !!changeCur} gap={12}>
@@ -398,10 +400,10 @@ export function CorrectionWindows({ t, language, s, touch }: P) {
                   </div>
                 </Reveal>
                 {/* WRONG RATE CORRECTION RULE: payment or linked change in another currency has a rate to count again */}
-                <Reveal show={canRevalue(fix, d?.money ?? [])} gap={12}>
+                <Reveal show={canRevalue(fixShow, d?.money ?? [])} gap={12}>
                   <Switch on={s.form.todaysRate} label={t("todays_rate")} touch={touch} data-help="todays-rate" onChange={s.setTodaysRate} />
                 </Reveal>
-                {d && <Reveal show={((net?.delta ?? 0) > 0) || (s.form.todaysRate && canRevalue(fix, d.money))} gap={12}><TabChoice t={t} language={language} s={s} touch={touch} base={d.base} /></Reveal>}
+                {d && <Reveal show={((net?.delta ?? 0) > 0) || (s.form.todaysRate && canRevalue(fixShow, d.money))} gap={12}><TabChoice t={t} language={language} s={s} touch={touch} base={d.base} /></Reveal>}
                 {why}
                 <p className={styles.hint}>{t("fix_hint")}</p>
                 <Problem t={t} code={s.problem} />

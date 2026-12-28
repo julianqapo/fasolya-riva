@@ -13,7 +13,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, formatPercent, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import { retryHelps } from "@fasolya/services/errors";
 import type { ForecastRow, ProfitRow, ShoppingList, SupplierRow, WasteRow } from "@fasolya/services/insights";
@@ -26,24 +26,30 @@ export type P = { t: T; language: Language; s: InsightsState; touch: boolean };
 const money = (n: number, s: InsightsState, language: Language) => (s.currency ? formatMoney(n, s.currency, language) : formatNumber(n, language));
 const qty = (n: number | null, unit: string, t: T, language: Language) =>
   (n === null ? t("none") : t("qty", { n: formatNumber(Math.round(n * 10) / 10, language), unit: t(`unit.${unit}`) }));
-const pct = (n: number, language: Language) => new Intl.NumberFormat(language === "en" ? "en" : `${language}-IQ`,
-  { style: "percent", maximumFractionDigits: 0 }).format(n);
-const day = (iso: string, language: Language) => new Intl.DateTimeFormat(language === "en" ? "en" : `${language}-IQ`,
-  { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+const pct = (n: number, language: Language) => formatPercent(n, language);
+const day = (iso: string, language: Language) => formatDateTime(new Date(`${iso.slice(0, 10)}T00:00:00Z`), language, "UTC", { day: "numeric", month: "short" });
 
-/** The tabs, and the period for the tabs that count one: the end of the top bar. */
-export function Band({ t, s, end = false }: Pick<P, "t" | "s"> & { end?: boolean }) {
+/** The 6 Insights tabs: alone at the end of the desktop/tablet top bar so it stays one crisp row. */
+export function TabStrip({ t, s }: Pick<P, "t" | "s">) {
   const tabs = TABS.map((x) => ({ id: x, label: t(`tab.${x}`) }));
+  return <TileStrip label={t("tab.label")} data-help="tab" tiles={tabs} selected={s.tab} onPick={(id) => s.setTab(id as Tab)} />;
+}
+
+/** The active tab's own period, supplier filter, or day range: sits above the cards on desktop/tablet, or under the tabs on phone. */
+export function SubStrip({ t, s }: Pick<P, "t" | "s">) {
   const periods = (["today", "week", "month", "year"] as const).map((p) => ({ id: p, label: t(`period.${p}`) }));
-  const main = <TileStrip key="tab" label={t("tab.label")} data-help="tab" tiles={tabs} selected={s.tab} onPick={(id) => s.setTab(id as Tab)} />;
-  const sub = <Fragment key="sub">
-    {hasPeriod(s.tab) && <TileStrip label={t("period.label")} data-help="period" tiles={periods} selected={s.period} onPick={(id) => s.setPeriod(id as typeof s.period)} />}
-    {s.tab === "suppliers" && <TileStrip label={t("filter.label")} data-help="supplier-filter"
-      tiles={(["all", "cheaper", "raised"] as const).map((f) => ({ id: f, label: t(`filter.${f}`) }))} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />}
-    {s.tab === "shopping" && <TileStrip label={t("days.label")} data-help="days"
-      tiles={(["7", "30"] as const).map((d) => ({ id: d, label: t(`days.for.${d}`) }))} selected={String(s.days)} onPick={(id) => s.setDays(id === "30" ? 30 : 7)} />}
-  </Fragment>;
-  // at the top bar's end (end), the tab's own strip sits before the tabs, so switching tabs never slides the tabs along
+  if (hasPeriod(s.tab)) return <TileStrip label={t("period.label")} data-help="period" tiles={periods} selected={s.period} onPick={(id) => s.setPeriod(id as typeof s.period)} />;
+  if (s.tab === "suppliers") return <TileStrip label={t("filter.label")} data-help="supplier-filter"
+    tiles={(["all", "cheaper", "raised"] as const).map((f) => ({ id: f, label: t(`filter.${f}`) }))} selected={s.filter} onPick={(id) => s.setFilter(id as typeof s.filter)} />;
+  if (s.tab === "shopping") return <TileStrip label={t("days.label")} data-help="days"
+    tiles={(["7", "30"] as const).map((d) => ({ id: d, label: t(`days.for.${d}`) }))} selected={String(s.days)} onPick={(id) => s.setDays(id === "30" ? 30 : 7)} />;
+  return null;
+}
+
+/** Both strips together (used on the phone under the large title). */
+export function Band({ t, s, end = false }: Pick<P, "t" | "s"> & { end?: boolean }) {
+  const main = <TabStrip key="tab" t={t} s={s} />;
+  const sub = <Fragment key="sub"><SubStrip t={t} s={s} /></Fragment>;
   return <div className={`${styles.band} ${end ? styles.bandEnd : ""}`}>{end ? [sub, main] : [main, sub]}</div>;
 }
 
@@ -149,7 +155,7 @@ function Confidence({ t, r }: { t: T; r: ForecastRow }) {
 const priceCell = (p: SupplierRow["last"], s: InsightsState, language: Language, t: T) =>
   (p ? <><span>{money(p.price, s, language)}</span><div className={styles.sub}>{p.supplier}</div></> : t("none"));
 const riseCell = (r: SupplierRow["rise"], s: InsightsState, language: Language, t: T) =>
-  (r ? <><b className={styles.rise}>+{pct(r.percent, language)}</b>
+  (r ? <><b className={styles.rise}><bdi dir="ltr">+{pct(r.percent, language)}</bdi></b>
     <div className={styles.sub}>{t("rise.line", { supplier: r.supplier, before: money(r.before, s, language), now: money(r.price, s, language) })}</div></> : <span className={styles.subMuted}>{t("rise.none")}</span>);
 
 function Cells({ t, language, s, tab, r }: { t: T; language: Language; s: InsightsState; tab: "forecast" | "suppliers" | "waste" | "profit"; r: ForecastRow | SupplierRow | WasteRow | ProfitRow }): ReactNode {
@@ -216,11 +222,11 @@ export function ListArea({ t, language, s }: Omit<P, "touch">) {
   if (!isTable(tab)) return null;
   const rows = rowsOf(s);
   if (s.loadError || (!s.loading && rows.length === 0)) return <Message t={t} s={s} touch />;
-  const line = (r: (typeof rows)[number]): [string, string] => {
+  const line = (r: (typeof rows)[number]): [string, ReactNode] => {
     if (tab === "forecast") { const x = r as ForecastRow; return [x.buyWeek ? t("list.buy", { n: qty(x.buyWeek, x.unit, t, language) })
       : t("list.week", { n: qty(x.week, x.unit, t, language) }), qty(x.left, x.unit, t, language)]; }
     if (tab === "suppliers") { const x = r as SupplierRow; return [x.cheapest ? t("list.cheapest", { supplier: x.cheapest.supplier }) : t("none"),
-      x.saving > 0 ? `−${money(x.saving, s, language)}` : x.rise ? `+${pct(x.rise.percent, language)}` : t("best_already")]; }
+      x.saving > 0 ? <bdi dir="ltr">{`−${money(x.saving, s, language)}`}</bdi> : x.rise ? <bdi dir="ltr">{`+${pct(x.rise.percent, language)}`}</bdi> : t("best_already")]; }
     if (tab === "waste") { const x = r as WasteRow; return [qty(x.quantity, x.unit, t, language), money(x.cost, s, language)]; }
     const x = r as ProfitRow; return [t("list.sold", { n: qty(x.quantity, x.unit, t, language) }), money(x.profit, s, language)];
   };
@@ -245,8 +251,7 @@ export function ListArea({ t, language, s }: Omit<P, "touch">) {
   );
 }
 
-const hourLabel = (h: number, language: Language) => new Intl.DateTimeFormat(language === "en" ? "en" : `${language}-IQ`,
-  { hour: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 5, h)));
+const hourLabel = (h: number, language: Language) => formatDateTime(new Date(Date.UTC(2026, 0, 5, h)), language, "UTC", { hour: "numeric" });
 
 /** The week by hour: each cell is the bills of an average such day in that hour, darker where busier. Only the hours the
  *  business had a bill in are drawn, so a café open 8 to 16 is not 24 columns of empty cells. */
@@ -261,7 +266,7 @@ export function BusyGrid({ t, language, s, touch = false }: Omit<P, "touch"> & {
   const avg = (w: number, h: number) => { const c = b.cells.find((x) => x.weekday === w && x.hour === h); return c ? c.bills / (b.weekdays[w] || 1) : 0; };
   const top = Math.max(...b.cells.map((c) => c.bills / (b.weekdays[c.weekday] || 1)));
   return (
-    <div className={styles.grid} style={{ gridTemplateColumns: `auto repeat(${span.length}, minmax(28px, 1fr))` }} role="table" aria-label={t("tab.busy")}>
+    <div className={styles.grid} style={{ gridTemplateColumns: `auto repeat(${span.length}, minmax(24px, 1fr))` }} role="table" aria-label={t("tab.busy")}>
       <span />
       {span.map((h) => <span key={h} className={styles.hour} role="columnheader">{hourLabel(h, language)}</span>)}
       {[1, 2, 3, 4, 5, 6, 7].map((w) => <div key={w} className={styles.gridRow} role="row">

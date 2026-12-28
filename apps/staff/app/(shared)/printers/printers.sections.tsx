@@ -12,7 +12,7 @@ import { Choice } from "@fasolya/ui/components/Choice";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { ListRow } from "@fasolya/ui/components/ListRow";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
@@ -168,14 +168,15 @@ export function PrinterDetail({ t, language, s, touch, back }: P & { back?: { rt
 /** A printer's name and its paper: named for the first time, or changed. */
 export function NameWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const w = s.naming;
+  const shown = useLast(w);
   return (
-    <Modal help={null} open={!!w} onClose={s.closeName} title={w ? t(w.row.id === null ? "name_title" : "name_paper") : ""} icon={w?.row.id === null ? Printer : Pencil}
-      context={w ? `${t("title")} · ${isolate(w.row.name)}` : ""} closeLabel={t("close")} origin={w?.from}
+    <Modal help={null} open={!!w} onClose={s.closeName} title={shown ? t(shown.row.id === null ? "name_title" : "name_paper") : ""} icon={shown?.row.id === null ? Printer : Pencil}
+      context={shown ? `${t("title")} · ${isolate(shown.row.name)}` : ""} closeLabel={t("close")} origin={w?.from}
       footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="obvious" onClick={() => void s.saveName()}>{t("save")}</Button>}>
       <div className={styles.form}>
-        <Input label={t("field.name")} touch={touch} maxLength={60} value={w?.name ?? ""} onChange={(e) => s.setName({ name: e.target.value })}
+        <Input label={t("field.name")} touch={touch} maxLength={60} value={shown?.name ?? ""} onChange={(e) => s.setName({ name: e.target.value })}
           onKeyDown={(e) => { if (e.key === "Enter" && !s.busy) void s.saveName(); }} />
-        <Choice label={t("paper")} value={w?.paperMm ?? 80} touch={touch} fill data-help="paper" onPick={(paperMm) => s.setName({ paperMm })}
+        <Choice label={t("paper")} value={shown?.paperMm ?? 80} touch={touch} fill data-help="paper" onPick={(paperMm) => s.setName({ paperMm })}
           options={PAPERS.map((n) => ({ id: n, label: t("mm", { n }) }))} />
         <p className={styles.hint}>{t("paper_hint")}</p>
         <Reveal show={!!s.problem} gap={12}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(errorKey(s.problem)) : ""}</p></Reveal>
@@ -187,8 +188,9 @@ export function NameWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
 /** Forgetting a printer the shop computer no longer finds: its name goes, and its sections stop printing on it. */
 export function ForgetWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const w = s.forgetting;
+  const shown = useLast(w);
   return (
-    <Modal help={null} open={!!w} onClose={s.closeForget} tone="danger" title={w ? t("forget_title", { printer: w.row.name }) : ""} icon={Trash2} context={t("title")}
+    <Modal help={null} open={!!w} onClose={s.closeForget} tone="danger" title={shown ? t("forget_title", { printer: shown.row.name }) : ""} icon={Trash2} context={t("title")}
       closeLabel={t("close")} origin={w?.from}
       footer={<Button variant="danger" touch={touch} loading={s.busy} data-help="forget-confirm" onClick={() => void s.forget()}>{t("forget")}</Button>}>
       <div className={styles.form}>

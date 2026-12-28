@@ -401,7 +401,7 @@ function AppAddress({ t, s }: { t: T; s: SetupState }) {
           <div className={styles.doorText}>
             <p className={styles.hint}>{t(down ? "app_address.down" : "app_address.up")}</p>
             {/* a narrow phone breaks the link after its "//", never inside a word ("fasolya.co m") */}
-            <p className={styles.address}><b>{a.shown.slice(0, a.shown.indexOf("//") + 2)}<wbr />{a.shown.slice(a.shown.indexOf("//") + 2)}</b>{a.also && <span>{a.also}</span>}</p>
+            <p className={styles.address}><b><bdi dir="ltr">{a.shown.slice(0, a.shown.indexOf("//") + 2)}<wbr />{a.shown.slice(a.shown.indexOf("//") + 2)}</bdi></b>{a.also && <span><bdi dir="ltr">{a.also}</bdi></span>}</p>
             {/* the same code leads an Android tablet to its own app: one line, not a second code nobody knows which to scan. While
                 photos still move it waits: their bar needs the room on a short screen */}
             <Reveal show={android}>{android && <p className={styles.hint}>{t("app_address.android")}</p>}</Reveal>

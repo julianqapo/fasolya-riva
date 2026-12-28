@@ -27,7 +27,7 @@ export function PreferencesBar({ t }: { t: (key: string) => string }) {
               onClick={() => choose(th.id)}>{th.name[language]}</button>
           ))}
           <button type="button" role="radio" className={shell.segmentOption} aria-checked={choice === "automatic"} onClick={() => choose("automatic")}>
-            <Icon icon={SunMoon} />{t("automatic")}
+            <Icon icon={SunMoon} size={15} />{t("automatic")}
           </button>
         </div>
       </div>

@@ -60,8 +60,8 @@ export function UnreachableScreen() {
             <p className={styles.line}><Icon icon={Wifi} size={17} />{t(here ? "emergency.unreachable.plain" : "emergency.unreachable.line")}</p>
             {link ? <>
               <Button variant="primary" touch={touch} data-help="emergency-open" onClick={() => { window.location.href = `http://${link.name}/`; }}>
-                <Icon icon={ExternalLink} size={16} />{t("emergency.keep_working")}</Button>
-              {link.address && <p className={styles.small}>{t("emergency.or_address")} <a className={styles.link} href={`http://${link.address}/`}>http://{link.address}</a></p>}
+                <Icon icon={ExternalLink} size={16} flip />{t("emergency.keep_working")}</Button>
+              {link.address && <p className={styles.small}>{t("emergency.or_address")} <a className={styles.link} href={`http://${link.address}/`}><bdi dir="ltr">http://{link.address}</bdi></a></p>}
             </> : <p className={styles.line}><Icon icon={TriangleAlert} size={17} />{t("emergency.check_pc")}</p>}
             {/* it asks again by itself (shop-pc-look.ts): said, so nobody reloads the page or restarts the tablet (2026-12-10) */}
             <p className={styles.small}>{t("emergency.retrying")}</p>

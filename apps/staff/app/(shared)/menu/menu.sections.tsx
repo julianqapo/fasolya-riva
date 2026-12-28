@@ -11,7 +11,7 @@ import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Input } from "@fasolya/ui/components/Input";
 import { ListRow } from "@fasolya/ui/components/ListRow";
-import { Modal } from "@fasolya/ui/components/Modal";
+import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { QrCode } from "@fasolya/ui/components/QrCode";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Select } from "@fasolya/ui/components/Select";
@@ -44,9 +44,9 @@ export function TopTools({ t, s, search = true, add = true, touch = false }: Pic
       {search && <SearchField t={t} s={s} />}
       <MenuQrButton t={t} s={s} touch={touch} />
       <Button touch={touch} className={touch ? undefined : styles.small} data-help="menu-notes" onClick={(e) => s.openNotes(e.currentTarget.getBoundingClientRect())}>
-        <Icon icon={MessageSquareText} />{t("notes.button")}</Button>
+        <Icon icon={MessageSquareText} size={touch ? 18 : 14} />{t("notes.button")}</Button>
       <Button touch={touch} className={touch ? undefined : styles.small} data-help="sections-manage" onClick={(e) => s.openSections(e.currentTarget.getBoundingClientRect())}>
-        <Icon icon={FolderCog} />{t("sections.button")}</Button>
+        <Icon icon={FolderCog} size={touch ? 18 : 14} />{t("sections.button")}</Button>
       {add && <AddProduct t={t} s={s} touch={touch} />}
     </>
   );
@@ -56,13 +56,13 @@ export function TopTools({ t, s, search = true, add = true, touch = false }: Pic
  *  it for printing (owner, 2026-12-11). It changes nothing, so it stays usable in a hybrid business's view-only cloud copy. */
 export function MenuQrButton({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
   return <Button touch={touch} className={touch ? undefined : styles.small} viewOnlyOk data-help="menu-qr" disabled={!s.menuLink}
-    onClick={(e) => s.openQr(e.currentTarget.getBoundingClientRect())}><Icon icon={QrIcon} />{t("qr.button")}</Button>;
+    onClick={(e) => s.openQr(e.currentTarget.getBoundingClientRect())}><Icon icon={QrIcon} size={touch ? 18 : 14} />{t("qr.button")}</Button>;
 }
 
 /** + Product: small in the top bar, or under the thumb in the phone's action bar. */
 export function AddProduct({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: boolean }) {
   return <Button variant="primary" touch={touch} className={touch ? undefined : styles.small} data-help="product-add" disabled={s.sections.length === 0} onClick={s.newProduct}>
-    <Icon icon={Plus} />{t("product.add")}</Button>;
+    <Icon icon={Plus} size={touch ? 18 : 14} />{t("product.add")}</Button>;
 }
 
 /** The search over every section: Apple's grey field. */
@@ -232,7 +232,7 @@ function PhotoStrip({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: bool
         {ph.loadError
           ? <Button touch={touch} className={touch ? undefined : styles.small} data-help="obvious" onClick={ph.retry}>{t("retry")}</Button>
           : ph.photos === null
-            ? <Skeleton height={64} radius={10} />
+            ? <Skeleton width={64} height={64} radius={10} />
             : <>
               {ph.photos.map((p) => (
                 <button key={p.id} type="button" className={styles.ph} data-help="photo-open" aria-label={t("photo.open")}
@@ -283,15 +283,16 @@ export function AddPhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
 export function PhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const ph = s.photos;
   const v = ph.viewing;
+  const shown = useLast(v);
   return (
     <Modal help={null} open={v !== null} onClose={ph.closeView} icon={ImagePlus} closeLabel={t("close")} origin={v?.from} context={t("title")}
       title={t("photo.title", { name: s.shown ? isolate(s.name(s.shown.name)) : "" })}
       footer={<div className={styles.actions}><Button variant="danger" touch={touch} loading={ph.busy} data-help="photo-remove"
         onClick={() => void ph.remove()}><Icon icon={Trash2} />{t("photo.remove")}</Button></div>}>
       <div className={styles.form}>
-        <div className={styles.phBig}>{v && (v.photo.lost
-          ? <span className={styles.phLost}><Icon icon={ImageOff} /><span>{t("photo.lost")}</span></span> : <img src={v.photo.url} alt="" />)}</div>
-        <p className={styles.hint}>{t(v?.photo.lost ? "photo.lost_hint" : v?.photo.isMain ? "photo.main_hint" : "photo.other_hint")}</p>
+        <div className={styles.phBig}>{shown && (shown.photo.lost
+          ? <span className={styles.phLost}><Icon icon={ImageOff} /><span>{t("photo.lost")}</span></span> : <img src={shown.photo.url} alt="" />)}</div>
+        <p className={styles.hint}>{t(shown?.photo.lost ? "photo.lost_hint" : shown?.photo.isMain ? "photo.main_hint" : "photo.other_hint")}</p>
         <Reveal show={!!ph.problem} gap={16}>
           <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{ph.problem ? t(errorKey(ph.problem)) : ""}</p>
         </Reveal>
@@ -404,7 +405,8 @@ export function ProductWindow({ t, language, s, touch }: P) {
 /** A section's name: adding one, or renaming the open one, with Remove for a section that holds no product. */
 export function SectionModal({ t, language, s, touch }: P) {
   const f = s.sectionForm;
-  const existing = f?.id != null ? s.sections.find((x) => x.id === f.id) ?? null : null;
+  const shown = useLast(f);
+  const existing = shown?.id != null ? s.sections.find((x) => x.id === shown.id) ?? null : null;
   return (
     <Modal help={null} open={f !== null} onClose={s.closeSection} title={t(existing ? "section.edit" : "section.add")} icon={FolderPlus}
       context={t("sections.title")} closeLabel={t("close")} origin={f?.from} back={{ label: t("back"), onBack: s.closeSection }}
@@ -416,10 +418,10 @@ export function SectionModal({ t, language, s, touch }: P) {
         <Button variant="primary" touch={touch} loading={s.busy} data-help="section-save" onClick={() => void s.saveSection()}>
           {t(existing ? "save" : "section.create")}</Button>
       </div>}>
-      {f && (
+      {shown && (
         <div className={styles.form}>
           <p className={styles.hint}>{t("section.hint")}</p>
-          <NameFields t={t} language={language} value={f.name} touch={touch} onChange={s.setSectionName} />
+          <NameFields t={t} language={language} value={shown.name} touch={touch} onChange={s.setSectionName} />
           {existing && existing.count > 0 && <p className={styles.hint}>{t("section.not_empty", { n: existing.count })}</p>}
           <Reveal show={!!s.sectionProblem} gap={16}>
             <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.sectionProblem ? t(errorKey(s.sectionProblem)) : ""}</p>
@@ -459,15 +461,17 @@ export function SectionsWindow({ t, language, s, touch }: P) {
 /** Removing a product or a section: red, because it cannot be undone here. */
 export function RemoveModal({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const r = s.removing;
+  const shown = useLast(r);
+  const shownName = useLast(r ? s.removingName : null);
   return (
-    <Modal help={null} open={r !== null} onClose={s.cancelRemove} title={t("remove.title", { name: isolate(s.removingName) })} icon={Trash2} tone="danger"
+    <Modal help={null} open={r !== null} onClose={s.cancelRemove} title={t("remove.title", { name: isolate(shownName ?? "") })} icon={Trash2} tone="danger"
       context={t("title")} closeLabel={t("close")} origin={r?.from}
       footer={<div className={styles.actions}>
         <Button touch={touch} data-help="obvious" onClick={s.cancelRemove}>{t("cancel")}</Button>
         <Button variant="danger" touch={touch} loading={s.busy} data-help="remove-confirm" onClick={() => void s.confirmRemove()}>
           {t("remove")}</Button>
       </div>}>
-      <p className={styles.hint}>{t(r?.kind === "section" ? "remove.section_text" : "remove.product_text")}</p>
+      <p className={styles.hint}>{t(shown?.kind === "section" ? "remove.section_text" : "remove.product_text")}</p>
       <Reveal show={!!s.removeProblem} gap={16}>
         <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.removeProblem ? t(errorKey(s.removeProblem)) : ""}</p>
       </Reveal>

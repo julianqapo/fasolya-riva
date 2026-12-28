@@ -1,13 +1,15 @@
 /* shared/ui/components/Select.module.css — the shared dropdown, matching Input. Logical properties only. */
 .field { position: relative; min-width: 0; }
 .select { width: 100%; min-height: 50px; padding-block: 20px 4px; padding-inline: 16px 40px; border-radius: 10px;
-  border: 1px solid var(--border-input); background: var(--bg-canvas); background-image: none; color: var(--text-primary); font: inherit;
+  border: 1px solid var(--border-input); background: var(--bg-canvas); background-image: none; color: var(--text-primary); font: inherit; line-height: 1.25;
   -webkit-appearance: none; -moz-appearance: none; appearance: none; cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-theme) ease; }
 .select::picker-icon { display: none; }
 .touch .select { min-height: 52px; }
 .select:focus { outline: none; border-color: var(--accent-primary); box-shadow: 0 0 0 2px var(--accent-primary-tint); }
-.label { position: absolute; inset-inline: 16px 40px; top: 6px; font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; color: var(--text-muted); pointer-events: none; }
+.select:disabled { opacity: 0.55; cursor: not-allowed; }
+.label { position: absolute; inset-inline: 16px 40px; top: 6px; font-size: 12px; line-height: 1.15; overflow-wrap: break-word; color: var(--text-muted); pointer-events: none; }
 .select:focus + .label { color: var(--accent-primary-text); }
-.chevron { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); color: var(--text-secondary);
+.select:disabled + .label { opacity: 0.65; }
+.chevron { position: absolute; inset-inline-end: 12px; top: calc(50% + 4px); transform: translateY(-50%); color: var(--text-secondary);
   pointer-events: none; display: grid; }

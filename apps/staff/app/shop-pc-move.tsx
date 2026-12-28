@@ -123,9 +123,9 @@ export function MoveScreen() {
               <p className={`${styles.line} ${styles.hl}`}><Icon icon={Power} size={17} />{t("move.keep_on")}</p>
             </> : <>
               <b id="move-title" className={styles.title}>{t("move.moved.title")}</b>
-              <p className={styles.line}><Icon icon={LogIn} size={17} />{t("move.moved.line")}</p>
+              <p className={styles.line}><Icon icon={LogIn} size={17} flip />{t("move.moved.line")}</p>
               <Button variant="primary" touch={touch} data-help="move-log-in" onClick={() => { setTold(true); return auth.signOut(); }}>
-                <Icon icon={LogIn} size={16} />{t("move.moved.login")}</Button>
+                <Icon icon={LogIn} size={16} flip />{t("move.moved.login")}</Button>
             </>}
           </div>
         </m.div>
