@@ -45,15 +45,14 @@
   background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
 .legendLate { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--accent-primary-text); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-primary); }
-/* tablet: four across, touch-sized */
+/* tablet: as many 220px tickets across as fit, touch-sized */
 .touch .scroll { padding: 12px 20px 20px; }
-.touch .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (orientation: portrait) { .touch .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.touch .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
 .touch .line { font-size: 15px; padding: 12px; }
 .touch .tick { width: 24px; height: 24px; }
 /* phone: one ticket under the other */
 .phone .scroll { padding: 4px 16px 12px; }
-.phone .grid { grid-template-columns: 1fr; gap: 12px; }
+.phone .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .phone .line { font-size: 15px; padding: 12px 12px; }
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */

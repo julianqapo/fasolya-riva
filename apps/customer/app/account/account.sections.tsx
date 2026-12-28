@@ -34,7 +34,7 @@ const PAY_NAME: Record<PayMethod, string> = { zaincash: "ZainCash", fastpay: "Fa
 /** A row's inside: its icon, label, value and the arrow (the button around it carries its help id). */
 function RowBody({ icon, label, value, danger, rtl }: { icon?: typeof Phone; label: string; value?: string; danger?: boolean; rtl: boolean }) {
   return (
-    <>{icon && <Icon icon={icon} size={18} />}<span className={ui.grow}>{label}</span>{value && <span className={ui.sub}>{value}</span>}
+    <>{icon && <Icon icon={icon} size={18} />}<span className={ui.grow}>{label}</span>{value && <span className={`${ui.sub} ${styles.rowValue}`}>{value}</span>}
       {!danger && <span className={ui.sub}><Icon icon={rtl ? ChevronLeft : ChevronRight} size={16} /></span>}</>
   );
 }
@@ -70,7 +70,7 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
         <section className={`${styles.group} ${styles.choices}`}>
           <h2 className={ui.area}>{t("choices")}</h2>
           <div className={`${ui.inset} ${styles.rows}`}>
-            <div className={ui.row}><Icon icon={Sun} size={18} /><span className={ui.grow}>{t("theme")}</span>
+            <div className={`${ui.row} ${styles.themeRow}`}><Icon icon={Sun} size={18} /><span className={ui.grow}>{t("theme")}</span>
               <Choice label={t("theme")} hideLabel segmented value={themeValue} data-help="theme"
                 onPick={(v) => s.setTheme(v === "auto" ? "automatic" : (s.themes.find((x) => x.scheme === v)?.id ?? "automatic"))}
                 options={[{ id: "light", label: t("light") }, { id: "dark", label: t("dark") }, { id: "auto", label: t("auto") }]} />

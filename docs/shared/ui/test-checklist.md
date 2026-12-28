@@ -102,6 +102,24 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-28, full screen-size compatibility pass across all four apps (`shared/ui/`, Website, Admin, Customer, Staff — all 39 screens,
+public and signed-in on the local dev servers against the development cloud database): bounding-box geometry and visual screenshots at
+320×568, 360×600, 667×375, 768×500, 768×1024, 817×835, 844×390, 960×768, 1024×600, 1024×768, 1200×400, 1200×700, 1280×800 and
+1920×1080 in English and Arabic RTL (plus Website Kurdish at 320×568). Fixed across shared UI and all four apps: RTL phone `HelpPanel`
+full width, resize/rotation clamping and reduced-motion docking for `HelpPanel`/`Modal`, `AppShell` narrow/short landscape tablet
+`84px` rail, `320px` `PreferencesBar`/segmented wrap, `Choice`/`Button`/`InstallGuide`/`OfflineScreen`/`Input`/`Select`/`PhotoEditor`/
+`AmountPad`/`SearchField`/`Notifications`/`TileStrip`/`Table` narrow/short-viewport responsiveness, Admin `.group` list clipping and
+`/settings/` self-querying `@container` & `768×500` vertical card overlap, Website `817–1024px` top bar overlap and `320px` Kurdish
+phone bar/CTA, Customer `1200px` Account Theme row, `320px` Account row labels, `844×390` Account CSS Grid card overlap, `901–1016px`
+tablet `.ctop`, `Places` `NowTop` & `Table` `waitGrid` vertical clipping/squashing, `MenuList` compact `n > 0` row and `844×390`
+`OrderCard`, Staff `667×375` login/setup/unknown-address scroll, `320px` Inventory `-16px` margin, Bill/Kitchen/Floor/Dashboard/
+Supplier/History/Menu/Reports/Insights/Online-orders/Printers/Settings narrow & short-screen layouts, and `84px` rail / `320px`
+tab-bar mid-word wraps. Re-verified live across all 39/39 screens (Website, all 7 Admin routes, all 8 Customer routes including
+`/riva-test`, `/riva-test/join/…`, `Places` `NowTop` while seated, and `/riva-test/table` across Menu/Bill/Gifts/Chat, plus all 23
+Staff routes including `/setup/`, `/bill/?id=12128`, and `/suppliers/supplier/?id=5061`): zero horizontal overflows or overlaps left.
+Not checked: Syriac by eye, light theme on every screen, `scripts/ui-sweep.js` directly (the built-in browser tool blocks arbitrary
+in-page JS injection), conditional error/shop-pc overlays visually, and physical phones/tablets.
+
 2026-12-23, the Bill's Close and Payment windows after a saved payment whose bill could not be read again: `ui-sweep.js` on a real
 bill of the local test shop PC, the connection cut right after the save. Close window: 360×600, 375×667, 375×812, 390×844, 768×1024,
 820×1180, 1024×768, 1180×820, 1280×800, 1366×600 and 1920×1080 in Arabic, and 360×600, 390×844, 768×1024, 1024×768, 1366×600 and

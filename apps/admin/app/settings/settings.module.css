@@ -1,12 +1,12 @@
 /* apps/admin/app/settings/settings.module.css — the admin app's Settings: two columns that each scroll inside themselves
    (one under the other in a narrow part, by a container query), one column on the phone; 24px between groups
    (STRICT SCREEN RULES 24). Tokens only, logical sides only. */
-.split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); container-type: inline-size;
-  background: var(--bg-canvas); }
+.splitWrap { flex: 1; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; background: var(--bg-canvas); }
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .column { min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; padding: 16px; }
 .column > * { flex-shrink: 0; }
 .column + .column { border-inline-start: 1px solid var(--border-hairline); }
-@container (max-width: 760px) { .split { grid-template-columns: minmax(0, 1fr); overflow: auto; } .column { overflow: visible; } .column + .column { border-inline-start: 0; padding-top: 0; } }
+@container (max-width: 760px) { .split { display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; } .column { flex: none; min-height: auto; overflow: visible; } .column + .column { border-inline-start: 0; padding-top: 0; } }
 .one { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; padding: 16px; background: var(--bg-canvas); }
 .one > * { flex-shrink: 0; }
 /* an admin row's end: its state or Switch off, then Delete, 8px apart (STRICT SCREEN RULES 19) */

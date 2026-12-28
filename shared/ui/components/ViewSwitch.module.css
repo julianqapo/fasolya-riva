@@ -6,3 +6,4 @@
 .vsw button.on { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); }
 .vsw svg { width: 18px; height: 18px; }
 .touch button::after, :global([data-layout="phone"]) .vsw button::after, :global([data-layout="tablet"]) .vsw button::after { content: ""; position: absolute; inset: -8px 0; }   /* a 48px touch area, invisible */
+@media (pointer: coarse) { .vsw button::after { content: ""; position: absolute; inset: -8px 0; } }

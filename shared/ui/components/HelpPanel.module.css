@@ -8,13 +8,13 @@
 .panel { position: absolute; top: 0; inset-inline-start: 0; display: flex; flex-direction: column; pointer-events: auto;
   background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 16px; overflow: hidden;
   box-shadow: var(--elev-3); }
-[dir="rtl"] .panel { inset-inline-start: auto; inset-inline-end: 0; }   /* x counts from the screen's physical left */
+[dir="rtl"] .panel:not(.sheet) { inset-inline-start: auto; inset-inline-end: 0; }   /* x counts from the screen's physical left */
 .panel:focus { outline: none; }
 .drag { cursor: grab; touch-action: none; user-select: none; }
 .drag:active { cursor: grabbing; }
 .body { flex: 1; min-height: 0; overflow: auto; padding: 16px; color: var(--text-secondary); }
 /* the phone: a sheet at the bottom, as wide as the screen; its grabber changes its height */
-.sheet { top: auto; bottom: 0; inset-inline: 0; border-radius: 22px 22px 0 0; border-bottom: 0;
+.sheet { top: auto; bottom: 0; inset-inline: 0; width: 100%; border-radius: 22px 22px 0 0; border-bottom: 0;
   padding-bottom: env(safe-area-inset-bottom); }
 .sheetTop { border-radius: 0 0 22px 22px; border-bottom: 1px solid var(--border-hairline); padding-bottom: 0; }
 .grabber { flex: none; height: 24px; display: grid; place-items: center; touch-action: none; cursor: ns-resize; }

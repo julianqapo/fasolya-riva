@@ -15,7 +15,7 @@ import { BookOpen, ChevronLeft, ChevronRight, TriangleAlert, X } from "lucide-re
 import { Icon } from "./Icon.tsx";
 import type { PageHelp } from "../help.ts";
 import { duration, easing } from "../motion.ts";
-import { useLayoutClass } from "../useLayoutClass.ts";
+import { useLayoutClass, useViewport } from "../useLayoutClass.ts";
 import { useReduceMotion } from "../reduce-motion.tsx";
 import { useViewOnly } from "../view-only.ts";
 import { modalStack } from "./modal-stack.ts";
@@ -35,11 +35,13 @@ const SHEET_KEY = "fasolya:help-sheet";  // the phone sheet's height
 const EDGES = ["n", "s", "start", "end", "n-start", "n-end", "s-start", "s-end"] as const;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** A rect kept inside the screen, at least the smallest size. */
-function fit(r: Rect): Rect {
-  const w = clamp(r.w, MIN.w, window.innerWidth - 2 * GAP);
-  const h = clamp(r.h, MIN.h, window.innerHeight - 2 * GAP);
-  return { w, h, x: clamp(r.x, GAP, window.innerWidth - GAP - w), y: clamp(r.y, GAP, window.innerHeight - GAP - h) };
+/** A rect kept inside the screen, at least the smallest size (capped when the screen itself is shorter/narrower). */
+function fit(r: Rect, vw = window.innerWidth, vh = window.innerHeight): Rect {
+  const maxW = Math.max(0, vw - 2 * GAP);
+  const maxH = Math.max(0, vh - 2 * GAP);
+  const w = clamp(r.w, Math.min(MIN.w, maxW), maxW);
+  const h = clamp(r.h, Math.min(MIN.h, maxH), maxH);
+  return { w, h, x: clamp(r.x, GAP, Math.max(GAP, vw - GAP - w)), y: clamp(r.y, GAP, Math.max(GAP, vh - GAP - h)) };
 }
 
 /** Where it was left on this device, or the first place: the reading end, under the top bar. A broken saved value is
@@ -61,6 +63,7 @@ export function HelpPanel(props: Props) {
 
 function Panel({ onClose, help: h, t, rtl }: Props) {
   const phone = useLayoutClass() === "phone";
+  const { w: vw, h: vh } = useViewport();
   const reduce = useReduceMotion();
   const viewOnly = useViewOnly();
   const panel = useRef<HTMLDivElement>(null);
@@ -84,12 +87,13 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
   const top = stack[stack.length - 1];
   const full = top ? dock.modals[top] : undefined;
   const [side, setSide] = useState<1 | -1>(1);
-  const lay = !phone && full ? dockLayout(window.innerWidth, full, saved.current.w, side) : null;
+  const lay = !phone && full ? dockLayout(vw, full, saved.current.w, side) : null;
   const docked = lay !== null;
   // the phone: with a window open, the help sheet glides to the top of the screen, at most 45% of it, and the window's
-  // own sheet ends under it: one above the other, the phone's side by side
+  // own sheet ends under it: one above the other, the phone's side by side; always clamped to the live height
   const phoneDocked = phone && !!full;
-  const sheetH = phoneDocked ? Math.min(sheet, Math.round(window.innerHeight * 0.45)) : sheet;
+  const maxSheet = Math.max(96, Math.round(vh * 0.85));
+  const sheetH = phoneDocked ? Math.min(sheet, Math.max(96, Math.round(vh * 0.45))) : clamp(sheet, Math.min(120, maxSheet), maxSheet);
 
   useLayoutEffect(() => { panel.current?.focus(); }, []);
 
@@ -109,36 +113,32 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
     localStorage.setItem(KEY, JSON.stringify(saved.current));
   }, [phone, x, y]);
 
-  // glide to its place beside the window, and back to where the person left it once the window closes
+  // glide to its place beside the window, and back to where the person left it once the window closes; updates on resize too
   useEffect(() => {
     if (phone) return;
     const tr = { duration: reduce ? 0 : duration.slow / 1000, ease: easing.inOut };
     if (lay) {
-      const hh = Math.min(saved.current.h, window.innerHeight - 2 * GAP);
+      const hh = Math.min(saved.current.h, Math.max(120, vh - 2 * GAP));
       setSize({ w: lay.panelW, h: hh });
       animate(x, lay.panelX, tr);
-      animate(y, (window.innerHeight - hh) / 2, tr);
+      animate(y, Math.max(GAP, (vh - hh) / 2), tr);
       wasDocked.current = true;
     } else if (wasDocked.current) {
       wasDocked.current = false;
+      saved.current = fit(saved.current, vw, vh);
       setSize({ w: saved.current.w, h: saved.current.h });
       animate(x, saved.current.x, tr);
       animate(y, saved.current.y, tr);
     }
-  }, [phone, lay?.panelX, lay?.panelW]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phone, lay?.panelX, lay?.panelW, vw, vh]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // the screen got smaller (a tablet turned upright, a window narrowed): it shrinks and moves back onto it
   useEffect(() => {
-    if (phone) return;
-    const onResize = () => {
-      if (wasDocked.current) return;
-      saved.current = fit({ ...saved.current, x: x.get(), y: y.get() });
-      x.set(saved.current.x); y.set(saved.current.y);
-      setSize({ w: saved.current.w, h: saved.current.h });
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [phone, x, y]);
+    if (phone || wasDocked.current) return;
+    saved.current = fit({ ...saved.current, x: x.get(), y: y.get() }, vw, vh);
+    x.set(saved.current.x); y.set(saved.current.y);
+    setSize({ w: saved.current.w, h: saved.current.h });
+  }, [phone, vw, vh, x, y]);
 
   // resizing follows the pointer 1:1, from any edge or corner; start / end are the reading sides
   const resize = (edge: (typeof EDGES)[number]) => (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -156,8 +156,8 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
       const r = { x: s0.x, y: s0.y, w: s0.w, h: s0.h };
       if (right) r.w = clamp(s0.w + dx, MIN.w, window.innerWidth - GAP - s0.x);
       if (left) { r.w = clamp(s0.w - dx, MIN.w, s0.x + s0.w - GAP); r.x = s0.x + s0.w - r.w; }
-      if (edge.startsWith("s")) r.h = clamp(s0.h + dy, MIN.h, window.innerHeight - GAP - s0.y);
-      if (edge.startsWith("n")) { r.h = clamp(s0.h - dy, MIN.h, s0.y + s0.h - GAP); r.y = s0.y + s0.h - r.h; }
+      if (edge === "s" || edge.startsWith("s-")) r.h = clamp(s0.h + dy, MIN.h, window.innerHeight - GAP - s0.y);
+      if (edge === "n" || edge.startsWith("n-")) { r.h = clamp(s0.h - dy, MIN.h, s0.y + s0.h - GAP); r.y = s0.y + s0.h - r.h; }
       saved.current = r;
       x.set(r.x); y.set(r.y);
       setSize({ w: r.w, h: r.h });
@@ -198,9 +198,9 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
   const show = (i: number | null) => { setShown(i); if (body.current) body.current.scrollTop = 0; };
 
   const motion = reduce
-    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.12 } }
+    ? { initial: { opacity: 0, y: phone && phoneDocked ? sheetH - vh : 0 }, animate: { opacity: 1, y: phone && phoneDocked ? sheetH - vh : 0 }, exit: { opacity: 0 }, transition: { duration: 0.12 } }
     : phone
-      ? { initial: { y: "100%" }, animate: { y: phoneDocked ? sheetH - window.innerHeight : 0, transition: { duration: duration.slow / 1000, ease: phoneDocked ? easing.inOut : easing.out } },
+      ? { initial: { y: "100%" }, animate: { y: phoneDocked ? sheetH - vh : 0, transition: { duration: duration.slow / 1000, ease: phoneDocked ? easing.inOut : easing.out } },
           exit: { y: "100%", transition: { duration: duration.base / 1000, ease: easing.in } } }
       : { initial: { opacity: 0, scale: 0.94 }, animate: { opacity: 1, scale: 1, transition: { duration: duration.base / 1000, ease: easing.out } },
           exit: { opacity: 0, scale: 0.96, transition: { duration: duration.fast / 1000, ease: easing.in } } };

@@ -48,7 +48,7 @@ export function BizTable({ t, language, s }: Omit<P, "touch" | "rtl">) {
       {s.rows.map((b) => (
         <tr key={b.id} data-help="biz-row" tabIndex={0} aria-selected={s.picked === b.id} onClick={() => s.open(b.id)}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.open(b.id); } }}>
-          <td><b dir="auto">{b.name}</b><span className={styles.sub} dir="ltr">{b.organization_slug}</span></td>
+          <td><b dir="auto">{b.name}</b><span className={styles.sub}><bdi dir="ltr">{b.organization_slug}</bdi></span></td>
           <td>{t(`type.${b.business_type}`)}</td>
           <td><Pill tone={statusTone(b.status)} label={statusWord(t, b)} /></td>
           <td className="numeric">{day(b.created_at, language, t)}</td>

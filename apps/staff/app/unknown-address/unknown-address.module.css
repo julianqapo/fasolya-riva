@@ -35,3 +35,8 @@
 
 /* short screens: the name under the mark steps aside first */
 @media (max-height: 520px) { .brandTitle { display: none; } }
+@media (max-height: 500px) {
+  .center { display: flex; justify-content: center; align-items: flex-start; overflow-y: auto; overscroll-behavior: contain; padding-block: 12px; }
+  .column { max-height: none; }
+  .column > .card { flex: none; overflow-y: visible; }
+}

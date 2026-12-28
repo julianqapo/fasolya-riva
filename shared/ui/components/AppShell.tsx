@@ -25,7 +25,7 @@ import { Modal } from "./Modal.tsx";
 import { MonogramBadge, initials } from "./MonogramBadge.tsx";
 import { AppearanceCard } from "./AppearanceCard.tsx";
 import { ViewOnlyProvider } from "../view-only.ts";
-import { useLayoutClass } from "../useLayoutClass.ts";
+import { useLayoutClass, useViewport } from "../useLayoutClass.ts";
 import { useLanguage } from "../language.tsx";
 import { LANGUAGES } from "../i18n.ts";
 import { duration, easing } from "../motion.ts";
@@ -72,21 +72,18 @@ type Props = {
   children: ReactNode;
 };
 
-const portraitStore = {
-  subscribe: (cb: () => void) => { window.addEventListener("resize", cb); return () => window.removeEventListener("resize", cb); },
-  get: () => window.innerHeight > window.innerWidth,
-};
-
 export function AppShell({ businessName, businessDetail, badge, nav, title, subtitle, t, headerActions, band, bandEnd = false, back, phoneActions, width = "full", focus = false, account, notifications, children }: Props) {
   const layout = useLayoutClass();
-  const portrait = useSyncExternalStore(portraitStore.subscribe, portraitStore.get, () => false);
+  const { w: vw, h: vh } = useViewport();
+  const portrait = vh > vw;
   const [menuOpen, setMenuOpen] = useState(false);   // the phone's More, or the rail's menu
   const [youOpen, setYouOpen] = useState(false);     // the user card's window: look, language, Log out
   const [focusMenu, setFocusMenu] = useState(false); // a focus page on a tablet: the side menu shown for now
+  const hidden = focus && layout === "tablet" && !focusMenu;
   const rtl = LANGUAGES[useLanguage().language].dir === "rtl";
   const away = rtl ? 12 : -12;   // "back" in the reading direction
   // the side menu starts open, as in parked/apple-design/ (a tablet held sideways included); the user's choice wins, and
-  // a tablet held upright always shows the icons only (below)
+  // a tablet held upright (or narrower than 900px / shorter than 500px in landscape) shows the rail so split views fit
   const [sidebar, storeSidebar] = useStored("fasolya:sidebar", "open");
   const router = useRouter();
   const pathname = usePathname();
@@ -111,7 +108,7 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
     keep();
     list.addEventListener("scroll", keep, { passive: true });
     return () => list.removeEventListener("scroll", keep);
-  }, []);
+  }, [layout, hidden]);
   // more pages below the menu's edge: its bottom fades, so the owner knows to scroll (2026-12-11: on a 1366x768 laptop
   // the menu ended at Staff, and Reports, Change history, Printers and Settings were hidden with nothing to say so)
   useEffect(() => {
@@ -124,7 +121,7 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
     watch.observe(nav);
     for (const k of nav.children) watch.observe(k);
     return () => { nav.removeEventListener("scroll", look); watch.disconnect(); };
-  }, []);
+  }, [layout, hidden]);
 
   // When the top bar's parts do not fit on one line, the page's tools take a row of their own under the title, so the
   // "?" stays the last thing on the title's line (HELP AT THE END OF THE TOP BAR; owner, 2026-12-06). Why: wrapping
@@ -144,10 +141,13 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
         if (Math.max(...mids) - Math.min(...mids) > 4) setToolsRow(true);
         return;
       }
-      // the width one line would need: each part as wide as it is, the tools as wide as their contents
+      // the width one line would need: each part as wide as its content (heading uses its children's natural widths since
+      // heading expands to fill the title line when toolsRow is active), tools as wide as their unwrapped contents
       const width = (k: HTMLElement) => (k.classList.contains(styles.tools)
-        ? ([...k.children] as HTMLElement[]).reduce((n, c) => n + c.offsetWidth, 0) + (parseFloat(getComputedStyle(k).columnGap) || 0) * Math.max(0, k.children.length - 1)
-        : k.offsetWidth);
+        ? ([...k.children] as HTMLElement[]).reduce((n, c) => n + Math.max(c.offsetWidth, c.scrollWidth), 0) + (parseFloat(getComputedStyle(k).columnGap) || 0) * Math.max(0, k.children.length - 1)
+        : k.classList.contains(styles.heading)
+          ? Math.max(0, ...([...k.children] as HTMLElement[]).map((c) => c.offsetWidth))
+          : k.offsetWidth);
       const items = ([...bar.children] as HTMLElement[]).filter((k) => getComputedStyle(k).display !== "none").length;   // the spacer too
       if (fitsOneLine(parts.map(width), items, gap, parseFloat(css.paddingInlineStart) + parseFloat(css.paddingInlineEnd), bar.clientWidth)) setToolsRow(false);
     };
@@ -156,7 +156,7 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
     watch.observe(bar);
     for (const k of bar.children) { watch.observe(k); for (const c of k.children) watch.observe(c); }
     return () => watch.disconnect();
-  }, [toolsRow, band]);
+  }, [toolsRow, band, layout, hidden]);
 
   // a click on another page's link: the page starts leaving, and the next one is asked for 50ms before it is gone
   const go = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -292,9 +292,8 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
     );
   }
 
-  // a tablet held upright always shows the icons only; elsewhere the user chooses
-  const hidden = focus && layout === "tablet" && !focusMenu;
-  const forced = layout === "tablet" && portrait;
+  // a tablet held upright (or narrow/short in landscape) always shows the rail so split views keep room; elsewhere the user chooses
+  const forced = layout === "tablet" && (portrait || vw < 900 || vh < 500);
   const rail = forced || sidebar === "closed";
   // the chevrons point the way the menu will move: toward the edge to collapse, away from it to open
   const Toggle = (rail !== rtl) ? ChevronsRight : ChevronsLeft;
@@ -321,7 +320,7 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
           <div className={styles.bottom}>{installRow(rail)}{youCard(rail)}</div>
         </m.div>
       </m.aside>}
-      <main className={styles.main}>
+      <main className={styles.main} data-tools-row={toolsRow ? "" : undefined}>
         {/* the slim top bar: the title and what the page is for, the page's tools, the "?" last (a tablet's focus page
             also opens its hidden menu here, since no initials are on screen then) */}
         <header ref={barRef} className={styles.topBar}>

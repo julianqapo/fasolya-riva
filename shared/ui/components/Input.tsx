@@ -16,8 +16,10 @@ export function Input({ label, touch = false, id, className, end, ...rest }: Pro
   return (
     <div className={[styles.field, touch && styles.touch, end != null && styles.withEnd, className].filter(Boolean).join(" ")}>
       {/* placeholder " " lets CSS know when the field is empty (:placeholder-shown), to float the label */}
-      <input id={inputId} className={styles.input} placeholder=" " {...rest} />
-      <label htmlFor={inputId} className={styles.label}>{label}</label>
+      <div className={styles.control}>
+        <input id={inputId} className={styles.input} placeholder=" " {...rest} />
+        <label htmlFor={inputId} className={styles.label}>{label}</label>
+      </div>
       {end != null && <span className={styles.end}>{end}</span>}
     </div>
   );

@@ -10,7 +10,7 @@ import styles from "./shop-pcs.module.css";
 export function ShopPcsTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <AdminShell active="/shop-pcs/" title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={shopPcsHelp} t={t} rtl={rtl} />} band={<Tools t={t} language={language} s={s} wide />}>
+      headerActions={<HelpButton help={shopPcsHelp} t={t} rtl={rtl} />} band={<Tools t={t} language={language} s={s} />}>
       <div className={styles.listArea}><PcList t={t} language={language} s={s} rtl={rtl} /></div>
     </AdminShell>
   );

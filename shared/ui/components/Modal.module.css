@@ -15,7 +15,7 @@
 .card:focus { outline: none; }
 .wide { width: min(760px, 100%); }   /* a form beside the number pad or a short list: never wider (owner, 2026-11-27) */
 /* the header band: what kind of window, its title, where you are; set apart from the content by tone and a line */
-.header { flex: none; display: flex; align-items: center; gap: 12px; padding-block: 16px 12px; padding-inline: 16px 16px;
+.header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-block: 16px 12px; padding-inline: 16px 16px;
   background: transparent; border-bottom: 1px solid var(--border-hairline); }
 .badge { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); }
@@ -23,9 +23,10 @@
 .heading { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 .context { margin: 0; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }   /* wraps, never cut (STRICT SCREEN RULES 14) */
-.back { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding-inline: 8px 12px; border-radius: 10px;
-  border: 0; background: transparent; color: var(--accent-primary-text); font-weight: 500; cursor: pointer;
+.back { flex: 0 1 auto; min-width: 0; max-width: 40%; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding-block: 4px; padding-inline: 8px 12px; border-radius: 10px;
+  border: 0; background: transparent; color: var(--accent-primary-text); font-weight: 500; text-align: start; overflow-wrap: anywhere; cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+@media (max-width: 420px) { .back { order: -1; flex-basis: 100%; max-width: none; justify-content: flex-start; min-height: 32px; margin-bottom: -4px; } }
 @media (hover: hover) { .back:hover { background: var(--bg-canvas); } }
 .back:active { transform: scale(0.96); }
 .back:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
@@ -49,6 +50,8 @@
 .sheetLayer { place-items: end stretch; padding: 0; }
 /* the phone's sheet too: its buttons as wide as their words, at the reading end, as designed 39px with 13px words (owner,
    2026-12-07: a Save stretched across the whole sheet looked ugly; replaced: they shared the sheet's width) */
+.sheet .footer { row-gap: 16px; }
+.sheet .footer > div { row-gap: 16px; }
 .sheet .footer button { min-height: 39px; font-size: 13px; }
 .sheet { width: 100%; max-height: 92dvh; border-radius: 22px 22px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
 .sheetLine { position: absolute; top: 0; inset-inline: 0; height: 2px; background: var(--glow); pointer-events: none; }

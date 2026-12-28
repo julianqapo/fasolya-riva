@@ -9,7 +9,7 @@
 /* the table itself is the shared Table (shared/ui/components/Table.module.css); here only what its cells hold */
 .cellName { font-weight: 600; }
 /* above the list on the tablet and phone: its sort, and how many are loaded of how many */
-.listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 2px 8px; }
+.listHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 2px 8px; }
 .listCount { font-size: 12px; color: var(--text-secondary); }
 .r { text-align: end; }  /* a number cell, under its heading at the end (the shared Table lines the heading up) */
 .legendEnd { margin-inline-start: auto; }
@@ -24,7 +24,7 @@
 .badgeLow { background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .kind_write_off, .kind_returned_to_supplier { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
 .kind_consumed { background: var(--accent-secondary-tint); color: var(--accent-secondary-text); }
-.legend { flex: none; display: flex; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
+.legend { flex: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); font-size: 12px; color: var(--text-secondary); }
 /* at or below its limit: the whole row tinted with an edge, so it is seen at a glance (LOW STOCK RULE; owner, 2026-12-15),
    beside its Low or Out badge, never colour alone. The chosen row keeps the orange tint. .low twice: over the shared
    Table's shaded rows */
@@ -35,12 +35,13 @@ tr.low > td:first-child { border-inline-start: 3px solid var(--accent-highlight)
 .touchPage .main { background: var(--bg-surface); }
 /* edge to edge in the part's own colour, rows split by hairlines (owner, 2026-12-20: "same colour, the app should be consistent") */
 .inset { margin-inline: -20px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); }
-.insetRow { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+.phoneArea .inset { margin-inline: -16px; }
+.insetRow { width: 100%; min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer; }
 .insetRow:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.low { background: var(--accent-highlight-tint); border-inline-start: 3px solid var(--accent-highlight); }
 .insetRow.sel { background: var(--accent-primary-tint); }
-.rowText { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.rowText { flex: 1 1 120px; min-width: 0; display: grid; overflow-wrap: anywhere; }
 .rowLeft { min-width: 74px; text-align: end; white-space: nowrap; }
 .insetRow .bar { flex: none; }
 .chev { display: grid; color: var(--text-muted); }
@@ -53,14 +54,14 @@ tr.low > td:first-child { border-inline-start: 3px solid var(--accent-highlight)
 .headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .headLine { margin-top: 4px; font-size: 13px; font-weight: 500; }
 /* its warning number and the button that sets it */
-.limitLine { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.limitLine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; }
 .limitLine > .tool { flex: none; min-height: 30px; padding: 0 12px; font-size: 12px; }
 .touchPage .limitLine > .tool, .level .limitLine > .tool { min-height: 36px; font-size: 15px; }
 .back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
 /* Stock out button in a row under the heading, for the chosen batch */
-.tools { flex: none; display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); }
+.tools { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); }
 .tools > .tool { flex: none; min-height: 30px; padding: 0 12px; font-size: 12px; }
 /* on a tablet and a phone they look 36px, as every touch button does; their 48px touch is the shared Button's and does not
    show (STRICT SCREEN RULES 17; owner, 2026-12-09: drawn 40px, they looked bigger than the buttons of every other page) */
@@ -82,7 +83,7 @@ tr.low > td:first-child { border-inline-start: 3px solid var(--accent-highlight)
   transition: transform var(--dur-base) var(--ease-out); }
 :global([dir="rtl"]) .bar i { transform-origin: 100% 0; }
 .barLow i { background: var(--accent-primary); }
-.loss { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+.loss { width: 100%; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
 @media (hover: hover) { .loss:hover:not(:disabled) { background: var(--bg-canvas); } }
 .cancelled { opacity: 0.55; cursor: default; }
@@ -99,12 +100,13 @@ tr.low > td:first-child { border-inline-start: 3px solid var(--accent-highlight)
 @media (orientation: portrait) { .touchPage { grid-template-columns: minmax(0, 1fr) 320px; } }
 
 /* the windows */
-.form { display: grid; gap: clamp(12px, 1.4dvh, 16px); align-content: start; min-width: 0; }
-.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.form { container-type: inline-size; display: grid; gap: clamp(12px, 1.4dvh, 16px); align-content: start; min-width: 0; }
+.pair { display: grid; gap: 12px; }
+@container (min-width: 420px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
 .warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--accent-highlight-tint);
   color: var(--accent-highlight-text); font-size: 14px; }
-.fact { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 10px; background: var(--bg-surface);
+.fact { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 12px 16px; border-radius: 10px; background: var(--bg-surface);
   color: var(--text-secondary); }
 .fact strong { color: var(--text-primary); font-size: 17px; }
 /* targeted batch inside Stock out: invoice/date/expiry on the start side, remaining quantity on the end side */
@@ -112,3 +114,7 @@ tr.low > td:first-child { border-inline-start: 3px solid var(--accent-highlight)
 .factMeta { min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .factMeta b { color: var(--text-primary); font-size: 14px; font-weight: 600; }
 .factQty { flex: none; display: grid; justify-items: end; gap: 2px; white-space: nowrap; }
+@media (max-height: 500px) {
+  .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
+  .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
+}

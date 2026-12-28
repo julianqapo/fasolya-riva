@@ -21,7 +21,7 @@ export function Reveal({ show, gap = 0, className, children }: { show: boolean; 
   return (
     <AnimatePresence initial={false}>
       {show && (
-        <m.div key="reveal" className={className} style={{ overflow: "hidden" }}
+        <m.div key="reveal" className={className} style={{ overflow: "hidden", flexShrink: 0 }}
           initial={closed} animate={open} exit={closed} transition={reduce ? { duration: 0.12 } : move}>
           {children}
         </m.div>
@@ -43,7 +43,7 @@ export function SmoothHeight({ className, children }: { className?: string; chil
   }, []);
   return (
     // the inner padding keeps focus rings and shadows of what is inside from being cut by the gliding edge
-    <m.div className={className} style={{ overflow: "hidden", margin: -6 }} animate={{ height }} initial={false}
+    <m.div className={className} style={{ overflow: "hidden", flexShrink: 0, margin: -6 }} animate={{ height }} initial={false}
       transition={reduce ? { duration: 0 } : move}>
       <div ref={inner} style={{ padding: 6 }}>{children}</div>
     </m.div>

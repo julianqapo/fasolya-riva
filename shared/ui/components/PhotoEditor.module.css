@@ -38,7 +38,7 @@
 .edSliders { display: grid; gap: 8px; padding-block: 2px; }
 .edLooks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 4px 2px; }
 .edLook { display: grid; gap: 4px; justify-items: center; padding: 0; border: 0; background: none; color: var(--text-secondary);
-  font: inherit; font-size: 12px; font-weight: 500; text-align: center; cursor: pointer; }
+  font: inherit; font-size: 12px; font-weight: 500; text-align: center; overflow-wrap: anywhere; cursor: pointer; }
 .edThumb { position: relative; inline-size: 100%; max-inline-size: 64px; aspect-ratio: 1; border-radius: 10px; overflow: hidden;
   border: 1px solid var(--border-hairline); background: var(--bg-canvas); box-shadow: var(--elev-1);
   transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
@@ -48,6 +48,9 @@
 .edLook:focus-visible .edThumb { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .edLookOn { color: var(--accent-primary-text); font-weight: 600; }
 .edLookOn .edThumb { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+@container (max-width: 420px) {
+  .edLooks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @container (min-width: 600px) {
   .editor { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 24px; }
   .edCrop { inline-size: min(44dvh, 320px); }

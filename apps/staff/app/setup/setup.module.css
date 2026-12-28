@@ -2,7 +2,7 @@
    above one card, the appearance bar under it. Tokens only, logical properties only. FITS THE SCREEN: the column is at most
    the screen's height and every size follows it (dvh); the card scrolls inside itself as a last resort. */
 .center { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center;
-  padding: clamp(12px, 3dvh, 40px) 20px; overflow: hidden; }
+  padding-block: clamp(12px, 3dvh, 40px); padding-inline-start: max(16px, env(safe-area-inset-left)); padding-inline-end: max(16px, env(safe-area-inset-right)); overflow: hidden; }
 .column { width: 100%; max-height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: clamp(8px, 1.8dvh, 28px); }
 .column > * { flex: none; }
 .column > .card { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -70,7 +70,7 @@
 .door .qr svg { width: clamp(88px, 11dvh, 120px); height: clamp(88px, 11dvh, 120px); }
 
 /* the network once chosen: one line, Change at its reading end; the name and address wrap instead of being cut */
-.netRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.netRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .netUsing { margin: 0; color: var(--text-secondary); font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
 
 /* a short screen with the network choice: the Ready (or Approved) lines step aside for it; Open the app says it is ready */
@@ -88,3 +88,9 @@
    seen without scrolling (a laptop of 1366×600; it was below the fold) */
 @media (max-height: 680px) { .brand { grid-auto-flow: column; align-items: center; justify-content: center; gap: 12px; }
   .mark { width: 32px; height: 32px; border-radius: 10px; } .askHint { display: none; } }
+/* landscape phones and very short windows: scroll the whole column inside .center instead of crushing .card into a slit */
+@media (max-height: 500px) {
+  .center { display: flex; flex-direction: column; align-items: center; overflow-y: auto; overscroll-behavior: contain; }
+  .column { max-height: none; margin: auto 0; }
+  .column > .card { flex: none; overflow: visible; }
+}

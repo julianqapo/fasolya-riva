@@ -6,10 +6,12 @@
 .legend { flex: none; display: flex; flex-wrap: wrap; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface);
   font-size: 12px; color: var(--text-secondary); }
 .bad { color: var(--danger-text); font-weight: 600; }
-.tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 2px 8px; }
+.tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
+.tools > label { margin-bottom: 0; flex: 1 1 180px; }
+.listHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 4px 2px 8px; }
 .count { font-size: 12px; color: var(--text-secondary); }
 .sub { display: block; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; white-space: normal; }
+.numEnd { text-align: end; }
 .errRow { display: grid; gap: 4px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); }
 .errRow:last-child { border-bottom: 0; }
 .errHead { display: grid; gap: 2px; }

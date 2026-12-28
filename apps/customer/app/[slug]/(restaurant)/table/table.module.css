@@ -2,6 +2,7 @@
    (parked/apple-design/customer.html): the four tabs, waiting orders, the bill with its rows (Ask for the bill, Leave
    table), the gift card, the wishes, the people here with each one's state, the chat. Tokens only, logical sides only. */
 .tabs { padding: 8px 0 4px; max-width: 420px; width: 100%; }
+.billFilter { margin-bottom: 16px; }
 .wait { margin-bottom: var(--space-item); }
 .billLines { border-bottom: 0.5px solid var(--border-hairline); }   /* the line between the last dish and the total */
 /* an order the place refused or never answered: grey, with what to do now */
@@ -23,7 +24,7 @@
 .next { display: grid; }
 :global([dir="rtl"]) .next { transform: scaleX(-1); }
 .leave { margin-top: var(--space-group); }
-.side { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.side { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .gift { display: flex; flex-direction: column; }
 .gtop { display: flex; gap: 12px; align-items: flex-start; padding: 16px; }
 .gtop b { display: block; font-size: 15px; font-weight: 600; }
@@ -39,9 +40,10 @@
 .off { opacity: 0.55; }
 .state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .btns { display: flex; gap: 8px; flex: none; }
-.round { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--bg-canvas); color: var(--text-secondary); display: grid; place-items: center;
+.round { position: relative; width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--bg-canvas); color: var(--text-secondary); display: grid; place-items: center;
   cursor: pointer; transition: transform var(--dur-fast) var(--ease-out); }
 [data-layout="phone"] .round { width: 40px; height: 40px; }
+[data-layout="phone"] .round::after, [data-layout="tablet"] .round::after { content: ""; position: absolute; inset: -8px; }
 .round.yes { background: var(--accent-primary); color: var(--on-accent-primary); }
 .round:active { transform: scale(0.92); }
 .chatHead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline); flex: none; }
@@ -58,14 +60,18 @@
 .chatStart { align-self: center; text-align: center; }
 .msgs > :first-child { margin-top: auto; }
 .msgs > * { flex: none; }
-.bub { max-width: 78%; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 18px; font-size: 15px; }
+.bub { max-width: 78%; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 18px; font-size: 15px; overflow-wrap: anywhere; }
 .bub em { font-size: 12px; opacity: 0.65; font-style: normal; align-self: flex-end; }
 .them { align-self: flex-start; background: var(--bg-canvas); border-end-start-radius: 6px; }
 .me { align-self: flex-end; background: var(--accent-primary); color: var(--on-accent-primary); border-end-end-radius: 6px; }
 .compose { display: flex; gap: 8px; padding: 12px 12px; border-top: 1px solid var(--border-hairline); flex: none; }
 .compose input { flex: 1; min-width: 0; height: 38px; border-radius: 19px; border: 0; background: var(--bg-canvas); padding: 0 16px; font-size: 15px; color: var(--text-primary); outline: 0; }
 .compose input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }   /* the app's focus ring (customer.css) */
-[data-layout="phone"] .compose { padding-bottom: max(env(safe-area-inset-bottom), 12px); }
+@media (max-height: 500px) {
+  .lockCode { display: none; }
+  .chatHead { padding: 8px 16px; }
+  .compose { padding: 8px 12px; }
+}
 .wishgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 46dvh; overflow: auto; padding: 2px; }
 .wishpick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 8px; text-align: center; cursor: pointer; border-radius: 12px;
   border: 1px solid var(--border-hairline); background: var(--bg-card); color: inherit; }
@@ -83,6 +89,7 @@
   align-content: start; background: none; border: 0; border-radius: 0; overflow-y: auto; padding: 4px; margin: -4px; }
 [data-layout="tablet"] .cards > :nth-child(n), [data-layout="desktop"] .cards > :nth-child(n) { min-height: 64px; border: 1px solid var(--border-hairline); border-radius: 16px;
   background: var(--bg-card); box-shadow: var(--elev-1); }
+.waitGrid { flex: 0 0 auto; max-height: max(140px, 40%); }
 [data-layout="tablet"] .waitGrid, [data-layout="desktop"] .waitGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-content: start; }
 [data-layout="tablet"] .waitGrid .wait, [data-layout="desktop"] .waitGrid .wait { margin: 0; }
 .billCols { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }

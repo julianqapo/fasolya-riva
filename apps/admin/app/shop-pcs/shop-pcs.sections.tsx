@@ -55,10 +55,10 @@ export function PcTable({ t, language, s }: Omit<P, "rtl">) {
         <tr key={r.id}>
           <td><b dir="auto">{r.name}</b><span className={styles.sub}>{t(`type.${r.business_type}`)} · {t(`sync.${r.sync_type}`)}</span></td>
           <td><Pill tone={h.tone} label={h.label} /></td>
-          <td className="numeric" dir="ltr">{r.server_version ?? t("none")}</td>
+          <td className="numeric"><span dir="ltr">{r.server_version ?? t("none")}</span></td>
           <td className="numeric">{when(r.pc_seen_at, language, t)}</td>
-          <td className="numeric">{r.unsent === null ? t("none") : formatNumber(r.unsent, language)}</td>
-          <td className="numeric">{formatNumber(r.errors_24h, language)}</td>
+          <td className={`numeric ${styles.numEnd}`}>{r.unsent === null ? t("none") : formatNumber(r.unsent, language)}</td>
+          <td className={`numeric ${styles.numEnd}`}>{formatNumber(r.errors_24h, language)}</td>
         </tr>
       ); })}
     </Table>

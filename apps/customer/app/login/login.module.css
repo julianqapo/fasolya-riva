@@ -4,7 +4,9 @@
    screen's height (dvh), so the whole login fits without scrolling; on short screens the less important lines step
    aside (media queries at the end). Scrolling is left only as a last resort for a screen too small for the fields. */
 /* one row exactly the screen's height (minmax(0, 1fr)), so the column's max-height: 100% means the screen, not its content */
-.center { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center; padding: clamp(12px, 3dvh, 40px) 20px; overflow: hidden; }
+.center { height: 100dvh; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center;
+  padding-block: max(clamp(12px, 3dvh, 40px), env(safe-area-inset-top)) max(clamp(12px, 3dvh, 40px), env(safe-area-inset-bottom));
+  padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); overflow: hidden; }
 /* the column never grows past the screen: when its content is longer (the sign-up step with the currency explanation),
    the login card scrolls inside itself while Fasolya and the appearance card stay put (SCROLLS INSIDE) */
 /* a flex column, not a grid: a grid with only max-height still sizes its rows to their whole content, so the long steps
@@ -81,3 +83,10 @@
 }
 /* the title and its line step aside, never the header itself: it holds the help button, which stays in the corner */
 @media (max-height: 620px) { .subtitle { display: none; } }
+/* landscape phones (e.g. 667×375): scroll the whole column inside .center so the form is never squeezed into a narrow slit */
+@media (max-height: 500px) {
+  .center { display: flex; justify-content: center; align-items: flex-start; overflow-y: auto; overscroll-behavior: contain; padding-block: 12px; }
+  .column { max-height: none; }
+  .column > .card { flex: none; overflow-y: visible; }
+  .mark { width: 34px; height: 34px; border-radius: 10px; }
+}

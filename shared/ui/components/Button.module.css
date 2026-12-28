@@ -3,9 +3,9 @@
    unslop pass: orange words on every quiet button put eight orange things on the Menu page, so orange stopped meaning
    "press here"). Tokens only. */
 .button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 34px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent;
-  font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%;
+  min-height: 34px; padding: 4px 16px; border-radius: 10px; border: 1px solid transparent;
+  font-size: 14px; font-weight: 600; line-height: 1.25; text-align: center; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
     color var(--dur-theme) ease, transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
@@ -28,10 +28,10 @@
 /* under a finger it looks 36px, the size of what sits around it, and takes a touch at least 48px tall that does not show (STRICT SCREEN
    RULES 21; owner, 2026-12-07: drawn 48px tall, the buttons looked bigger than the bars and headers they sit in). The
    touch area lies behind the content, so a sort picker's select still takes its own tap. */
-.touch { position: relative; isolation: isolate; min-height: 36px; padding: 0 16px; font-size: 15px; }
+.touch { position: relative; isolation: isolate; min-height: 36px; padding: 4px 16px; font-size: 15px; }
 .touch::after { content: ""; position: absolute; inset: -8px 0; z-index: -1; }
 /* while loading, the label stays in place (invisible) so the button keeps its size: the layout never jumps */
-.label { display: inline-flex; align-items: center; gap: 8px; }
+.label { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; max-width: 100%; overflow-wrap: anywhere; }
 .loading .label { visibility: hidden; }
 .spinner { position: absolute; width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor;
   border-inline-end-color: transparent; animation: spin 0.8s linear infinite; }

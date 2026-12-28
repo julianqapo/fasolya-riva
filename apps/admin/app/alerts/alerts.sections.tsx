@@ -35,8 +35,8 @@ export function AlertTable({ t, language, s }: Omit<P, "rtl">) {
       {s.rows.map((a) => (
         <tr key={a.id}>
           <td><Pill tone={s.isNew(a) ? "danger" : "highlight"} label={t(`alert.${a.kind}`)} />{a.ref && <span className={styles.sub} dir="auto">{a.ref}</span>}</td>
-          <td dir="auto">{where(t, a)}</td>
-          <td className="numeric">{formatNumber(a.times, language)}</td>
+          <td><span dir="auto">{where(t, a)}</span></td>
+          <td className={`numeric ${styles.numEnd}`}>{formatNumber(a.times, language)}</td>
           <td className="numeric">{when(a.last_at, language, t)}</td>
           <td>{sent(t, a)}</td>
         </tr>

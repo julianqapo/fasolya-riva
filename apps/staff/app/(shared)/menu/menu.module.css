@@ -14,7 +14,7 @@
 .pair { display: grid; gap: clamp(12px, 1.6dvh, 16px); }
 .soldNow { justify-self: start; }
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
-.actions { width: 100%; display: flex; justify-content: flex-end; gap: 12px; align-items: center; }
+.actions { width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; align-items: center; }
 
 
 /* ===== the page, as designed in parked/apple-design/studio.html: the chips and the table beside a fixed detail column ===== */
@@ -26,10 +26,10 @@
 .level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .level > .detail { border: 0; flex: 1; }
 .phoneArea { padding: 8px 16px 12px; }
-.legend { flex: none; display: flex; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface);
+.legend { flex: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface);
   font-size: 12px; color: var(--text-secondary); }
 /* the top bar's tools: the search and two small buttons, as Apple's toolbar */
-.tools { display: flex; align-items: center; gap: 8px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
 .small { min-height: 28px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
 /* the sections as chips: grey, the chosen one orange */
 .chips { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-hairline);
@@ -53,20 +53,20 @@
 .badgeOff { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--danger-tint);
   color: var(--danger-text); white-space: nowrap; }
 /* the list on the tablet and the phone */
-.listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 2px 8px; }
+.listHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 2px 8px; }
 .listCount { font-size: 12px; color: var(--text-secondary); }
 /* .choices / .choice: the same rounded list inside a window (Sections), named apart so the window's rows read as one list */
 /* edge to edge in the part's own colour, rows split by hairlines (owner, 2026-12-20: "same colour, the app should be consistent") */
 .inset { margin-inline: -16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); }
 .choices { border-radius: 12px; overflow: hidden; background: var(--bg-surface); }
-.insetRow, .choice { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
+.insetRow, .choice { width: 100%; min-height: 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--border-hairline);
   background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
 .choice:last-child { border-bottom: 0; }
 .insetRow:active, .choice:active { transform: scale(0.99); }
 .insetRow:focus-visible, .choice:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 .insetRow.sel { background: var(--accent-primary-tint); }
-.rowText { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.rowText { flex: 1 1 120px; min-width: 0; display: grid; overflow-wrap: anywhere; }
 .rowPrice { flex: none; font-weight: 600; white-space: nowrap; }
 .chev { display: grid; color: var(--text-muted); }
 /* the chosen product: the detail column, as the Floor's */
@@ -78,7 +78,7 @@
 .back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 16px;
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; padding: 8px 16px;
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
 .row > span:not(.value) { color: var(--text-secondary); }
 .value { color: var(--text-primary); text-align: end; overflow-wrap: anywhere; }
@@ -86,7 +86,7 @@
 
 /* The product's photos in the detail column (at most 3, the main one first), and the photo windows (as designed in the
    studio, owner 2026-11-27). A tile lifts on hover and sinks when pressed (DEPTH AND SHADOWS). */
-.photos { display: flex; gap: 8px; padding: 2px 16px 8px; }
+.photos { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 16px 8px; }
 .ph { position: relative; inline-size: 64px; block-size: 64px; padding: 0; border-radius: 10px; overflow: hidden;
   border: 1px solid var(--border-hairline); background: var(--bg-canvas); box-shadow: var(--elev-1); cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
@@ -119,10 +119,16 @@
 .noteChips { display: flex; flex-wrap: wrap; gap: 8px; }
 .noteChip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding-inline: 12px 4px; border-radius: 999px;
   border: 1px solid var(--border-hairline); background: var(--bg-card); font-size: 14px; overflow-wrap: anywhere; }
-.noteX { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: transparent;
+.noteX { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: transparent;
   color: var(--text-secondary); cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .noteX:hover { background: var(--bg-canvas); color: var(--text-primary); } }
 .noteX:disabled { opacity: 0.4; cursor: default; }
 .noteX:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.noteAdd { display: flex; align-items: flex-end; gap: 8px; }
-.noteAdd > :first-child { flex: 1; min-width: 0; }
+.noteAdd { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.noteAdd > :first-child { flex: 1 1 160px; min-width: 0; }
+@media (max-height: 500px) {
+  .chips { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior: contain; padding: 4px 16px; }
+  .chips > * { flex: none; }
+  .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
+  .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
+}

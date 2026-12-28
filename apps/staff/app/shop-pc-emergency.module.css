@@ -1,7 +1,7 @@
 /* apps/staff/app/shop-pc-emergency.module.css — emergency mode in the staff app (shop-pc-emergency.tsx): the screen when the
    shop PC cannot be reached, and the line under the top bar on the emergency page. Tokens only, logical sides only. */
-.veil { position: fixed; inset: 0; z-index: 57; display: grid; place-items: center; padding: 16px; background: var(--bg-canvas); }
-.card { inline-size: min(420px, 100%); display: grid; gap: 12px; justify-items: center; text-align: center; padding: 24px;
+.veil { position: fixed; inset: 0; z-index: 57; display: flex; overflow-y: auto; overscroll-behavior: contain; padding: 16px; background: var(--bg-canvas); }
+.card { margin: auto; inline-size: min(420px, 100%); display: grid; gap: 12px; justify-items: center; text-align: center; padding: 24px;
   border-radius: 16px; background: var(--bg-surface); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); }
 .icon { inline-size: 64px; block-size: 64px; display: grid; place-items: center; border-radius: 16px; background: var(--danger-tint); color: var(--danger-text); }
 .title { font-size: 20px; font-weight: 700; color: var(--text-primary); }
@@ -15,3 +15,7 @@
   border-block-end: 1px solid var(--border-hairline); background: var(--danger-tint); color: var(--danger-text); font-size: 13px; font-weight: 500; }
 .business { font-size: 20px; font-weight: 700; }
 .back { background: var(--accent-highlight-tint); color: var(--accent-highlight-text); }
+@media (max-height: 500px) {
+  .card { padding: 16px; gap: 8px; }
+  .icon { inline-size: 48px; block-size: 48px; }
+}

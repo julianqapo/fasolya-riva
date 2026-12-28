@@ -5,13 +5,13 @@
 .touch.pad { width: min(100%, 300px); }
 .display { display: grid; gap: 2px; padding: 12px 16px; border-radius: 12px; background: var(--bg-canvas); border: 0; }
 .label { font-size: 13px; color: var(--text-secondary); }
-.row { display: flex; align-items: baseline; gap: 8px; }
-.value { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--text-primary); font: inherit;
+.row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.value { flex: 1 1 112px; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--text-primary); font: inherit;
   font-size: clamp(22px, 3.4dvh, 28px); font-weight: 700; letter-spacing: -0.02em; padding: 0; text-align: start; }
 .value:focus { outline: none; }
 .value::placeholder { color: var(--text-muted); }
 .currency { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
-.codes { flex: none; display: flex; gap: 4px; }
+.codes { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 4px; }
 .code { min-height: 34px; padding-inline: 12px; border-radius: 17px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }

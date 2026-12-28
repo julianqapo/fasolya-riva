@@ -20,7 +20,7 @@ import type { ModalHelp } from "../help.ts";
 import { modalStack } from "./modal-stack.ts";
 import { dockLayout, helpDock } from "./help-dock.ts";
 import { duration, easing } from "../motion.ts";
-import { useLayoutClass } from "../useLayoutClass.ts";
+import { useLayoutClass, useViewport } from "../useLayoutClass.ts";
 import { useReduceMotion } from "../reduce-motion.tsx";
 import { useLanguage } from "../language.tsx";
 import { LANGUAGES } from "../i18n.ts";
@@ -58,6 +58,7 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
   const cardRef = useRef<HTMLDivElement>(null);
   const reduce = useReduceMotion();
   const phone = useLayoutClass() === "phone";
+  const { w: vw, h: vh } = useViewport();
   const stack = useSyncExternalStore(modalStack.subscribe, modalStack.snapshot, modalStack.snapshot);
   const covered = stack.includes(id) && stack[stack.length - 1] !== id;
   // the help panel open beside it (a page whose help is questions): the window glides aside and both sit side by side
@@ -131,14 +132,14 @@ function ModalLayer({ onClose, title, icon, context, tone = "accent", back, clos
     helpDock.setModal(id, wide ? 760 : 440);
     return () => helpDock.setModal(id, null);
   }, [id, wide]);
-  const lay = !phone && dock.panel && typeof window !== "undefined" ? dockLayout(window.innerWidth, wide ? 760 : 440, dock.panel.w, dock.panel.side) : null;
+  const lay = !phone && dock.panel ? dockLayout(vw, wide ? 760 : 440, dock.panel.w, dock.panel.side) : null;
 
   const open = s(duration.modal);
   const close = 0.3;
   const full = wide ? 760 : 440;   // the card's own width (Modal.module.css), so the line of light spans exactly the window
-  const width = typeof window === "undefined" ? full : Math.min(full, window.innerWidth - 32);
-  const from = origin && typeof window !== "undefined"
-    ? { x: origin.left + origin.width / 2 - window.innerWidth / 2, y: origin.top + origin.height / 2 - window.innerHeight / 2 }
+  const width = Math.min(full, vw - 32);
+  const from = origin
+    ? { x: origin.left + origin.width / 2 - vw / 2, y: origin.top + origin.height / 2 - vh / 2 }
     : { x: 0, y: 0 };
 
   // reduced motion: everything is a short fade

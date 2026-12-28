@@ -111,8 +111,10 @@ export function BillLines({ t, lang, s, withRows }: P & { withRows: boolean }) {
     <>
       <h2 className={ui.area}>{t("your_bill")}</h2>
       {/* the whole table, or only the dishes ordered from this phone (0292): a guest leaving early sees what is theirs */}
-      <Choice label={t("bill_filter")} hideLabel fill segmented value={s.onlyMine ? "mine" : "all"} onPick={(v) => s.setOnlyMine(v === "mine")}
-        data-help="bill-filter" options={[{ id: "all", label: t("bill_all") }, { id: "mine", label: t("bill_mine") }]} />
+      <div className={styles.billFilter}>
+        <Choice label={t("bill_filter")} hideLabel fill segmented value={s.onlyMine ? "mine" : "all"} onPick={(v) => s.setOnlyMine(v === "mine")}
+          data-help="bill-filter" options={[{ id: "all", label: t("bill_all") }, { id: "mine", label: t("bill_mine") }]} />
+      </div>
       {/* the dishes scroll inside the card; the total and Ask for the bill stay in view */}
       <div className={`${ui.inset} ${ui.stack}`}>
         {shown.lines.length > 0 && <div className={`${ui.list} ${styles.billLines}`}>{shown.lines.map((l, n) => (

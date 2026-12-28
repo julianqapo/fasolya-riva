@@ -10,7 +10,7 @@ import styles from "./businesses.module.css";
 export function BusinessesTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <AdminShell active="/businesses/" title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={businessesHelp} t={t} rtl={rtl} />} band={<Tools t={t} s={s} wide />}>
+      headerActions={<HelpButton help={businessesHelp} t={t} rtl={rtl} />} band={<Tools t={t} s={s} />}>
       <div className={styles.listArea}><BizList t={t} language={language} s={s} rtl={rtl} /></div>
       <Windows t={t} language={language} s={s} touch />
     </AdminShell>

@@ -3,9 +3,10 @@
 /* the label beside its pills when they fit on one line, over them when they do not */
 .box { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 8px; }
 .label { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
-.row { display: flex; flex-wrap: wrap; gap: 8px; }
-.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding-inline: 16px; border-radius: 999px;
-  border: 0; background: var(--bg-canvas); color: var(--text-primary); font: inherit; font-weight: 500; cursor: pointer;
+.row { display: flex; flex-wrap: wrap; max-width: 100%; gap: 8px; }
+.row:has(.touch):not(.seg) { row-gap: 16px; }
+.pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; min-height: 36px; padding: 4px 16px; border-radius: 999px;
+  border: 0; background: var(--bg-canvas); color: var(--text-primary); font: inherit; font-weight: 500; text-align: center; overflow-wrap: anywhere; cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .pill:hover { box-shadow: var(--elev-1); } }
@@ -15,21 +16,23 @@
 /* under a finger it looks 36px, the size of what sits around it, and takes a touch at least 48px tall that does not show (STRICT SCREEN
    RULES 21; owner, 2026-12-07: drawn 48px tall, the buttons looked bigger than the bars and headers they sit in). The
    touch area lies behind the content, so a sort picker's select still takes its own tap. */
-.touch { position: relative; isolation: isolate; min-height: 36px; padding-inline: 16px; }
+.touch { position: relative; isolation: isolate; min-height: 36px; padding: 4px 16px; }
 .touch::after { content: ""; position: absolute; inset: -8px 0; z-index: -1; }
-/* fill: one row across the whole width, every pill the same size, its words centred */
-.fill { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-.fill .pill { justify-content: center; padding-inline: 8px; gap: 4px; text-align: center; }
+/* fill: shares the full width across the options, wrapping cleanly when a screen is too narrow for every option on one line */
+.fill { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.fill .pill { flex: 1 1 auto; min-width: 40px; justify-content: center; padding: 4px 8px; gap: 4px; text-align: center; }
+.fill .touch { min-width: 48px; }
 /* segmented: a grey strip (10px corners) with 4px of room around and between its options; the chosen one solid orange
    (owner, 2026-12-20: the raised white, a grey in dark, was hard to see, and the options were crowded), as the open tab
    and the sidebar's open page are drawn */
-.seg { gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-canvas); flex-wrap: nowrap; }
+.seg { gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-canvas); flex-wrap: wrap; max-width: 100%; }
 .seg .pill { position: relative; isolation: isolate; min-height: 28px; font-size: 13px; border-radius: 7px; background: transparent;
-  padding-inline: 12px; font-weight: 500; white-space: nowrap; }
+  padding: 4px 12px; font-weight: 500; }
+.fill.seg .pill { padding: 4px 8px; gap: 4px; }
 .seg .on { background: transparent; color: var(--on-accent-primary); font-weight: 600; }
 /* the orange part behind the chosen one's words; it slides to the next choice (Choice.tsx: layoutId) */
 .thumb { position: absolute; inset: 0; z-index: -1; border-radius: 7px; background: var(--accent-primary); box-shadow: var(--elev-1); }
 .seg .touch { min-height: 36px; }
 /* a count after an option's words (Chat 1): a small accent pill */
-.count { font-style: normal; font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px;
+.count { flex: none; font-style: normal; font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px;
   background: var(--accent-primary); color: var(--on-accent-primary); }

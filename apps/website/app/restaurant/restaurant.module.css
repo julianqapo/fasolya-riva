@@ -28,22 +28,31 @@
   content: ""; position: absolute; inset: -6px 0; z-index: -1; }
 .tools { display: flex; align-items: center; gap: 12px; flex: none; }
 .help { flex: none; }
-/* an upright tablet: the tabs narrow and Fasolya keeps only its logo, so every tool stays on the screen */
-@media (max-width: 900px) {
-  .shell[data-layout="tablet"] .brand > span { display: none; }
-  .shell[data-layout="tablet"] .brand { flex: none; }   /* the logo is never squeezed under the tabs */
-  .shell[data-layout="tablet"] .top { gap: 12px; }
-  .shell[data-layout="tablet"] .tools { gap: 8px; }
-  .shell[data-layout="tablet"] .tabs button { padding: 0 8px; }
-  .shell[data-layout="tablet"] .tabs svg { display: none; }   /* room for Download: the tabs keep their words */
+/* tablets and narrower desktops: compact smoothly so brand, tabs and tools never overlap or push "?" off-screen */
+@media (max-width: 1260px) {
+  .shell .top { gap: 12px; padding: 0 16px; }
+  .shell .tabs button { padding: 8px 12px; font-size: 13px; }
+  .shell .tools { gap: 8px; }
+  .shell .choices, .shell .link { padding: 4px 12px; font-size: 14px; }
+}
+@media (max-width: 1080px) {
+  .shell .brand > span { display: none; }
+  .shell .brand { flex: none; }   /* the logo is never squeezed under the tabs */
+  .shell .tabs button { padding: 4px 10px; }
+  .shell .tabs svg { display: none; }   /* room for Download and Start free: the tabs keep their words */
+}
+@media (max-width: 860px) {
+  .shell .top { height: auto; min-height: 60px; flex-wrap: wrap; padding: 8px 12px; row-gap: 8px; }
+  .shell .tabs { order: 3; flex: 1 1 100%; justify-content: center; }
+  .shell .tools { margin-inline-start: auto; }
 }
 
 /* the theme-and-language button and the links to the apps: as wide as their words, 34px (36px on touch, with its 48px touch area), never stretched */
-.choices, .link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 34px;
-  padding: 0 16px; border: 0; border-radius: 10px; background: var(--bg-canvas); font: inherit; font-weight: 600;
-  text-decoration: none; cursor: pointer; white-space: nowrap; box-shadow: var(--elev-1);
+.choices, .link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; max-width: 100%; min-height: 34px;
+  padding: 4px 16px; border: 0; border-radius: 10px; background: var(--bg-canvas); font: inherit; font-weight: 600; line-height: 1.25;
+  text-align: center; text-decoration: none; cursor: pointer; white-space: normal; overflow-wrap: anywhere; box-shadow: var(--elev-1);
   transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
-.choices { color: var(--text-primary); padding: 0 12px; }
+.choices { color: var(--text-primary); padding: 4px 12px; white-space: nowrap; }
 .shell[data-layout="tablet"] .choices, .pshell .choices { position: relative; isolation: isolate; min-height: 36px; min-width: 36px; }
 .link { color: var(--accent-primary-text); }
 .primary { background: var(--accent-primary); color: var(--on-accent-primary); }
@@ -71,9 +80,10 @@
 @media (max-width: 600px) { .privacy, .window { gap: 16px; } }
 /* the Download window (the same groups as privacy): one row per system, its icon and name beside its link, 12px apart */
 .downloads { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.downloads li { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: var(--bg-canvas);
+.downloads li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; border-radius: 12px; background: var(--bg-canvas);
   border: 1px solid var(--border-hairline); }
-.downloadText { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.downloads li .link { margin-inline-start: auto; }
+.downloadText { flex: 1 1 140px; min-width: 0; display: grid; gap: 1px; overflow-wrap: anywhere; }
 .downloadText b { font-size: 15px; font-weight: 650; }
 .downloadText small { font-size: 13px; color: var(--text-secondary); }
 .problem { margin: 0; display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--text-secondary); }
@@ -234,9 +244,10 @@
 .phoneTabs { flex: none; display: flex; justify-content: space-around; align-items: center; height: 62px; padding: 0 8px;
   margin: 0 16px max(env(safe-area-inset-bottom), 12px); border-radius: 31px; border: 1px solid var(--border-hairline);
   background: color-mix(in srgb, var(--bg-card) 82%, transparent); backdrop-filter: blur(20px); box-shadow: var(--elev-3); }
-.phoneTabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 64px;
-  min-height: 48px; border: 0; background: transparent; font: inherit; font-size: 11px; font-weight: 500; color: var(--text-secondary);
-  cursor: pointer; transition: color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.phoneTabs button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 0 2px; min-height: 48px; border: 0; background: transparent; font: inherit; font-size: 11px; font-weight: 500; color: var(--text-secondary);
+  text-align: center; cursor: pointer; transition: color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.phoneTabs button span { max-width: 100%; overflow-wrap: anywhere; line-height: 1.15; }
 .phoneTabs button:active { transform: scale(0.94); }
 .phoneTabs button.on { color: var(--accent-primary-text); }
 
@@ -252,3 +263,8 @@
   border-bottom: 1px solid var(--border-hairline); }
 .pbody { flex: 1 0 auto; min-height: auto; overflow: visible; padding-top: 12px; }
 .phoneTabs { position: sticky; bottom: max(env(safe-area-inset-bottom), 12px); z-index: 10; margin-bottom: max(env(safe-area-inset-bottom), 12px); }
+/* short landscape phones: unstick the large title block so the scrolling page stays readable */
+@media (max-height: 500px) {
+  .ptop { position: static; }
+  .phoneTabs { height: 52px; bottom: max(env(safe-area-inset-bottom), 8px); margin-bottom: max(env(safe-area-inset-bottom), 8px); }
+}

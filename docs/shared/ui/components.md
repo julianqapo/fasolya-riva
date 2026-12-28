@@ -12,7 +12,9 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   Switching sets `lang` and `dir` on `<html>`, with no reload.
 - `stored.ts` — a remembered value read without a hydration mismatch (the built page and the first frame use the
   fallback; `boot.ts` already drew the remembered theme and language before the first frame).
-- `useLayoutClass.ts` — phone, tablet or desktop, live; only `page.tsx` files use it to pick their view.
+- `useLayoutClass.ts` — phone, tablet or desktop, live (`useLayoutClass`), plus live viewport dimensions (`useViewport`,
+  used by `AppShell`, `HelpPanel` and `Modal` to re-clamp and re-dock on resize and rotation); only `page.tsx` files use
+  `useLayoutClass` to pick their view.
 - `reduce-motion.tsx` — `ReduceMotionProvider`: when the device's own reduce motion setting is on, base.css shortens every
   CSS animation and Framer Motion keeps only its fades; `useReduceMotion()` says whether it is on. Why: people who get
   dizzy from movement turn it on once for every app. (Replaced 2026-12-13, owner: a "Reduce animations" switch of the
@@ -93,12 +95,14 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   brand and the user card stay in view. The business's initials at the top collapse and open the menu, their chevrons
   showing which way (owner, 2026-12-20: the separate icon in the top bar was not obvious); collapsed, the menu is a 64px
   column of icons only, each page's name as the hover title and for screen readers (the names under the icons looked
-  crowded). Tablet: the same; in portrait an 84px rail with each page's name under its icon,
-  in 48px rows that sit together, so every page fits on an upright iPad (owner, 2026-12-07: at 60px the last four had to be scrolled to).
+  crowded). Tablet: the same; in portrait, on narrow tablets (under 900px), or on short landscape screens (under 500px
+  tall), an 84px rail with each page's name under its icon,
+  in 48px rows that sit together, so every page fits on an upright iPad (owner, 2026-12-07: at 60px the last four had to be scrolled to)
+  and split-pane pages keep enough room on narrow or short tablets.
   Phone: a row with the initials and the help button, the large title and its line, the page's tools, the page, its
   main actions floating at the reading end with no card around them (the Bill's bar, which shows the total, draws its own;
   owner, 2026-12-07), and a frosted tab bar (the first four pages and More: the rest, the look and Log out)
-  whose chosen tab's icon sits on an orange pill. `width="reading"` centers a reading page at 896px; working pages use
+  whose chosen tab's icon sits on an orange pill; on very short screens (under 500px tall) chrome compacts so the page keeps room. `width="reading"` centers a reading page at 896px; working pages use
   the full width. (Replaced 2026-11-27: the bright look's header band and rounded 272px side menu.)
 - `AppShell` `account` — on signed-in pages, the user card at the bottom of the side menu says who is signed in; tapped,
   it opens a window with the look, the language and Log out (an avatar only on the rail). The staff
@@ -122,7 +126,8 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   change (offline), the old page comes back after 1.5s instead of staying faded.
 - `Reveal` and `SmoothHeight` (`Reveal.tsx`) — nothing changes size at once: `Reveal` opens and closes a message,
   field or part that comes and goes (its parent's gap included); `SmoothHeight` glides a box to its new height when
-  its content changes (the login card when the form switches). Used for every error box, the reason field under a
+  its content changes (the login card when the form switches). Both set `flexShrink: 0` so tight flex columns never
+  squash banners or notices to 0px. Used for every error box, the reason field under a
   left-out item, and the login forms.
 - `Select` — the dropdown, matching `Input` (label always shown, the ring on focus); `placeholder` for a choice the
   person must make themselves (the base currency at sign-up).

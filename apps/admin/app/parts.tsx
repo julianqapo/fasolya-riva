@@ -60,9 +60,10 @@ export function Row({ title, sub, end, onOpen, help, rtl, index = 0 }: { title: 
   );
 }
 
-/** Rows that come and go with their animation (put Row elements inside). */
-export function Rows({ children }: { children: ReactNode }) {
-  return <div className={styles.group}><AnimatePresence mode="popLayout" initial={false}>{children}</AnimatePresence></div>;
+/** Rows that come and go with their animation (put Row elements inside). Pass `bare` inside a Section, which already draws `.group`. */
+export function Rows({ children, bare = false }: { children: ReactNode; bare?: boolean }) {
+  const inner = <AnimatePresence mode="popLayout" initial={false}>{children}</AnimatePresence>;
+  return bare ? inner : <div className={styles.group}>{inner}</div>;
 }
 
 /** "What: value", one fact per line (STRICT SCREEN RULES 13). */

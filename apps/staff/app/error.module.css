@@ -1,9 +1,9 @@
 /* apps/staff/app/error.module.css — the message in place of a page that crashed (error.tsx, global-error.tsx) or whose
    sign-in could not be checked (not-checked.tsx): centred in the page's space, its icon in a tinted square, the title, one
    line and its buttons. Tokens only. */
-.box { height: 100%; min-height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px;
+.box { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; place-content: center; justify-items: center; gap: 12px;
   padding: 24px; text-align: center; }
-.full { height: 100dvh; background: var(--bg-canvas); }
+.full { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--bg-canvas); }
 .icon { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center;
   background: var(--accent-primary-tint); color: var(--accent-primary); }
 .title { font-size: 17px; font-weight: 700; color: var(--text-primary); }

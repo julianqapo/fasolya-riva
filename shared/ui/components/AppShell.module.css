@@ -15,7 +15,7 @@
    more pages than the screen has room for (FITS THE SCREEN) */
 .sideInner { height: 100%; display: flex; flex-direction: column; gap: 2px; padding: 16px 12px 12px; }
 .rail { width: 84px; }
-.rail .sideInner { padding: 16px 8px 12px; align-items: center; }
+.rail .sideInner { padding: 16px 4px 12px; align-items: center; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px 16px; color: var(--text-primary); }
 .brandText { flex: 1; min-width: 0; display: grid; }
 .brandName { font-size: 15px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
@@ -39,7 +39,7 @@
 .rail .brandButton { position: relative; width: auto; justify-content: center; padding: 4px; margin-bottom: 12px; }
 .rail .brandToggle { position: absolute; bottom: 0; inset-inline-end: 0; width: 18px; height: 18px; border-radius: 999px;
   background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); color: var(--text-primary); }
-.nav { flex: 0 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; grid-auto-rows: max-content; gap: 2px;
+.nav { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; grid-auto-rows: max-content; gap: 2px;
   margin-inline: -4px; padding-inline: 4px; scrollbar-width: thin; }
 /* pages below the edge: the last 32px fade out, so a cut row says "scroll for more" (AppShell.tsx sets data-more). A mask
    (it hides, it draws no colour), not a gradient background, so the look keeps no gradients */
@@ -64,16 +64,17 @@
 /* the rail's rows are 48px (the touch size) and sit together, so every page fits on an upright iPad (1024 tall): at 60px
    Reports, Change history, Printers and Settings sat under the edge and had to be scrolled to (owner, 2026-12-07) */
 .rail .nav { gap: 0; }
-.rail .link { justify-content: center; min-height: 48px; padding: 2px; width: 72px; }
+.rail .nav { width: 100%; margin-inline: 0; padding-inline: 0; }
+.rail .link { justify-content: center; min-height: 48px; padding: 2px; width: 100%; max-width: 75px; margin-inline: auto; }
 .rail .linkInside { flex-direction: column; gap: 2px; }
 .rail .linkIcon { width: 36px; height: 28px; border-radius: 9px; }
 .rail .indicator { background: transparent; }
-.railLabel { font-size: 12px; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
+.railLabel { font-size: 11px; line-height: 1.15; text-align: center; overflow-wrap: break-word; }
 /* collapsed by the person: icons only, as STRICT SCREEN RULES 3 says; the names under them made the rail look crowded
    (owner, 2026-12-20). The name stays for screen readers */
 /* icons only need no 84px: 64px, rows as wide as their icon's touch area */
 .iconsOnly { width: 64px; }
-.iconsOnly .link { width: 48px; }
+.iconsOnly .link { width: 100%; max-width: 48px; margin-inline: auto; }
 .iconsOnly .railLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .bottom { margin-top: auto; padding-top: 12px; display: grid; gap: 8px; }
 /* "Install app": a menu row like the pages', drawn as a button (it opens a window, not a page) */
@@ -105,7 +106,10 @@
 .main { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; background: var(--bg-surface); }   /* one colour under every page, whatever its parts fill (owner, 2026-12-20) */
 .topBar { container: topbar / inline-size; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 52px; padding: 8px 12px;
   background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); position: relative; z-index: 1; }
-.heading { min-width: 0; display: grid; }
+.topBar:focus-within { z-index: 3; }
+.heading { min-width: 0; display: grid; justify-items: start; }
+.topBar:has(.toolsRow) .heading, .topBar:not(:has(.tools)) .heading { flex: 1 1 0; }
+.topBar:has(.toolsRow) .spacer, .topBar:not(:has(.tools)) .spacer { flex: 0; }
 .title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.25; color: var(--text-primary); }
 .subtitle { margin: 0; font-size: 12px; line-height: 1.35; color: var(--text-secondary); overflow-wrap: anywhere; }
 /* the page's own tools (a filter, sections, search) sit in the bar; on a narrow window they wrap under the title */
@@ -125,9 +129,9 @@
 
 /* ---------- the phone ---------- */
 .phone { flex-direction: column; }
-.phoneHead { flex: none; display: grid; gap: 2px; padding: 8px 16px 8px; padding-top: max(8px, env(safe-area-inset-top));
+.phoneHead { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px 16px 8px; padding-top: max(8px, env(safe-area-inset-top));
   background: var(--bg-canvas); }
-.phoneRow { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.phoneRow { display: flex; align-items: center; gap: 8px; min-height: 40px; min-width: 0; }
 .largeTitle { margin: 0; font-size: clamp(26px, 4dvh, 32px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15;
   color: var(--text-primary); overflow-wrap: anywhere; flex: 1; min-width: 0; }
 .phoneHead .subtitle { font-size: 13px; }
@@ -156,7 +160,11 @@
 .tab { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0;
   background: transparent; color: var(--text-muted); text-decoration: none; font-size: 12px; font-weight: 500;
   cursor: pointer; transition: color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
-.tab span:last-child { max-width: 100%; overflow-wrap: anywhere; text-align: center; line-height: 1.2; }
+.tab span:last-child { max-width: 100%; overflow-wrap: break-word; text-align: center; line-height: 1.2; }
+@media (max-width: 360px) {
+  .tabBar { padding-inline: 4px; }
+  .tab { font-size: 11px; }
+}
 .tabIcon { display: grid; place-items: center; width: 52px; height: 30px; border-radius: 999px;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
 .tab:active { transform: scale(0.94); }
@@ -171,10 +179,22 @@
 .chosenName { font-size: 13px; color: var(--text-primary); font-weight: 500; }
 /* Light, Dark, Automatic as a segmented switch: a grey strip with 4px of room around and between its options, the chosen
    one solid orange (owner, 2026-12-20: the raised white, a grey in dark, was hard to see, and the options were crowded) */
-.segment { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-canvas); }
-.segmentOption { flex: 1; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0;
-  border-radius: 7px; padding-inline: 12px; background: transparent; color: var(--text-primary); font-size: 13px; font-weight: 500; cursor: pointer;
+.segment { display: flex; flex-wrap: wrap; min-width: 0; max-width: 100%; gap: 4px; padding: 4px; border-radius: 10px; background: var(--bg-canvas); }
+.segmentOption { flex: 1 1 auto; min-width: 0; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 0;
+  border-radius: 7px; padding: 4px 8px; background: transparent; color: var(--text-primary); font-size: 13px; font-weight: 500; cursor: pointer;
   transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .segmentOption[aria-checked="true"] { background: var(--accent-primary); color: var(--on-accent-primary); box-shadow: var(--elev-1); font-weight: 600; }
 .segmentOption:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.language { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-input); background: var(--bg-canvas); color: var(--text-primary); }
+.language { min-height: 44px; max-width: 100%; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border-input); background: var(--bg-canvas); color: var(--text-primary); }
+/* short landscape viewports: less important lines step aside and bars compact so content still fits (FITS THE SCREEN) */
+@media (max-height: 500px) {
+  .topBar .subtitle, .phoneHead .subtitle { display: none; }
+  .topBar { min-height: 44px; padding: 4px 12px; }
+  .phoneHead { padding: 4px 16px 4px; padding-top: max(4px, env(safe-area-inset-top)); }
+  .phoneRow { min-height: 36px; }
+  .largeTitle { font-size: 20px; }
+  .phoneTools { padding-top: 4px; }
+  .actionBar { margin: 0 16px 8px; padding-top: 4px; }
+  .tabBar { padding: 4px 8px; padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .tab { min-height: 44px; gap: 2px; }
+}

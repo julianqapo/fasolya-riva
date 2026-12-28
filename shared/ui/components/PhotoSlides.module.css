@@ -26,4 +26,5 @@
 .nav:disabled { opacity: 0.35; cursor: default; }
 .nav svg { width: 18px; height: 18px; }
 .touch .nav::after, :global([data-layout="phone"]) .nav::after, :global([data-layout="tablet"]) .nav::after { content: ""; position: absolute; inset: -8px; }   /* a 48px touch area, invisible */
+@media (pointer: coarse) { .nav::after { content: ""; position: absolute; inset: -8px; } }
 :global([dir="rtl"]) .flip { transform: scaleX(-1); }   /* Previous points to the start side in Arabic too */

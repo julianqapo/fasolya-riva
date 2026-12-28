@@ -64,6 +64,38 @@ test("no icon is squashed by the words beside it (rule 21): the one shared Icon 
   assert.match(readFileSync("shared/ui/components/Icon.tsx", "utf8"), /<Glyph [^>]*flexShrink: 0/);
 });
 
+test("Reveal and SmoothHeight never shrink in flex columns (rule 22)", () => {
+  const src = readFileSync("shared/ui/components/Reveal.tsx", "utf8");
+  assert.ok((src.match(/flexShrink: 0/g) ?? []).length >= 2, "Reveal and SmoothHeight wrappers must set flexShrink: 0");
+});
+
+test("HelpPanel RTL rule never narrows the phone bottom sheet", () => {
+  const css = readFileSync("shared/ui/components/HelpPanel.module.css", "utf8");
+  assert.match(css, /\[dir="rtl"\]\s*\.panel:not\(\.sheet\)/, "RTL positioning must exclude .sheet so phone help stays full width");
+});
+
+test("no CSS container queries itself (self-querying @container breaks layout)", () => {
+  for (const file of styles) {
+    const src = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const containers = new Set<string>();
+    for (const m of src.matchAll(/\.([A-Za-z_][\w-]*)\s*\{[^}]*container-type\s*:/g)) containers.add(m[1]);
+    if (!containers.size) continue;
+    for (const block of src.matchAll(/@container[^{]*\{([\s\S]*?\})\s*\}/g)) {
+      for (const name of containers) {
+        const selfRule = new RegExp(`(?:^|[},\\s])\\.${name}(?=[\\s{,:])`);
+        assert.doesNotMatch(block[1], selfRule, `${file}: @container queries its own container .${name} — wrap it in an outer container`);
+      }
+    }
+  }
+});
+
+test("phone/tablet media queries avoid fractional-zoom 767px gap", () => {
+  for (const file of styles) {
+    const src = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(src, /@media[^{]*max-width:\s*767px/, `${file}: use (width < 768px) instead of (max-width: 767px) so fractional zoom never falls in the 767-768px gap`);
+  }
+});
+
 test("pages are found", () => assert.ok(pages.length >= 3));
 
 for (const dir of pages) {

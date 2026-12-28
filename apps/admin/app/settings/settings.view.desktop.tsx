@@ -12,9 +12,11 @@ export function SettingsDesktop({ t, language, rtl, s }: ViewProps) {
   return (
     <AdminShell active="/settings/" title={t("title")} subtitle={t("subtitle")} t={t}
       headerActions={<HelpButton help={settingsHelp} t={t} rtl={rtl} />}>
-      <div className={styles.split}>
-        <div className={styles.column}><AdminsPart {...p} /><EmailsPart {...p} /><DevicePart t={t} s={s} /></div>
-        <div className={styles.column}><LogPart {...p} /></div>
+      <div className={styles.splitWrap}>
+        <div className={styles.split}>
+          <div className={styles.column}><AdminsPart {...p} /><EmailsPart {...p} /><DevicePart t={t} s={s} /></div>
+          <div className={styles.column}><LogPart {...p} /></div>
+        </div>
       </div>
       <ChangeWindow t={t} s={s} touch={false} />
     </AdminShell>

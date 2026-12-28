@@ -10,7 +10,7 @@ import styles from "./errors.module.css";
 export function ErrorsTablet({ t, language, rtl, s }: ViewProps) {
   return (
     <AdminShell active="/errors/" title={t("title")} subtitle={t("subtitle")} t={t}
-      headerActions={<HelpButton help={errorsHelp} t={t} rtl={rtl} />} band={<Tools t={t} s={s} wide />}>
+      headerActions={<HelpButton help={errorsHelp} t={t} rtl={rtl} />} band={<Tools t={t} s={s} />}>
       <div className={styles.listArea}><ErrList t={t} language={language} s={s} rtl={rtl} /></div>
       <GroupWindow t={t} language={language} s={s} touch />
     </AdminShell>

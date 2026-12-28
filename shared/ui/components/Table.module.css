@@ -25,11 +25,11 @@
 .end { padding: 12px 12px 16px; text-align: center; font-size: 12px; color: var(--text-muted); }
 .retry { margin-inline-start: 8px; padding: 0; border: 0; background: transparent; color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; }
 /* SortPicker: two small white chips on the list's grey, the column and its direction, as Apple's small controls */
-.picker { display: inline-flex; gap: 8px; align-items: center; }
-.pick { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 12px; border: 0; border-radius: 8px;
+.picker { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: 8px; align-items: center; }
+.pick { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; min-height: 28px; padding: 0 12px; border: 0; border-radius: 8px;
   background: var(--bg-surface); color: var(--accent-primary-text); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
   box-shadow: var(--elev-1); }
-.select { field-sizing: content; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; appearance: none; padding: 0; }  /* as wide as the chosen word */
+.select { field-sizing: content; min-width: 0; max-width: 100%; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; appearance: none; padding: 0; }  /* as wide as the chosen word */
 .pick:focus-within, .pick:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* under a finger it looks 36px, the size of what sits around it, and takes a touch at least 48px tall that does not show (STRICT SCREEN
    RULES 21; owner, 2026-12-07: drawn 48px tall, the buttons looked bigger than the bars and headers they sit in). The

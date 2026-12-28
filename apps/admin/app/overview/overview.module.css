@@ -1,10 +1,11 @@
 /* apps/admin/app/overview/overview.module.css — the Overview: its cards on the page's grey, in a grid that scrolls inside the
    page (FITS THE SCREEN), 12px between cards (STRICT SCREEN RULES 24). Tokens only, logical sides only. */
-.area { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: var(--bg-canvas); }
+.area { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: var(--bg-canvas); container-type: inline-size; }
 .grid { display: grid; gap: 12px; align-items: start; }
 .grid > * { min-width: 0; }
 .desk { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tab { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 560px) { .tab { grid-template-columns: minmax(0, 1fr); } }
 .phone { grid-template-columns: minmax(0, 1fr); }
 .wide { grid-column: 1 / -1; }
 .card { display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--bg-surface);

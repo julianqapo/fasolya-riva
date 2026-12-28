@@ -26,7 +26,7 @@ export function AdminsPart({ t, language, s, touch, rtl }: P) {
     <Section title={t("admins.title")} end={<Button touch={touch} data-help="add-admin" onClick={() => s.open({ kind: "add_admin" })}>{t("admins.add")}</Button>}>
       {a.error ? <Failed t={t} error={a.error} onRetry={a.retry} touch={touch} /> : !a.rows ? <Placeholders n={2} />
         : a.rows.length === 0 ? <Empty icon={Users} text={t("admins.none")} /> : (
-        <Rows>{a.rows.map((x, i) => (
+        <Rows bare>{a.rows.map((x, i) => (
           <Row key={x.id} index={i} rtl={rtl} title={<span dir="ltr">{x.email}</span>}
             sub={x.disabled_at ? t("admins.off_since", { when: day(x.disabled_at, language, t) })
               : `${t("admins.since", { when: day(x.created_at, language, t) })} · ${t(x.signed_in ? "admins.signed_in" : "admins.never_signed_in")}`}
@@ -49,7 +49,7 @@ export function EmailsPart({ t, language, s, touch, rtl }: P) {
     <Section title={t("emails.title")} end={<Button touch={touch} data-help="add-email" onClick={() => s.open({ kind: "add_email" })}>{t("emails.add")}</Button>}>
       {e.error ? <Failed t={t} error={e.error} onRetry={e.retry} touch={touch} /> : !e.rows ? <Placeholders n={2} />
         : e.rows.length === 0 ? <Empty icon={Mail} text={t("emails.none")} /> : (
-        <Rows>{e.rows.map((x, i) => (
+        <Rows bare>{e.rows.map((x, i) => (
           <Row key={x.id} index={i} rtl={rtl} title={<span dir="ltr">{x.email}</span>}
             sub={<>{t("emails.added", { when: day(x.added_at, language, t) })} · <span dir="ltr">{x.added_by}</span></>}
             end={<Button touch={touch} data-help="remove-email" onClick={() => s.open({ kind: "remove_email", email: x })}>{t("emails.remove")}</Button>} />
@@ -75,7 +75,7 @@ export function LogPart({ t, language, s, touch, rtl }: P) {
     <Section title={t("log.title")} end={l.paging.total > 0 ? <span className={styles.count}>{loadedOf(t, language, l.paging)}</span> : undefined}>
       {l.error ? <Failed t={t} error={l.error} onRetry={l.retry} touch={touch} /> : (!l.loading && l.rows.length === 0) ? <Empty icon={History} text={t("log.none")} /> : (
         <>
-          <Rows>
+          <Rows bare>
             {l.loading && <Placeholders n={3} />}
             {l.rows.map((a, i) => (
               <Row key={a.id} index={i} rtl={rtl}

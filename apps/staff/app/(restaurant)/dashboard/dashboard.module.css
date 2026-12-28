@@ -8,9 +8,9 @@
    you), the work under it (Floor, Kitchen, Online orders), three to a row. Phone: Sales across the width, then two by two,
    Online orders across the width. Sales today stays the one large figure (owner, 2026-12-07) */
 .grid { flex: none; display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@container (max-width: 460px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 600px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid > :first-child, .grid > :last-child { grid-column: 1 / -1; } }
-.card { min-width: 0; display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: 12px; border: 0; background: var(--bg-card);
+.card { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; padding: 16px; border-radius: 12px; border: 0; background: var(--bg-card);
   color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: var(--elev-1);
   transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
 @media (hover: hover) { .card:hover { box-shadow: var(--elev-2); transform: translateY(-2px); } }
@@ -25,12 +25,12 @@
 .go { margin-inline-start: auto; display: inline-flex; color: var(--text-muted); }
 :global([dir="rtl"]) .go { transform: scaleX(-1); }
 /* the big number: when it does not fit, its currency goes to a second line; never cut (STRICT SCREEN RULES 14) */
-.big { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: break-word; }
+.big { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 /* today's sales, the page's one large figure */
 .grid > :first-child .big { font-size: 28px; }
-@container (max-width: 460px) { .big, .grid > :first-child .big { font-size: 20px; } }
+@container (max-width: 600px) { .big, .grid > :first-child .big { font-size: 20px; } }
 /* a line: its label, and its value at the reading end */
-.line { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 /* what is past its due day: in red, beside its own label */
 .late { font-weight: 600; color: var(--danger-text); }

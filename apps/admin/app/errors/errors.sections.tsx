@@ -43,9 +43,9 @@ export function ErrTable({ t, language, s }: Omit<P, "touch" | "rtl">) {
         <tr key={g.id} data-help="err-row" tabIndex={0} onClick={() => s.open(g)}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.open(g); } }}>
           <td><b dir="ltr">{g.error_code}</b>{g.last_message && <span className={styles.sub} dir="auto">{g.last_message}</span>}</td>
-          <td dir="auto">{where(t, g)}</td>
+          <td><span dir="auto">{where(t, g)}</span></td>
           <td><Pill tone={tone(g.severity)} label={t(`severity.${g.severity}`)} /></td>
-          <td className="numeric">{formatNumber(g.times, language)}</td>
+          <td className={`numeric ${styles.numEnd}`}>{formatNumber(g.times, language)}</td>
           <td className="numeric">{when(g.last_at, language, t)}</td>
         </tr>
       ))}

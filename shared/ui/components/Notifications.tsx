@@ -6,7 +6,7 @@
 // under the top bar on large screens. Opening, the stack grows out of the bell and the cards settle one after another;
 // a tap outside shrinks it back into the bell. Only opening animates, not each answer; reduced motion only fades.
 // Props in, callbacks out: the app decides what its notices are and what their buttons do.
-import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, m } from "motion/react";
 import { Bell, type LucideIcon } from "lucide-react";
@@ -26,18 +26,20 @@ export function Notifications({ open, onClose, from, notices, empty }: {
   empty: { title: string; line: string };
 }) {
   const reduce = useReduceMotion();
+  const stackRef = useRef<HTMLDivElement>(null);
   const [origin, setOrigin] = useState("100% 0%");
-  useEffect(() => {   // the cards grow out of the bell: the stack's origin is the bell's spot
+  useLayoutEffect(() => {   // the cards grow out of the bell: the stack's origin is the bell's spot relative to the stack
     if (!open || !from.current) return;
     const r = from.current.getBoundingClientRect();
-    setOrigin(`${r.left + r.width / 2}px ${r.top + r.height / 2}px`);
+    const s = stackRef.current?.getBoundingClientRect();
+    setOrigin(s ? `${r.left + r.width / 2 - s.left}px ${r.top + r.height / 2 - s.top}px` : `${r.left + r.width / 2}px ${r.top + r.height / 2}px`);
   }, [open, from]);
   if (typeof document === "undefined") return null;
   return createPortal(
     <AnimatePresence>
       {open && (
         <m.div className={styles.veil} onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-          <m.div className={styles.stack} style={{ transformOrigin: origin }} onClick={(e) => e.stopPropagation()}
+          <m.div ref={stackRef} className={styles.stack} style={{ transformOrigin: origin }} onClick={(e) => e.stopPropagation()}
             initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.1 }} animate={{ opacity: 1, scale: 1 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.1, transition: { duration: 0.2 } }}
             transition={{ duration: 0.42, ease: [0.2, 0.9, 0.25, 1.05] }}>

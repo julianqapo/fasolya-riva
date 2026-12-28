@@ -2,11 +2,10 @@
 // place has, a closed place or a type not open in the app yet, the pin star, a visitor's Sign in, and "Sign in to order" (a visitor's Add).
 // Props in, callbacks out.
 import { LogIn, Store } from "lucide-react";
-import { Button } from "@fasolya/ui/components/Button";
 import { AnimatePresence, m } from "motion/react";
 import { Modal } from "@fasolya/ui/components/Modal";
 import type { Language } from "@fasolya/ui/i18n";
-import { Empty, Loading, PageFailure, PinStar } from "../ui.tsx";
+import { Button, Empty, Loading, PageFailure, PinStar } from "../ui.tsx";
 import type { Seat } from "@fasolya/services/customer";
 import type { T } from "../customer-shell.tsx";
 import type { PlacePageState } from "./[slug].logic.ts";

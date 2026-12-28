@@ -16,7 +16,7 @@
 .faded { opacity: 0.55; }
 .badgeOff { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--danger-tint); color: var(--danger-text); }
 /* the list on the tablet and the phone */
-.listHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 2px 8px; }
+.listHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 2px 8px; }
 .listCount { font-size: 12px; color: var(--text-secondary); }
 /* edge to edge in the part's own colour, rows split by hairlines (owner, 2026-12-20: "same colour, the app should be consistent") */
 .inset { margin-inline: -16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); }
@@ -35,12 +35,13 @@
 .detail { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); border-inline-start: 1px solid var(--border-hairline); }
 .head { flex: none; display: grid; padding: 16px 16px 12px; border-bottom: 1px solid var(--border-hairline); }
 .headSub { font-size: 12px; color: var(--text-secondary); text-align: start; }
-.headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; text-align: start; }
+.headTitle { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; text-align: start; overflow-wrap: anywhere; }
 .back { justify-self: start; margin-bottom: 8px; }   /* where the shared BackLink sits in the heading */
 .lines { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .sec { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; padding: 16px 16px 8px; }
-.line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 2px 12px 2px 16px;
+.line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; padding-block: 8px; padding-inline: 16px 12px;
   border-bottom: 1px solid var(--border-hairline); font-size: 14px; }
+.line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 /* nothing to show, or it could not load: centred in the part it fills (STRICT SCREEN RULES 23, 28): centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
 .empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 16px; color: var(--text-muted); text-align: center; }
@@ -50,16 +51,16 @@
 .error { display: flex; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--danger-tint); color: var(--danger-text); }
 .pair { display: grid; gap: 12px; }
 @container (min-width: 420px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-.tools { display: inline-flex; align-items: center; gap: 8px; }
+.tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
 /* the name search and Filters above the list on the tablet and the phone */
-.searchRow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.searchRow > :first-child { flex: 1; min-width: 0; }
+.searchRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.searchRow > :first-child { flex: 1 1 160px; min-width: 0; margin-bottom: 0; }
 /* the total and, under it, paid / open / what is owed */
 .totalCell { flex: none; display: grid; justify-items: end; gap: 2px; }
 .owed { color: var(--accent-highlight-text); }
-.whoCell { overflow-wrap: anywhere; }
+.whoCell.whoCell { white-space: normal; overflow-wrap: anywhere; }
 /* who joined could not be read (no internet on a hybrid shop PC): one line above the list */
-.note { flex: none; display: flex; gap: 8px; align-items: center; margin: 0; padding: 12px 16px; font-size: 13px; color: var(--accent-highlight-text);
+.note { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; padding: 12px 16px; font-size: 13px; color: var(--accent-highlight-text);
   background: var(--accent-highlight-tint); border-bottom: 1px solid var(--border-hairline); }
 /* the bill's three groups, told apart at a glance (owner, 2026-12-13: "everything is one colour"): items orange, payments
    green, debts raspberry; each title has its coloured icon, each row a coloured strip at its start (a border, so it follows the reading side) and its amount in the colour */
@@ -74,7 +75,7 @@
 .paid .amountTone { color: var(--accent-secondary-text); }
 .debt .amountTone { color: var(--accent-highlight-text); }
 /* the Scan window's camera: dark in both themes, as a phone's camera is, with a light aiming square; like the customer app's Scan */
-.cam { position: relative; aspect-ratio: 1; inline-size: min(100%, 300px); margin: 0 auto; border-radius: 18px; background: var(--text-primary); overflow: hidden; display: grid; place-items: center; }
+.cam { position: relative; aspect-ratio: 1; inline-size: min(100%, 300px, 44dvh); margin: 0 auto; border-radius: 18px; background: var(--text-primary); overflow: hidden; display: grid; place-items: center; }
 .cam video { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
 .aim { position: relative; inline-size: 62%; aspect-ratio: 1; border-radius: 20px; border: 3px solid var(--bg-card); animation: aim 1.6s ease-in-out infinite alternate; }
 @keyframes aim { to { transform: scale(0.94); } }
@@ -83,4 +84,8 @@
 :global(html[data-theme="dark"]) .cam { background: var(--shadow); }
 :global(html[data-theme="dark"]) .aim { border-color: var(--text-primary); }
 .camLine { margin: 0; text-align: center; font-size: 13px; color: var(--text-secondary); }
-.noteText { flex: 1; }
+.noteText { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+@media (max-height: 500px) {
+  .level > .detail { overflow-y: auto; overscroll-behavior: contain; }
+  .level > .detail .lines { flex: 1 0 auto; overflow: visible; }
+}

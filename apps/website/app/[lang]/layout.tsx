@@ -3,7 +3,9 @@
 import type { ReactNode } from "react";
 import type { Language } from "@fasolya/ui/i18n";
 import { SiteRoot } from "../root.tsx";
-import { siteMetadata, SITE_LANGUAGES } from "../site.ts";
+import { siteMetadata, siteViewport, SITE_LANGUAGES } from "../site.ts";
+
+export const viewport = siteViewport;
 
 type Params = { params: Promise<{ lang: string }> };
 

@@ -129,9 +129,11 @@ export function InstallBanner({ when = true }: { when?: boolean } = {}) {
         <AppIcon small />
         <div className={styles.bannerText}><b>{t(s?.android?.update ? "install.android.update" : "install.banner.title")}</b>
           <span>{t(s?.android?.update ? "install.android.update_line" : s?.audience === "customer" ? "install.banner.sub_customer" : "install.banner.sub")}</span></div>
-        <Button touch={touch} data-help="install-not-now" onClick={() => s?.notNow()}>{t("install.not_now")}</Button>
-        <Button variant="primary" touch={touch} data-help="install-open" onClick={(e) => s?.open(e.currentTarget.getBoundingClientRect())}>
-          {t("install.button")}</Button>
+        <div className={styles.bannerActions}>
+          <Button touch={touch} data-help="install-not-now" onClick={() => s?.notNow()}>{t("install.not_now")}</Button>
+          <Button variant="primary" touch={touch} data-help="install-open" onClick={(e) => s?.open(e.currentTarget.getBoundingClientRect())}>
+            {t("install.button")}</Button>
+        </div>
       </div>
     </Reveal>
   );

@@ -3,7 +3,7 @@
 // the links between the four versions (hreflang), and what Fasolya is in schema.org's words (the price, the features).
 // Why an address per language: Google reads a page once, in the words its HTML holds; when the language only switched in
 // the browser, only the Arabic page could ever be found, and a search in English found nothing (owner, 2026-12-12).
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { LANGUAGES, type Language } from "@fasolya/ui/i18n";
 import { FEATURES, MONTHLY_USD } from "./restaurant/restaurant.content.ts";
 import en from "./restaurant/i18n/en.json";
@@ -12,6 +12,7 @@ import syr from "./restaurant/i18n/syr.json";
 import ku from "./restaurant/i18n/ku.json";
 
 export const SITE = "https://fasolya.com";
+export const siteViewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 const WORDS: Record<Language, Record<string, string>> = { en, ar, syr, ku };
 export const SITE_LANGUAGES = Object.keys(LANGUAGES) as Language[];
 
