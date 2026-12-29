@@ -49,7 +49,7 @@ export function refreshUnseen(): void {
     if (queued && read) refreshUnseen();
   });
 }
-function resetUnseen(): void {
+export function resetUnseen(): void {
   seq++;
   queued = false;
   if (unseen !== null) { unseen = null; notify(); }

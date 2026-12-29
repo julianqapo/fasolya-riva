@@ -158,7 +158,7 @@ public final class MainActivity extends Activity {
         // only the shop's name goes through the door; on an older WebView everything does, and the door leads to the shop PC only
         if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)) way.addBypassRule(host).setReverseBypassEnabled(true);
         ProxyController.getInstance().setProxyOverride(way.build(), this::runOnUiThread, () -> {
-            if (!name.equals(shop) || web == null) return;
+            if (!name.equals(shop) || web == null || isDestroyed()) return;
             web.loadUrl(origin + (toOrders ? ORDERS_PAGE : "/"));
             toOrders = false;
         });
@@ -168,13 +168,13 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (!i.getBooleanExtra(ORDERS, false)) return;
-        if (shop != null && !atStart()) web.loadUrl("https://" + LinkName.host(shop) + ORDERS_PAGE); else toOrders = true;
+        if (shop != null && web != null && !atStart()) web.loadUrl("https://" + LinkName.host(shop) + ORDERS_PAGE); else toOrders = true;
     }
 
     private void closeShop() {
         if (door != null) door.close();
         if (script != null) script.remove();
-        if (shop != null && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) WebViewCompat.removeWebMessageListener(web, BRIDGE);
+        if (shop != null && web != null && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) WebViewCompat.removeWebMessageListener(web, BRIDGE);
         door = null; script = null; shop = null; finder = null;
     }
 
@@ -191,6 +191,8 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (mine != look || isDestroyed()) return;   // another name was written meanwhile
                 if (said != null) { start(said, name); return; }
+                String prev = kept.getString("name", null);
+                if (prev != null && !prev.equals(name)) AlertService.off(this);
                 kept.edit().putString("name", name).apply();
                 if (atStart()) start("looking", name);   // clears start.js's 25 s retry timer before navigating away
                 open(name);
@@ -203,6 +205,7 @@ public final class MainActivity extends Activity {
     /** The app's own first screen, in one of its states (assets/start/start.js). */
     private void start(String state, String name) {
         startBars();
+        if (web == null) return;
         String at = web.getUrl();
         if (at != null && at.startsWith(START)) {
             web.evaluateJavascript("show(" + JSONObject.quote(state) + "," + (name == null ? "null" : JSONObject.quote(name)) + ")", null);
@@ -210,12 +213,12 @@ public final class MainActivity extends Activity {
         }
         web.loadUrl(START + "?state=" + state + (name == null ? "" : "&name=" + name));
     }
-    private boolean atStart() { String at = web.getUrl(); return at != null && at.startsWith(START); }
+    private boolean atStart() { String at = web == null ? null : web.getUrl(); return at != null && at.startsWith(START); }
 
     /** fasolya-app://… — the first screen's buttons; from the shop's own page only "shop" (choose another shop) is heard. */
     private void command(Uri u) {
         String what = u.getHost();
-        if ("shop".equals(what)) { String name = kept.getString("name", null); look++; closeShop(); start("ask", name); return; }
+        if ("shop".equals(what)) { String name = kept.getString("name", null); look++; AlertService.pause(this); closeShop(); start("ask", name); return; }
         if (!atStart() || what == null) return;
         switch (what) {
             case "open": {
@@ -274,9 +277,11 @@ public final class MainActivity extends Activity {
 
     private final class Asks extends WebChromeClient {
         @Override public void onPermissionRequest(PermissionRequest r) {
-            boolean ours = shop != null && LinkName.host(shop).equals(r.getOrigin().getHost());
+            Uri origin = r.getOrigin();
+            boolean ours = shop != null && origin != null && "https".equals(origin.getScheme()) && LinkName.host(shop).equals(origin.getHost());
             if (!ours || !Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) { r.deny(); return; }
             if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) { giveCamera(r); return; }
+            if (camera != null) camera.deny();
             camera = r;
             requestPermissions(new String[] {Manifest.permission.CAMERA}, ASK_CAMERA);
         }
@@ -365,7 +370,13 @@ public final class MainActivity extends Activity {
             case "settings":
                 toRing = on;
                 atSettings = true;
-                startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                try {
+                    startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                } catch (ActivityNotFoundException e) {
+                    atSettings = false;
+                    toRing = null;
+                    Log.w(TAG, "this Android has no notification settings window");
+                }
                 break;
             default: break;
         }
@@ -442,7 +453,7 @@ public final class MainActivity extends Activity {
     }
 
     /** Back: the page before; on the first one the app steps aside, it does not end. */
-    private void back() { if (web.canGoBack() && !atStart()) web.goBack(); else moveTaskToBack(true); }
+    private void back() { if (web != null && web.canGoBack() && !atStart()) web.goBack(); else moveTaskToBack(true); }
     @SuppressWarnings("deprecation")   // Android 12 and older
     @Override public void onBackPressed() { back(); }
 
@@ -457,10 +468,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         look++;
-        if (door != null) door.close();
+        closeShop();
         network.close();
         root.removeAllViews();
-        web.destroy();
+        if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
     }
 }

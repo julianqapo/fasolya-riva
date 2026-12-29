@@ -216,7 +216,7 @@
   "download.version": "Version {version}",
   "download.loading": "Finding the newest version",
   "download.problem.none": "Not ready to download yet. Write to support@fasolya.com and we will send it.",
-  "download.problem.offline": "Could not reach the download list. Check your internet, then open this again.",
+  "download.problem.offline": "Could not reach the download list. Check your internet, then try again.",
   "download.win32-x64": "Windows 10 or 11",
   "download.linux-x64": "Linux, most computers",
   "download.linux-arm64": "Linux mini-PC (ARM)",

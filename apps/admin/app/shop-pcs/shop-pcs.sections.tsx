@@ -25,7 +25,7 @@ export function Tools({ t, language, s, wide = false }: Pick<P, "t" | "language"
   return (
     <span className={styles.tools}>
       <TileStrip label={t("show.label")} data-help="pc-show" tiles={tiles} selected={s.show} onPick={(id) => s.setShow(id as ShopPcShow)} />
-      <SearchField label={t("search")} value={s.search} onChange={s.setSearch} wide={wide} />
+      <SearchField label={t("search")} value={s.search} onChange={s.setSearch} wide={wide} maxLength={100} />
     </span>
   );
 }

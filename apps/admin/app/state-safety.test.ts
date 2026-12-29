@@ -67,3 +67,17 @@ test("Android start screen cancels in-flight find() and clears fade/retry timers
   assert.match(java, /case "cancel":\s*look\+\+;/);
   assert.match(java, /if \(atStart\(\)\) start\("looking", name\);/);
 });
+
+test("every admin_action CHECK constraint action has an i18n label in all four Admin languages", () => {
+  const sql = read("sql/tables/admin_action.sql");
+  const m = sql.match(/action IN \(([^)]+)\)/);
+  assert.ok(m, "admin_action action IN (...) constraint found");
+  const actions = [...m[1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1]);
+  assert.ok(actions.length >= 7, `expected at least 7 actions, got ${actions.length}`);
+  for (const lang of ["en", "ar", "ku", "syr"]) {
+    const dict = JSON.parse(read(`apps/admin/app/i18n/${lang}.json`)) as Record<string, string>;
+    for (const action of actions) {
+      assert.ok(dict[`action.${action}`], `apps/admin/app/i18n/${lang}.json missing action.${action}`);
+    }
+  }
+});

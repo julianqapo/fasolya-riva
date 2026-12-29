@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ShieldCheck, TriangleAlert } from "lucide-react";
 import { useAdminServices } from "@fasolya/services/admin-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
+import { latinDigits } from "@fasolya/ui/i18n";
 import { useLanguage, useT } from "@fasolya/ui/language";
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { Modal } from "@fasolya/ui/components/Modal";
@@ -38,7 +39,9 @@ export function FreshCodeProvider({ children }: { children: ReactNode }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const sendingCode = useRef(false);
   const sendAsked = useRef(0);
+  const verifySeq = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
   const waiting = useRef<{ done: () => void; cancel: () => void } | null>(null);
@@ -52,6 +55,8 @@ export function FreshCodeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (session) return;
     sendAsked.current++;
+    verifySeq.current++;
+    sendingCode.current = false;
     busyRef.current = false;
     setOpen(false);
     setBusy(false);
@@ -62,12 +67,14 @@ export function FreshCodeProvider({ children }: { children: ReactNode }) {
   }, [session]);
   const fail = (e: unknown) => { const c = errorCode(e); setError(KNOWN.includes(c) ? `error.${c}` : "error.UNKNOWN"); };
   const send = useCallback(() => {
+    if (sendingCode.current) return;
+    sendingCode.current = true;
     const n = ++sendAsked.current;
     setError(null);
     auth.sendFreshCode(language).then(
       () => { if (n === sendAsked.current) setResendIn(RESEND_AFTER); },
       (e) => { if (n === sendAsked.current) fail(e); },
-    );
+    ).finally(() => { if (n === sendAsked.current) sendingCode.current = false; });
   }, [auth, language]);
 
   const guard = useCallback<Guard>(async (work) => {
@@ -88,13 +95,18 @@ export function FreshCodeProvider({ children }: { children: ReactNode }) {
     e?.preventDefault();
     if (busyRef.current) return;
     if (!/^\d{6}$/.test(code)) { setError("error.CODE_REQUIRED"); return; }
+    const v = ++verifySeq.current;
     busyRef.current = true; setBusy(true); setError(null);
-    auth.verifyFreshCode(code).then(() => { setOpen(false); const w = waiting.current; waiting.current = null; w?.done(); }, fail)
-      .finally(() => { busyRef.current = false; setBusy(false); });
+    auth.verifyFreshCode(code).then(
+      () => { if (v !== verifySeq.current) return; setOpen(false); const w = waiting.current; waiting.current = null; w?.done(); },
+      (err) => { if (v === verifySeq.current) fail(err); },
+    ).finally(() => { if (v === verifySeq.current) { busyRef.current = false; setBusy(false); } });
   };
   const close = () => {
     if (busyRef.current) return;
     sendAsked.current++;
+    verifySeq.current++;
+    sendingCode.current = false;
     setOpen(false);
     const w = waiting.current; waiting.current = null; w?.cancel();
   };
@@ -109,7 +121,7 @@ export function FreshCodeProvider({ children }: { children: ReactNode }) {
         <form className={styles.form} onSubmit={confirm} noValidate>
           <p className={styles.line}>{t("fresh.line")}{session?.email ? <> <strong><bdi dir="ltr">{session.email}</bdi></strong></> : ""}</p>
           <Input className={styles.code} label={t("fresh.code")} inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
-            touch={touch} value={code} onChange={(ev) => setCode(ev.target.value.replace(/\D/g, "").slice(0, 6))} autoFocus />
+            touch={touch} value={code} onChange={(ev) => setCode(latinDigits(ev.target.value).replace(/\D/g, "").slice(0, 6))} autoFocus />
           <Reveal show={!!error} gap={0}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{error ? t(error) : ""}</p></Reveal>
           <button type="button" className={styles.link} data-help="fresh-resend" disabled={resendIn > 0} onClick={send}>
             {resendIn > 0 ? t("fresh.resend_in", { n: resendIn }) : t("fresh.resend")}</button>

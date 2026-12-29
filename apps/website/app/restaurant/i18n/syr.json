@@ -216,7 +216,7 @@
   "download.version": "ܦܠܛܐ {version}",
   "download.loading": "ܒܥܝܢܢ ܦܠܛܐ ܚܕܬܐ",
   "download.problem.none": "ܠܐ ܛܝܒ ܠܡܚܬܘܬܐ ܥܕܡܐ ܠܗܫܐ. ܟܬܘܒ ܠ support@fasolya.com ܘܢܫܕܪܝܘܗܝ ܠܟ.",
-  "download.problem.offline": "ܠܐ ܡܨܝܢ ܠܡܛܝܐ ܠܪܫܝܡܬܐ ܕܡܚܬܘܬܐ. ܒܨܝ ܐܝܢܛܪܢܛ ܘܦܬܚ ܗܕܐ ܬܘܒ.",
+  "download.problem.offline": "ܠܐ ܡܨܝܢ ܠܡܛܝܐ ܠܪܫܝܡܬܐ ܕܡܚܬܘܬܐ. ܒܨܝ ܐܝܢܛܪܢܛ ܘܢܣܝ ܬܘܒ.",
   "download.win32-x64": "Windows 10 ܐܘ 11",
   "download.linux-x64": "Linux، ܣܓܝ̈ܐܐ ܚܫ̈ܘܒܬܐ",
   "download.linux-arm64": "ܚܫܘܒܬܐ ܙܥܘܪܬܐ Linux (ARM)",

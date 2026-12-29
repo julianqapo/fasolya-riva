@@ -31,5 +31,7 @@
   "col.cash": "ܙܘܙ̈ܐ",
   "col.debt": "ܠܡܛܝܒܢ̈ܐ",
   "col.tips": "ܡܘܗܒܬܐ",
-  "col.customer_debt": "ܥܠ ܙܒܘܢ̈ܐ"
+  "col.customer_debt": "ܥܠ ܙܒܘܢ̈ܐ",
+  "error.INVALID_VALUE": "ܠܐ ܐܬܡܨܝ ܠܡܛܥܢ ܡܘܕܥܢܘܬܐ ܒܛܘܟ̈ܣܐ ܗܠܝܢ. ܢܣܝ ܬܘܒ.",
+  "error.NOT_FOUND": "ܥܒܕܐ ܗܢܐ ܠܐ ܐܫܬܟܚ. ܚܕܬ ܘܢܣܝ ܬܘܒ."
 }

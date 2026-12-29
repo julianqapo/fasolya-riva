@@ -5,7 +5,7 @@
 // business); adding a paid month by hand until the payment gateway exists (admin_add_month, with its request key: a "Try
 // again" never adds two months; FREEZE RULE), and taking back a month added by mistake (admin_reverse_month). Every change
 // asks for a new code when the last is older than 10 minutes (fresh-code.tsx). Data only through useAdminServices(). No JSX.
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAdminServices } from "@fasolya/services/admin-services";
 import type { BusinessFilter, BusinessSort, Month } from "@fasolya/services/admin";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
@@ -33,8 +33,14 @@ export function useBusinesses(t: T) {
   const [type, setType] = useState<string | null>(null);
   const [status, setStatus] = useState<BusinessFilter>("all");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const trimmed = search.trim();
+    const h = setTimeout(() => setDebouncedSearch(trimmed), trimmed ? 300 : 0);
+    return () => clearTimeout(h);
+  }, [search]);
   const [sort, setSort] = useState<Sort>({ by: "created_at", descending: true });   // newest first, its arrow from the first load
-  const query = { type, status, search: search.trim(), sort: sort.by as BusinessSort, descending: sort.descending };
+  const query = { type, status, search: debouncedSearch, sort: sort.by as BusinessSort, descending: sort.descending };
   const list = usePaged(query, (offset) => db.businesses({ ...query, offset }), errorKey);
 
   // the business picked, and the window open on it

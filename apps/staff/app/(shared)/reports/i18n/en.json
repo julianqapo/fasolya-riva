@@ -31,5 +31,7 @@
   "col.cash": "Cash",
   "col.debt": "Owed to suppliers",
   "col.tips": "Tips",
-  "col.customer_debt": "Customers owe"
+  "col.customer_debt": "Customers owe",
+  "error.INVALID_VALUE": "Could not load this report with those settings. Try again.",
+  "error.NOT_FOUND": "This business was not found. Refresh and try again."
 }

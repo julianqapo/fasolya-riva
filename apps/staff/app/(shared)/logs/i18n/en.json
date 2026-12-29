@@ -32,5 +32,6 @@
   "kind.update": "Changed",
   "kind.delete": "Removed",
   "back": "Back",
-  "error.NOT_FOUND": "That person is no longer here. The list has been refreshed."
+  "error.NOT_FOUND": "That person is no longer here. The list has been refreshed.",
+  "error.INVALID_VALUE": "Could not load the history with those filters. Try again."
 }

@@ -10,7 +10,7 @@ import type { AlertPage, Backups, Counts } from "@fasolya/services/admin";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import { useOnReturn } from "../on-return.ts";
 
-const KNOWN = ["NO_PERMISSION", "EMAIL_LOGIN_NEEDED", "LOGIN_AGAIN", "TIMEOUT", "OFFLINE"];
+const KNOWN = ["NO_PERMISSION", "EMAIL_LOGIN_NEEDED", "LOGIN_AGAIN", "INVALID_VALUE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 /** One part's read: its answer, why it failed, and Try again. A quiet read again keeps what is on screen. */

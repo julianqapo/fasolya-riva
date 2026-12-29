@@ -3,7 +3,7 @@
 // business over the last 24 hours, 7 or 30 days (admin_list_errors: the database groups, sorts, counts and pages), only the
 // critical or warning ones, a search; the group picked opens its last 20 rows (admin_error_rows, with useRecord: a late answer
 // never shows under another group). Reads only, through useAdminServices(). No JSX.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAdminServices } from "@fasolya/services/admin-services";
 import type { ErrorGroup, ErrorPeriod, ErrorSeverity, ErrorSort } from "@fasolya/services/admin";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
@@ -25,8 +25,14 @@ export function useErrors(t: T) {
   const [period, setPeriod] = useState<ErrorPeriod>("24h");
   const [severity, setSeverity] = useState<ErrorSeverity>("all");
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const trimmed = search.trim();
+    const h = setTimeout(() => setDebouncedSearch(trimmed), trimmed ? 300 : 0);
+    return () => clearTimeout(h);
+  }, [search]);
   const [sort, setSort] = useState<Sort>({ by: "last_at", descending: true });   // the newest first, its arrow from the first load
-  const query = { period, severity, search: search.trim(), sort: sort.by as ErrorSort, descending: sort.descending };
+  const query = { period, severity, search: debouncedSearch, sort: sort.by as ErrorSort, descending: sort.descending };
   const list = usePaged(query, (offset) => db.errors({ ...query, offset }).then((p) => ({ ...p, rows: p.rows.map((g) => ({ ...g, id: groupId(g) })) })), errorKey);
 
   const [picked, setPicked] = useState<Group | null>(null);

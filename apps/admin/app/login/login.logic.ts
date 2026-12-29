@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminServices } from "@fasolya/services/admin-services";
 import { errorCode } from "@fasolya/services/errors";
+import { latinDigits } from "@fasolya/ui/i18n";
 import { useLanguage } from "@fasolya/ui/language";
 import { useSession } from "../session.tsx";
 
@@ -60,7 +61,7 @@ export function useLogin() {
 
   // digits only, six at most; the sixth digit sends it, so nobody has to find the button
   const setCode = useCallback((typed: string) => {
-    const digits = typed.replace(/\D/g, "").slice(0, 6);
+    const digits = latinDigits(typed).replace(/\D/g, "").slice(0, 6);
     setCodeValue(digits);
     if (digits.length === 6) verify(digits);
   }, [verify]);
@@ -69,7 +70,7 @@ export function useLogin() {
     step, email, setEmail, code, setCode, busy, error, resendIn, sendCode,
     submitCode: (e?: FormEvent) => { e?.preventDefault(); verify(code); },
     resend: () => { if (resendIn <= 0) sendCode(); },
-    changeEmail: () => { setStep("email"); setCodeValue(""); setError(null); },
+    changeEmail: () => { if (sending.current) return; setStep("email"); setCodeValue(""); setError(null); },
   };
 }
 export type LoginState = ReturnType<typeof useLogin>;

@@ -44,10 +44,17 @@ export function newestInstallers(list: unknown, cloud: string): Installers | nul
 /** The bucket's public address for one file, from the cloud's address (NEXT_PUBLIC_SUPABASE_URL). */
 export const bucketFile = (cloud: string, name: string) => `${cloud.replace(/\/+$/, "")}/storage/v1/object/public/releases/${name}`;
 
-/** Reads the fetch response for releases.json: 200 returns the newest installers (or null when empty); 400/404 means no
- *  release list exists yet (null -> "none"); 5xx/429 throws so the window reports a temporary "offline" problem with Retry. */
+/** Reads the fetch response for releases.json: 200 with a releases array returns the newest installers (or null when empty);
+ *  400/404 means no release list exists yet (null -> "none"); 5xx/429 or a corrupt/non-JSON 200 throws so the window reports a
+ *  temporary "offline" problem with Retry instead of falsely saying nothing is released. */
 export async function readReleasesResponse(res: Pick<Response, "ok" | "status" | "json">, cloud: string): Promise<Installers | null> {
-  if (res.ok) return newestInstallers(await res.json().catch(() => null), cloud);
+  if (res.ok) {
+    const data = await res.json();
+    if (!data || typeof data !== "object" || !Array.isArray((data as { releases?: unknown }).releases)) {
+      throw new Error("INVALID_RELEASES");
+    }
+    return newestInstallers(data, cloud);
+  }
   if (res.status === 400 || res.status === 404) return null;
   throw new Error(`HTTP ${res.status}`);
 }

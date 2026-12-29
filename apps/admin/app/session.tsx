@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAdminServices } from "@fasolya/services/admin-services";
 import type { AdminSession } from "@fasolya/services/admin";
 import { errorCode } from "@fasolya/services/errors";
+import { resetUnseen } from "./admin-shell.tsx";
 
 type Value = { session: AdminSession | null; ready: boolean; failed: string | null; retry: () => void;
   setSession: (s: AdminSession) => void; signOut: () => Promise<void> };
@@ -28,7 +29,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
   }, [auth]);
   useEffect(() => { read(); }, [read]);
-  useEffect(() => auth.onChange((s) => { asked.current++; setFailed(null); setSessionState(s); setReady(true); }), [auth]);
+  useEffect(() => auth.onChange((s) => { asked.current++; setFailed(null); if (!s) resetUnseen(); setSessionState(s); setReady(true); }), [auth]);
   useEffect(() => {
     if (!failed) return;
     const on = () => read();
@@ -44,7 +45,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const look = () => {
       if (document.visibilityState !== "visible") return;
       const n = asked.current;
-      auth.current().then((s) => { if (n === asked.current && !s) setSessionState(null); }, () => undefined);
+      auth.current().then((s) => { if (n === asked.current && !s) { resetUnseen(); setSessionState(null); } }, () => undefined);
     };
     const h = setInterval(look, 60_000);
     window.addEventListener("focus", look); document.addEventListener("visibilitychange", look);
@@ -54,7 +55,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     session, ready, failed, retry: read,
     setSession: (s) => { asked.current++; setFailed(null); setSessionState(s); setReady(true); },
     // this device stops getting the admin's notifications first (a signed-out laptop must not show alerts), then signs out
-    async signOut() { asked.current++; await push.forget().catch(() => undefined); await auth.signOut(); },
+    async signOut() { asked.current++; resetUnseen(); await push.forget().catch(() => undefined); await auth.signOut(); },
   }), [session, ready, failed, read, auth, push]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

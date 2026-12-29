@@ -144,5 +144,7 @@
   "help.q.shopping": "How do I make the week's order?",
   "help.q.shopping.1": "Open Shopping list and choose 7 days or 30 days.",
   "help.q.shopping.2": "Each supplier shows what to buy from them, at their price, and the total.",
-  "help.q.shopping.3": "The amounts are the forecast less what you have that will be used before it expires."
+  "help.q.shopping.3": "The amounts are the forecast less what you have that will be used before it expires.",
+  "error.INVALID_VALUE": "Could not load this view with those settings. Try again.",
+  "error.NOT_FOUND": "This business was not found. Refresh and try again."
 }

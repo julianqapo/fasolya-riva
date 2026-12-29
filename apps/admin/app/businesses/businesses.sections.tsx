@@ -27,7 +27,7 @@ export function Tools({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?: bool
       <ChipSelect label={t("filter.type")} data-help="biz-type" value={s.type ?? ""} onChange={(v) => s.setType(v || null)} options={s.typeOptions} />
       <ChipSelect label={t("filter.status")} data-help="biz-status" value={s.status} onChange={(v) => s.setStatus(v as BusinessFilter)}
         options={STATUSES.map((x) => ({ value: x, label: t(`filter.${x}`) }))} />
-      <SearchField label={t("search")} value={s.search} onChange={s.setSearch} wide={wide} />
+      <SearchField label={t("search")} value={s.search} onChange={s.setSearch} wide={wide} maxLength={100} />
     </span>
   );
 }

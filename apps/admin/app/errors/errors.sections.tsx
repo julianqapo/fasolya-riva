@@ -23,7 +23,7 @@ export function Tools({ t, s, wide = false }: Pick<P, "t" | "s"> & { wide?: bool
       <TileStrip label={t("period.label")} data-help="err-period" tiles={tiles} selected={s.period} onPick={(id) => s.setPeriod(id as ErrorPeriod)} />
       <ChipSelect label={t("severity.label")} data-help="err-severity" value={s.severity} onChange={(v) => s.setSeverity(v as ErrorSeverity)}
         options={(["all", "critical", "warning"] as const).map((x) => ({ value: x, label: t(`severity.${x}`) }))} />
-      <SearchField label={t("search")} value={s.search} onChange={s.setSearch} wide={wide} />
+      <SearchField label={t("search")} value={s.search} onChange={s.setSearch} wide={wide} maxLength={100} />
     </span>
   );
 }

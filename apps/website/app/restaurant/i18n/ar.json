@@ -216,7 +216,7 @@
   "download.version": "الإصدار {version}",
   "download.loading": "نبحث عن أحدث إصدار",
   "download.problem.none": "غير جاهز للتنزيل بعد. راسلنا على support@fasolya.com وسنرسله لك.",
-  "download.problem.offline": "تعذّر الوصول إلى قائمة التنزيل. تحقق من الإنترنت ثم افتح هذه النافذة مجددًا.",
+  "download.problem.offline": "تعذّر الوصول إلى قائمة التنزيل. تحقق من الإنترنت ثم حاول مجدداً.",
   "download.win32-x64": "ويندوز 10 أو 11",
   "download.linux-x64": "لينكس، معظم الحواسيب",
   "download.linux-arm64": "حاسوب لينكس صغير (ARM)",

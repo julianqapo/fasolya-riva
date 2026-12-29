@@ -216,7 +216,7 @@
   "download.version": "وەشانی {version}",
   "download.loading": "نوێترین وەشان دەدۆزینەوە",
   "download.problem.none": "هێشتا ئامادە نییە بۆ داگرتن. بنووسە بۆ support@fasolya.com و بۆت دەنێرین.",
-  "download.problem.offline": "نەگەیشتینە لیستی داگرتن. ئینتەرنێتەکەت بپشکنە، پاشان ئەمە دیسان بکەرەوە.",
+  "download.problem.offline": "نەگەیشتینە لیستی داگرتن. ئینتەرنێتەکەت بپشکنە، پاشان دووبارە هەوڵ بدەوە.",
   "download.win32-x64": "Windows 10 یان 11",
   "download.linux-x64": "Linux، زۆربەی کۆمپیوتەرەکان",
   "download.linux-arm64": "مینی-کۆمپیوتەری Linux (ARM)",

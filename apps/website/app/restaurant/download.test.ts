@@ -39,14 +39,17 @@ test("the file's address in the public releases bucket", () => {
   assert.equal(bucketFile("https://p.supabase.co/", "Fasolya-Setup-1.0.0.exe"), "https://p.supabase.co/storage/v1/object/public/releases/Fasolya-Setup-1.0.0.exe");
 });
 
-test("readReleasesResponse treats 400/404 as none, and rejects 5xx/429 as offline", async () => {
+test("readReleasesResponse treats 400/404 as none, and rejects 5xx/429 or corrupt 200 as offline", async () => {
   const ok = await readReleasesResponse({
     ok: true, status: 200,
     json: async () => ({ releases: [{ version: "1.0.0", installers: { "win32-x64": file("Fasolya-Setup-1.0.0.exe") } }] }),
   }, CLOUD);
   assert.equal(ok?.version, "1.0.0");
+  assert.equal(await readReleasesResponse({ ok: true, status: 200, json: async () => ({ releases: [] }) }, CLOUD), null);
   assert.equal(await readReleasesResponse({ ok: false, status: 404, json: async () => null }, CLOUD), null);
   assert.equal(await readReleasesResponse({ ok: false, status: 400, json: async () => null }, CLOUD), null);
+  await assert.rejects(() => readReleasesResponse({ ok: true, status: 200, json: async () => { throw new SyntaxError("bad json"); } }, CLOUD));
+  await assert.rejects(() => readReleasesResponse({ ok: true, status: 200, json: async () => ({}) }, CLOUD), /INVALID_RELEASES/);
   for (const status of [429, 500, 502, 503]) {
     await assert.rejects(() => readReleasesResponse({ ok: false, status, json: async () => null }, CLOUD), /HTTP/);
   }

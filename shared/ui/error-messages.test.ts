@@ -93,7 +93,9 @@ function raises(fn: string, seen = new Set<string>()): string[] {
   seen.add(key);
   const src = readFileSync(file, "utf8").replace(/--.*$/gm, "");
   const out = [...src.matchAll(/fn_raise\(\s*'([A-Z_]+)'/g)].map((m) => m[1]);
-  for (const m of src.matchAll(/public\.(fn_[a-z_]+)\(/g)) out.push(...raises(m[1], seen));
+  for (const m of src.matchAll(/public\.([a-z_]+)\(/g)) {
+    if (existsSync(`sql/rpc/${m[1]}.sql`)) out.push(...raises(m[1], seen));
+  }
   return out;
 }
 // the money rows' drawer, tips and change checks: every page that saves or cancels money meets them
@@ -143,6 +145,23 @@ const CHECKS: readonly [string, readonly string[], readonly string[]][] = [
   ["apps/admin/app/businesses/businesses.logic.ts", ["admin_add_month", "admin_reverse_month", "admin_business_detail", "admin_list_businesses"], []],
   ["apps/admin/app/settings/settings.logic.ts", ["admin_add_admin", "admin_disable_admin", "admin_delete_admin",
     "admin_add_alert_email", "admin_remove_alert_email", "admin_record_backup"], []],
+  ["apps/staff/app/(restaurant)/floor/floor.logic.ts", ["create_place", "update_place", "open_bill", "move_bill", "set_bill_request"], []],
+  ["apps/staff/app/(restaurant)/kitchen/kitchen.logic.ts", ["set_line_done"], []],
+  ["apps/staff/app/(shared)/printers/printers.logic.ts", ["list_printers", "set_printer", "remove_printer", "set_menu_printer",
+    "remove_menu_printer", "set_print_cancelled", "list_print_problems"], []],
+  // set_owner_pos_login passes p_is_active = true, p_is_deleted = false to update_staff, so ADMIN_LOCKED is unreachable there
+  ["apps/staff/app/(shared)/settings/settings.logic.ts", ["list_currencies", "add_currency", "update_currency", "delete_currency",
+    "set_exchange_rate", "set_business_location", "set_search_listing", "set_payment_gateway_enabled", "set_owner_pos_login",
+    "request_owner_pos_password", "close_business", "get_local_server_status", "approve_local_server", "reject_local_server",
+    "disconnect_local_server", "request_mode_switch", "cancel_move_to_cloud", "go_back_to_cloud",
+    "trigger:fn_currency_lock_fields", "trigger:fn_currency_guard_deactivate", "trigger:fn_currency_guard_delete"], ["ADMIN_LOCKED"]],
+  ["apps/staff/app/(shared)/suppliers/suppliers.logic.ts", ["create_supplier", "list_suppliers"], []],
+  ["apps/staff/app/(shared)/reports/reports.logic.ts", ["report_period_sales", "read_owed", "list_month_ends"], []],
+  ["apps/staff/app/(shared)/insights/insights.logic.ts", ["insight_forecast", "insight_waste", "insight_profit", "insight_busy_hours",
+    "insight_shopping_list", "insight_suppliers"], []],
+  ["apps/staff/app/(shared)/logs/logs.logic.ts", ["list_logs"], []],
+  ["apps/staff/app/(shared)/history/history.logic.ts", ["list_bill_history", "list_bill_guests"], []],
+  ["apps/customer/app/places/places.logic.ts", ["search_businesses", "add_favourite_business", "remove_favourite_business"], []],
   // read-only admin pages pass p_change = false to fn_admin_login, so ADMIN_CODE_NEEDED is never raised there
   ["apps/admin/app/alerts/alerts.logic.ts", ["admin_list_alerts", "admin_mark_alerts_seen"], ["ADMIN_CODE_NEEDED"]],
   ["apps/admin/app/errors/errors.logic.ts", ["admin_list_errors"], ["ADMIN_CODE_NEEDED"]],
