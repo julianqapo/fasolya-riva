@@ -43,8 +43,8 @@ export function Providers({ children }: { children: ReactNode }) {
     <LazyMotion features={domMax} strict>
       <ReduceMotionProvider>
         <AppearanceProvider list={themes[BUSINESS_TYPE]}>
-          <LanguageProvider businessType={BUSINESS_TYPE} shopPc={shopPc}><ToastProvider><ServicesProvider services={services}><SessionProvider><AccountChoices /><AllowedStore><StaffInstall><AuthGate>{children}</AuthGate></StaffInstall></AllowedStore><UnsentScreen /></SessionProvider>
-            <OfflineScreen /><MoveScreen /><UnreachableScreen /></ServicesProvider></ToastProvider></LanguageProvider>
+          <LanguageProvider businessType={BUSINESS_TYPE} shopPc={shopPc}><ToastProvider><ServicesProvider services={services}><SessionProvider><AccountChoices /><AllowedStore><StaffInstall><AuthGate>{children}</AuthGate></StaffInstall></AllowedStore><UnsentScreen /><MoveScreen /></SessionProvider>
+            <OfflineScreen /><UnreachableScreen /></ServicesProvider></ToastProvider></LanguageProvider>
         </AppearanceProvider>
       </ReduceMotionProvider>
     </LazyMotion>

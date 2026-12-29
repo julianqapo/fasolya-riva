@@ -78,8 +78,9 @@ test("specific Staff race fixes remain intact", () => {
   // Online orders Approved tab watches approved orders and reloads on return
   assert.match(read("(shared)/online-orders/online-orders.approved.ts"), /db\.onlineOrders\.watchApproved\(\(\) => \{ void loadRef\.current\(true\); \}\)/);
   assert.match(read("(shared)/online-orders/online-orders.logic.ts"), /if \(view === "approved"\) approvedPart\.reload\(\)/);
-  // Shop PC move wraps localStorage and resets told on new move
+  // Shop PC move wraps localStorage, resets told on new move, and sits inside SessionProvider (uses useSession)
   assert.match(read("shop-pc-move.tsx"), /localStorage\.removeItem\(EMERGENCY_LINK\)/);
+  assert.match(read("providers.tsx"), /<SessionProvider>[\s\S]*<MoveScreen \/>[\s\S]*<\/SessionProvider>/);
   // Shop PC unsent uses usePathname and resets on session change
   assert.match(read("shop-pc-unsent.tsx"), /usePathname\(\)/);
 });
