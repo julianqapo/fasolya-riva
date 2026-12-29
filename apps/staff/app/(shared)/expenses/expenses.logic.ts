@@ -13,7 +13,7 @@ import type { Sort } from "@fasolya/ui/components/Table";
 import { parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { RequestKeys } from "@fasolya/services/request-key";
-import { joinPage } from "@fasolya/ui/table-pages";
+import { joinPage, keepJoined } from "@fasolya/ui/table-pages";
 import { expensesHelp } from "./expenses.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
@@ -44,10 +44,15 @@ export function useExpenses(t: T) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "date", descending: true });   // newest first, its arrow from the first load
   const asked = useRef(0);
+  const hasPage = useRef(false);
+  const dataAsked = useRef(0);
+  const hasData = useRef(false);
   const [part, setPart] = useState<0 | 1>(0);   // the phone: the expenses (0) or the drawer (1)
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const setBusyNow = useCallback((v: boolean) => { busyRef.current = v; setBusy(v); }, []);
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState<{ idType: number; method: PaymentMethod; idCurrency: number; amount: string; recipient: string; note: string; way: CashWay }>(
     { idType: 0, method: "cash", idCurrency: 0, amount: "", recipient: "", note: "", way: "in" });
@@ -65,9 +70,13 @@ export function useExpenses(t: T) {
 
   // the kinds, currencies and the drawer
   const loadData = useCallback(async (quiet = false) => {
-    if (!quiet) { setLoadError(null); setData(null); }
-    try { setData(await withTimeout(db.expenses.load())); setLoadError(null); }
-    catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
+    const n = ++dataAsked.current;
+    if (!quiet) { setLoadError(null); setData(null); hasData.current = false; }
+    try {
+      const next = await withTimeout(db.expenses.load());
+      if (n !== dataAsked.current) return;
+      hasData.current = true; setData(next); setLoadError(null);
+    } catch (e) { if (n === dataAsked.current && (!quiet || !hasData.current)) setLoadError(errorKey(errorCode(e))); }
   }, [db]);
   useEffect(() => { void loadData(); }, [loadData]);
 
@@ -77,17 +86,18 @@ export function useExpenses(t: T) {
   const loadPage = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setPageError(null); setMoreError(null); setPage(null); }
+    if (!quiet) { setPageError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
-      const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
+      const want = quiet ? Math.max(had, p.rows.length) : p.rows.length;
       while (p.rows.length < Math.min(want, p.total)) {
         const next = await ask(p.rows.length);
         if (next.rows.length === 0) break;
         p = joinPage(p.rows, next);
       }
-      if (n === asked.current) { setPage(p); setPageError(null); }
-    } catch (e) { if (n === asked.current && !quiet) { setPage(null); setPageError(errorKey(errorCode(e))); } }
+      if (n === asked.current) { hasPage.current = true; setPage((prev) => (quiet ? keepJoined(p, prev?.rows ?? [], had) : p)); setPageError(null); }
+    } catch (e) { if (n === asked.current && (!quiet || !hasPage.current)) { setPage(null); setPageError(errorKey(errorCode(e))); } }
   }, [ask, page?.rows.length]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new sort starts again from the top
   useEffect(() => { void loadPage(); }, [ask]);
@@ -100,7 +110,7 @@ export function useExpenses(t: T) {
       if (n !== asked.current) return;
       setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
+    finally { if (n === asked.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
   const load = useCallback(async (quiet = false) => { await Promise.all([loadData(quiet), loadPage(quiet)]); }, [loadData, loadPage]);
   const shown = useMemo(() => page?.rows ?? [], [page]);
@@ -110,14 +120,16 @@ export function useExpenses(t: T) {
     setForm({ idType: data?.types[0]?.id ?? 0, method: "cash", idCurrency: data?.base.id ?? 0, amount: "", recipient: "", note: "", way: "in" });
     if (w.kind === "types") { setTypeNames(Object.fromEntries((data?.types ?? []).map((x) => [x.id, x.name]))); setNewType(""); }
   }, [data]);
-  const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
+  const close = useCallback(() => { if (busyRef.current) return; keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // Add expense with no kind yet: the Kinds window over it, keeping what was typed (the expense has its own request key)
   const kindsFromExpense = useCallback(() => {
+    if (busyRef.current) return;
     setProblem(null); setNewType(""); setTypeNames(Object.fromEntries((data?.types ?? []).map((x) => [x.id, x.name])));
     setWin({ kind: "types", back: true });
   }, [data]);
   const backToExpense = useCallback(() => {
+    if (busyRef.current) return;
     setProblem(null);
     setForm((f) => (data?.types.some((x) => x.id === f.idType) ? f : { ...f, idType: data?.types[0]?.id ?? 0 }));
     setWin({ kind: "expense" });
@@ -127,7 +139,8 @@ export function useExpenses(t: T) {
   // A key kept through a closed window (`again`): the database counted this save as that earlier try, so the window stays
   // open saying so (SAVED_WITH_EARLIER) and the next tap is a new action. Example: a second 5,000 to Ali at 16:00
   const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string, keepOpen = false) => {
-    setBusy(true); setProblem(null);
+    if (busyRef.current) return false;
+    setBusyNow(true); setProblem(null);
     const again = !!what && keys.current.left(what);
     try {
       await withTimeout(work());
@@ -135,8 +148,8 @@ export function useExpenses(t: T) {
       if (what) keys.current.delete(what); setFrozen(keys.current.frozen()); await load(true); return true;   // saved: the fields unlock
     }
     catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.failed(what, c); setFrozen(keys.current.frozen()); return false; }   // REQUEST KEY RULE: show what may have been saved; REUSED: next tap a new key
-    finally { setBusy(false); }
-  }, [toast, load]);
+    finally { setBusyNow(false); }
+  }, [toast, load, setBusyNow]);
 
   const currency = data?.currencies.find((c) => c.id === form.idCurrency) ?? data?.base ?? null;
   const amount = () => (currency ? parseAmount(form.amount) : null);

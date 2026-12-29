@@ -6,13 +6,13 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { errorCode, NO_ANSWER, withTimeout } from "@fasolya/services/errors";
 import { nextStep, type ApprovedOrder, type ApprovedPage, type ApprovedSort } from "@fasolya/services/online-orders";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { errorKey } from "./online-orders.logic.ts";
-import { joinPage } from "@fasolya/ui/table-pages";
+import { joinPage, keepJoined } from "@fasolya/ui/table-pages";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -25,12 +25,16 @@ export function useApproved(t: T, active: boolean) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "bill", descending: false });   // the oldest bill first, its arrow from the first load
   const asked = useRef(0);
+  const hasPage = useRef(false);
   const [picked, setPicked] = useState<number | null>(null);
   const [moving, setMoving] = useState(false);
+  const movingRef = useRef(false);
   const [cancelling, setCancelling] = useState<{ order: ApprovedOrder; from: DOMRect | null } | null>(null);
   const [reason, setReason] = useState("");
   const [wasted, setWasted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const setBusyNow = useCallback((v: boolean) => { busyRef.current = v; setBusy(v); }, []);
   const [problem, setProblem] = useState<string | null>(null);
   // REQUEST KEY RULE: one key per order cancelled, kept in memory until it is saved, also when its window is reopened; "Try again"
   // after a lost reply reuses it and gets the first result, never "already cancelled" (0251). A refusal for a changed
@@ -46,27 +50,32 @@ export function useApproved(t: T, active: boolean) {
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setLoadError(null); setMoreError(null); setPage(null); }
+    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
-      const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
+      const want = quiet ? Math.max(had, p.rows.length) : p.rows.length;
       while (p.rows.length < Math.min(want, p.total)) {
         const next = await ask(p.rows.length);
         if (next.rows.length === 0) break;
         p = joinPage(p.rows, next);
       }
-      if (n === asked.current) { setPage(p); setLoadError(null); }
-    } catch (e) { if (n === asked.current && !quiet) { setPage(null); setLoadError(errorKey(errorCode(e))); } }
+      if (n === asked.current) { hasPage.current = true; setPage((prev) => (quiet ? keepJoined(p, prev?.rows ?? [], had) : p)); setLoadError(null); }
+    } catch (e) { if (n === asked.current && (!quiet || !hasPage.current)) { setPage(null); setLoadError(errorKey(errorCode(e))); } }
   }, [ask, page?.rows.length]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- shown, or a new sort: from the top
   useEffect(() => { if (active) void load(); }, [ask, active]);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  // stay live while Approved is shown: a step moved or cancelled on another tablet updates at once
+  useEffect(() => (active ? db.bills.watch(() => { void loadRef.current(true); }) : undefined), [db, active]);
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;   // a filter, period or sort changed meanwhile: these 50 belong to the old list
     setLoadingMore(true); setMoreError(null);
     try { const next = await ask(page.rows.length); if (n === asked.current) setPage((p) => p && joinPage(p.rows, next)); }
     catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
+    finally { if (n === asked.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
 
   const rows = useMemo(() => page?.rows ?? [], [page]);
@@ -74,33 +83,34 @@ export function useApproved(t: T, active: boolean) {
 
   // the next step, saved at once; another tablet that moved it first refreshes the list (STATUS_ALREADY_CHANGED)
   const move = useCallback(async (o: ApprovedOrder) => {
-    if (moving) return;
-    setMoving(true);
+    if (movingRef.current) return;
+    movingRef.current = true; setMoving(true);
     const step = nextStep(o);
     try { await withTimeout(db.onlineOrders.setStep(o.id, step)); toast(t(`approved.toast.${step}`, { n: o.idBill })); }
     catch (e) { toast(t(errorKey(errorCode(e)))); }
-    finally { await load(true); setMoving(false); }
-  }, [moving, db, toast, t, load]);
+    finally { await load(true); movingRef.current = false; setMoving(false); }
+  }, [db, toast, t, load]);
 
   const openCancel = useCallback((order: ApprovedOrder, from: DOMRect | null) => {
     setProblem(null); setReason(""); setWasted(false); setCancelling({ order, from });
   }, []);
   const cancel = useCallback(async () => {
-    if (!cancelling) return;
+    if (!cancelling || busyRef.current) return;
     if (!reason.trim()) return setProblem("NOTE_REQUIRED");
     const id = cancelling.order.id;
-    setBusy(true); setProblem(null);
+    setBusyNow(true); setProblem(null);
     try {
       await withTimeout(db.onlineOrders.cancelOrder(keyFor(id), id, reason, wasted));
       keys.current.delete(id); toast(t("approved.toast.cancelled", { n: cancelling.order.idBill })); setCancelling(null); setPicked(null);
-    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED") keys.current.delete(id); }
-    finally { setBusy(false); await load(true); }
-  }, [cancelling, reason, wasted, db, toast, t, load]);
+    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "REQUEST_KEY_REUSED" || !NO_ANSWER.includes(c)) keys.current.delete(id); }
+    finally { setBusyNow(false); await load(true); }
+  }, [cancelling, reason, wasted, db, toast, t, load, setBusyNow]);
 
   return {
     rows, current, picked, pick: setPicked, loading: page === null && loadError === null, loadError, retry: () => void load(),
+    reload: () => { if (hasPage.current || loadError !== null) void load(true); },
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
-    moving, move, cancelling, openCancel, closeCancel: () => setCancelling(null), reason, setReason: (v: string) => { setReason(v); setProblem(null); },
+    moving, move, cancelling, openCancel, closeCancel: () => { if (!busyRef.current) setCancelling(null); }, reason, setReason: (v: string) => { setReason(v); setProblem(null); },
     wasted, setWasted, cancel, busy, problem,
   };
 }

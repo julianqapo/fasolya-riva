@@ -10,6 +10,7 @@
 // Why: "switched off" alone does not say what was lost. Example: table 5's bill, a yogurt delivery and a cleaning expense
 // were saved here after 07:30; with this list none is forgotten, and none is entered twice.
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, m } from "motion/react";
 import { Printer, Receipt, RotateCcw, ServerOff } from "lucide-react";
 import { useServices } from "@fasolya/services/services";
@@ -63,20 +64,29 @@ export function UnsentScreen() {
   const touch = useLayoutClass() !== "desktop";
   const { shopPc } = useServices().db;
   const { session } = useSession();
+  const pathname = usePathname();
   // never over the setup page itself: that is where the owner starts this PC again (TRYING HYBRID AGAIN)
-  const onSetup = typeof window !== "undefined" && window.location.pathname.startsWith("/setup");
+  const onSetup = (pathname ?? "").startsWith("/setup");
   const show = useShopPcStatus()?.stage === "replaced" && !!session && !onSetup;
+  const who = session ? `${session.idBusiness}:${session.idStaff}` : null;
   const [list, setList] = useState<{ total: number; cards: UnsentCard[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   useEffect(() => {
-    if (!show) return;
-    void shopPc.unsentChanges().then((l) => { setList(l); setError(null); }, (e) => {
-      const code = errorCode(e);
-      if (!KNOWN.includes(code)) console.error("unsent changes:", code, e);
-      setError(KNOWN.includes(code) ? code : "UNKNOWN");
-    });
-  }, [show, shopPc, tries]);
+    if (!show) { setList(null); setError(null); return; }
+    let live = true;
+    setList(null); setError(null);
+    void shopPc.unsentChanges().then(
+      (l) => { if (live) { setList(l); setError(null); } },
+      (e) => {
+        if (!live) return;
+        const code = errorCode(e);
+        if (!KNOWN.includes(code)) console.error("unsent changes:", code, e);
+        setError(KNOWN.includes(code) ? code : "UNKNOWN");
+      },
+    );
+    return () => { live = false; };
+  }, [show, shopPc, who, tries]);
   const cloud = `${APP_TYPE}.fasolya.com`;
   return (
     <AnimatePresence>

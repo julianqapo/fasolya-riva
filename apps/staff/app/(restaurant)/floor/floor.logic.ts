@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, NO_ANSWER, withTimeout } from "@fasolya/services/errors";
 import type { BillDetail, FloorData, OpenBill, Place, PlaceBooking } from "@fasolya/services/bills";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { newRequestKey } from "@fasolya/services/request-key";
@@ -39,8 +39,11 @@ export function useFloor(t: T) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [opening, setOpening] = useState<number | "takeaway" | null>(null);   // one tap = one request
+  const openingRef = useRef(false);
   const [form, setForm] = useState<{ place: Place | null; number: string; label: string; available: boolean; from: DOMRect | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const setBusyNow = useCallback((v: boolean) => { busyRef.current = v; setBusy(v); }, []);
   const [problem, setProblem] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [chosen, setChosen] = useState<string | null>(null);   // the tile in the details column (large screen, tablet)
@@ -51,10 +54,18 @@ export function useFloor(t: T) {
   const keys = useRef(new Map<string, string>());
   const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
 
+  const asked = useRef(0);
+  const hasData = useRef(false);
   const load = useCallback(async (quiet = false) => {
-    if (!quiet) { setLoadError(null); setData(null); }
-    try { setData(await withTimeout(db.bills.floor())); setLoadError(null); }
-    catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
+    const n = ++asked.current;
+    if (!quiet) { setLoadError(null); setData(null); hasData.current = false; }
+    try {
+      const next = await withTimeout(db.bills.floor());
+      if (n !== asked.current) return;
+      hasData.current = true; setData(next); setLoadError(null);
+    } catch (e) {
+      if (n === asked.current && (!quiet || !hasData.current)) setLoadError(errorKey(errorCode(e)));
+    }
   }, [db]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
@@ -88,7 +99,12 @@ export function useFloor(t: T) {
   const detailFor = selected?.bill?.id ?? null;
   const detailRecord = useRecord(detailFor, (id) => withTimeout(db.bills.bill(id)));
   const reloadDetail = detailRecord.reload;
-  useEffect(() => { void reloadDetail(); }, [data, reloadDetail]);
+  // skip reloading in the same commit detailFor changed: useRecord already fires the initial loud read for it
+  const prevDetailFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (prevDetailFor.current !== detailFor) { prevDetailFor.current = detailFor; return; }
+    if (detailFor !== null) void reloadDetail();
+  }, [data, detailFor, reloadDetail]);
   const detail: BillDetail | null = detailRecord.data;
   const openBills = useMemo(() => (data?.bills ?? []).reduce((a, b) => a + b.finalTotal, 0), [data]);
 
@@ -97,8 +113,8 @@ export function useFloor(t: T) {
   // a free table: open its bill (or the one another waiter just opened) and go to it; a busy one: go to its bill
   const tap = useCallback(async (tile: Tile) => {
     if (tile.bill) return goToBill(tile.bill.id);
-    if (tile.kind !== "table" || !tile.place.available) return;
-    setOpening(tile.place.id);
+    if (tile.kind !== "table" || !tile.place.available || openingRef.current) return;
+    openingRef.current = true; setOpening(tile.place.id);
     try {
       // a new key each tap, never a kept one (2026-12-23): a table can hold only one open bill (reservation_open_place_idx),
       // so a second tap after a lost answer gets that bill anyway. A kept key answered a later tap with the first try's
@@ -108,34 +124,40 @@ export function useFloor(t: T) {
     } catch (e) {
       toast(t(errorKey(errorCode(e))), "danger");
       void load(true);
-    } finally { setOpening(null); }
+    } finally { openingRef.current = false; setOpening(null); }
   }, [db, goToBill, toast, t, load]);
 
   const takeaway = useCallback(async () => {
-    setOpening("takeaway");
+    if (openingRef.current) return;
+    openingRef.current = true; setOpening("takeaway");
     try {
       const id = await withTimeout(db.bills.openBill(keyFor("takeaway"), null, "takeaway"));
       keys.current.delete("takeaway");
       goToBill(id);
-    } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
-    finally { setOpening(null); }
+    } catch (e) {
+      const c = errorCode(e);
+      if (c === "REQUEST_KEY_REUSED" || !NO_ANSWER.includes(c)) keys.current.delete("takeaway");
+      toast(t(errorKey(c)), "danger");
+    }
+    finally { openingRef.current = false; setOpening(null); }
   }, [db, goToBill, toast, t]);
 
   // "Wants bill": the waiter marks the table, or takes the mark off (it ends by itself when the bill is paid)
   const requestBill = useCallback(async (bill: OpenBill) => {
-    setBusy(true);
+    if (busyRef.current) return;
+    setBusyNow(true);
     try {
       await withTimeout(db.bills.requestBill(bill.id, !bill.billRequestedAt));
       toast(t(bill.billRequestedAt ? "toast.bill_unasked" : "toast.bill_asked"));
       await load(true);
     } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
-    finally { setBusy(false); }
-  }, [db, toast, t, load]);
+    finally { setBusyNow(false); }
+  }, [db, toast, t, load, setBusyNow]);
   // Move: the free tables the bill can go to, then the move itself
   const freePlaces = useMemo(() => (data?.places ?? []).filter((p) => p.available && !data!.bills.some((b) => b.idPlace === p.id)), [data]);
   const moveTo = useCallback(async (place: Place) => {
-    if (!move) return;
-    setBusy(true); setProblem(null);
+    if (!move || busyRef.current) return;
+    setBusyNow(true); setProblem(null);
     try {
       await withTimeout(db.bills.moveBill(move.bill.id, place.id));
       toast(t("toast.moved", { n: place.label ? `${place.number} ${place.label}` : place.number }));
@@ -143,8 +165,8 @@ export function useFloor(t: T) {
       setChosen(`p${place.id}`);
       await load(true);
     } catch (e) { setProblem(errorCode(e)); void load(true); }
-    finally { setBusy(false); }
-  }, [move, db, toast, t, load]);
+    finally { setBusyNow(false); }
+  }, [move, db, toast, t, load, setBusyNow]);
   const openTable = useCallback((place: Place | null, from: DOMRect | null) => {
     setProblem(null);
     const next = data ? Math.max(0, ...data.places.map((p) => p.number)) + 1 : 1;
@@ -155,11 +177,11 @@ export function useFloor(t: T) {
     setProblem(null);
   }, []);
   const saveTable = useCallback(async (removed = false) => {
-    if (!form) return;
+    if (!form || busyRef.current) return;
     const number = Number(form.number.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)));
     if (!Number.isInteger(number) || number <= 0) return setProblem("NUMBER_REQUIRED");
     const label = form.label.trim() || null;
-    setBusy(true);
+    setBusyNow(true);
     setProblem(null);
     try {
       if (form.place) await withTimeout(db.bills.updatePlace(form.place, { number, label, available: form.available, removed }));
@@ -167,17 +189,17 @@ export function useFloor(t: T) {
       toast(t(removed ? "toast.removed" : form.place ? "toast.saved" : "toast.added", { n: label ? `${number} ${label}` : number }));
       setForm(null);
       await load(true);
-    } catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED") keys.current.delete("add-table"); }   // REQUEST KEY RULE: show what may have been saved; REUSED: next tap a new key
-    finally { setBusy(false); }
-  }, [form, db, toast, t, load]);
+    } catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED" || !NO_ANSWER.includes(c)) keys.current.delete("add-table"); }   // REQUEST KEY RULE: show what may have been saved; refusal or REUSED gets a fresh key
+    finally { setBusyNow(false); }
+  }, [form, db, toast, t, load, setBusyNow]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
   useOnReturn(() => { void load(true); void reloadDetail(); });
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
     tiles, counts, filter, setFilter, search, setSearch, detail, minutesOpen, tap, takeaway, opening, selected, select: (x: Tile) => setChosen(tileKey(x)), openBills,
-    form, openTable, setField, saveTable, closeTable: () => setForm(null), busy, problem, requestBill,
-    move, openMove: (bill: OpenBill, from: DOMRect | null) => { setProblem(null); setMove({ bill, from }); }, closeMove: () => setMove(null),
+    form, openTable, setField, saveTable, closeTable: () => { if (!busyRef.current) setForm(null); }, busy, problem, requestBill,
+    move, openMove: (bill: OpenBill, from: DOMRect | null) => { setProblem(null); setMove({ bill, from }); }, closeMove: () => { if (!busyRef.current) setMove(null); },
     freePlaces, moveTo,
   };
 }

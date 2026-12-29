@@ -4,7 +4,7 @@
 // IN A WINDOW): add a person (username and password), edit one (username, a new password), remove one. Data only through
 // useServices(). The password typed is sent once and kept nowhere in the app. No JSX.
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import { passwordChecks, passwordProblem, type StaffData, type StaffMember } from "@fasolya/services/staff";
@@ -46,14 +46,23 @@ export function useStaff(t: T) {
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const setBusyNow = useCallback((v: boolean) => { busyRef.current = v; setBusy(v); }, []);
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState({ username: "", password: "", isActive: true });
   const [saving, setSaving] = useState<string | null>(null);   // the switch being saved ("active" or a permission id)
+  const savingRef = useRef<string | null>(null);
+  const asked = useRef(0);
+  const hasData = useRef(false);
 
   const load = useCallback(async (quiet = false) => {
-    if (!quiet) { setLoadError(null); setData(null); }
-    try { setData(await withTimeout(db.staff.load())); setLoadError(null); }
-    catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
+    const n = ++asked.current;
+    if (!quiet) { setLoadError(null); setData(null); hasData.current = false; }
+    try {
+      const next = await withTimeout(db.staff.load());
+      if (n !== asked.current) return;
+      hasData.current = true; setData(next); setLoadError(null);
+    } catch (e) { if (n === asked.current && (!quiet || !hasData.current)) setLoadError(errorKey(errorCode(e))); }
   }, [db]);
   useEffect(() => { void load(); }, [load]);
 
@@ -67,16 +76,18 @@ export function useStaff(t: T) {
     setProblem(null); setOrigin(from); setWin(w);
     if (w.kind === "person") setForm({ username: w.person?.username ?? "", password: "", isActive: w.person?.isActive ?? true });
   }, []);
-  const close = useCallback(() => { setWin(null); setForm((f) => ({ ...f, password: "" })); }, []);
+  const finishClose = useCallback(() => { setWin(null); setForm((f) => ({ ...f, password: "" })); }, []);
+  const close = useCallback(() => { if (!busyRef.current) finishClose(); }, [finishClose]);
 
   const savePerson = useCallback(async (removed = false) => {
+    if (busyRef.current) return;
     if (win?.kind === "remove") {
       const p = win.person;
-      setBusy(true); setProblem(null);
+      setBusyNow(true); setProblem(null);
       try {
         await withTimeout(db.staff.update(p, { username: p.username, password: null, isActive: p.isActive, removed: true }));
-        toast(t("toast.removed", { name: p.username })); setPicked(null); close(); await load(true);
-      } catch (e) { setProblem(errorCode(e)); } finally { setBusy(false); }
+        toast(t("toast.removed", { name: p.username })); setPicked(null); finishClose(); await load(true);
+      } catch (e) { setProblem(errorCode(e)); } finally { setBusyNow(false); }
       return;
     }
     if (win?.kind !== "person") return;
@@ -85,25 +96,25 @@ export function useStaff(t: T) {
     const p = win.person;
     if (!p && !form.password) return setProblem("PASSWORD_REQUIRED");
     if (form.password && passwordProblem(form.password)) return setProblem("WEAK_PASSWORD");
-    setBusy(true); setProblem(null);
+    setBusyNow(true); setProblem(null);
     try {
       if (p) await withTimeout(db.staff.update(p, { username, password: form.password || null, isActive: p.isActive, removed }));
       else { const id = await withTimeout(db.staff.add(username, form.password)); setPicked(id); }
       toast(t(removed ? "toast.removed" : p ? "toast.saved" : "toast.added", { name: username }));
       if (removed) setPicked(null);
-      close(); await load(true);
-    } catch (e) { setProblem(errorCode(e)); } finally { setBusy(false); }
-  }, [win, form, db, toast, t, close, load]);
+      finishClose(); await load(true);
+    } catch (e) { setProblem(errorCode(e)); } finally { setBusyNow(false); }
+  }, [win, form, db, toast, t, finishClose, load, setBusyNow]);
 
   // a switch in the detail column is saved at once ("it works at once"); one at a time, so a double tap is one change.
   // A refusal shows as a toast with its reason, and the switch stays as the database has it.
   const flip = useCallback(async (which: string, work: () => Promise<unknown>, message: string) => {
-    if (saving) return;
-    setSaving(which);
+    if (savingRef.current) return;
+    savingRef.current = which; setSaving(which);
     try { await withTimeout(work()); toast(message); }
     catch (e) { toast(t(errorKey(errorCode(e)))); }
-    finally { await load(true); setSaving(null); }
-  }, [saving, toast, t, load]);
+    finally { await load(true); savingRef.current = null; setSaving(null); }
+  }, [toast, t, load]);
   const setActive = useCallback((p: StaffMember, on: boolean) => void flip("active",
     () => db.staff.update(p, { username: p.username, password: null, isActive: on, removed: false }),
     t(on ? "toast.on" : "toast.off", { name: p.username })), [flip, db, t]);

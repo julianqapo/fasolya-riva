@@ -75,7 +75,7 @@ test("every code the batch tables' own rules answer has its words too", () => {
 // FREEZE RULE (owner, 2026-12-16): Close forgets a frozen try and unlocks the fields, so the next window starts fresh; it
 // still waits while a save runs, so its answer is never lost
 test("a window cannot close while it saves, and Close cancels a frozen try", () => {
-  assert.match(logic, /const close = useCallback\(\(\) => \{ if \(!busy\) \{ keys\.current\.cancel\(\); setFrozen\(false\); setWin\(null\); \} \}, \[busy\]\);/);
+  assert.match(logic, /const close = useCallback\(\(\) => \{ if \(!busyRef\.current\) \{ keys\.current\.cancel\(\); setFrozen\(false\); setWin\(null\); \} \}, \[\]\);/);
 });
 
 // 2026-12-18: a save that works unlocks the fields. Why: a stock out timed out (frozen), Try again saved it and closed the

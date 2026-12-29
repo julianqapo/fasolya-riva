@@ -60,10 +60,10 @@ test("a bill that cannot be read after a saved payment is said, and no money is 
   const again = src.slice(from, src.indexOf("const savePayment = useCallback", from));
   assert.match(again.slice(again.indexOf("} catch {")), /setUnread\(true\)/, "said");
   assert.match(again, /setBill\(next\); setUnread\(false\)/, "Try again (readAgain) ends it");
-  assert.match(src, /setBill\(await withTimeout\(db\.bills\.bill\(id\)\)\); setLoadError\(null\); setUnread\(false\)/, "so does any fresh bill, e.g. the live update");
+  assert.match(src, /const next = await withTimeout\(db\.bills\.bill\(id\)\);[\s\S]*?setBill\(next\); setLoadError\(null\); setUnread\(false\)/, "so does any fresh bill, e.g. the live update");
   const save = src.slice(src.indexOf("const savePayment = useCallback"), src.indexOf("// ── one money row"));
-  assert.match(save, /if \(!bill \|\| unread\) return;/, "Save payment");
-  assert.match(close, /if \(!bill \|\| unread\) return;/, "Close bill");
+  assert.match(save, /if \(!bill \|\| unread \|\| busyRef\.current\) return;/, "Save payment");
+  assert.match(close, /if \(!bill \|\| unread \|\| busyRef\.current\) return;/, "Close bill");
   assert.doesNotMatch(save.slice(0, save.indexOf("} catch")), /await load\(true\)/, "every read after the save goes through payFormAgain or loadPaid");
   const view = readFileSync(join(import.meta.dirname, "bill.windows.tsx"), "utf8");
   for (const id of ["pay-save", "close-pay", "close-confirm"]) assert.match(view, new RegExp(`data-help="${id}"[^>]*disabled=\\{[^}]*s\\.unread`), id);

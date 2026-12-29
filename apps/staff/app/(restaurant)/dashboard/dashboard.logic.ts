@@ -3,7 +3,7 @@
 // card this login may not read shows why and never stops the others. Tables, kitchen and app orders stay live (Realtime). Reads only. No JSX.
 "use client";
 import { businessZone, startOfDay } from "@fasolya/services/zone";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
@@ -37,34 +37,41 @@ export function useDashboard() {
   const [latest, setLatest] = useState<Part<LogEntry[]>>({});
   const [now, setNow] = useState(() => Date.now());
 
-  // each card on its own: one that fails keeps its reason, the rest still show
-  const part = useCallback(<T,>(load: () => Promise<T>, set: (p: Part<T>) => void, quiet = false) => {
-    if (!quiet) set({});
+  // each card on its own: one that fails keeps its reason, the rest still show; sequence numbers stop a slow initial read
+  // from overwriting live data or leaving a card stuck loading if a quiet refresh superseded it and failed
+  const asked = useRef<Record<string, number>>({});
+  const hasData = useRef<Record<string, boolean>>({});
+  const part = useCallback(<T,>(key: string, load: () => Promise<T>, set: (p: Part<T>) => void, quiet = false) => {
+    const n = (asked.current[key] = (asked.current[key] ?? 0) + 1);
+    if (!quiet) { hasData.current[key] = false; set({}); }
     // a quiet read that fails keeps the card as it was (the next look reads again): a PC restarting for a moment never
-    // turns every card into an error
-    void withTimeout(load()).then((data) => set({ data })).catch((e) => { if (!quiet) set({ error: errorKey(errorCode(e)) }); });
+    // turns every card into an error; if the card has never loaded yet, the error still surfaces
+    void withTimeout(load()).then(
+      (data) => { if (n === asked.current[key]) { hasData.current[key] = true; set({ data }); } },
+      (e) => { if (n === asked.current[key] && (!quiet || !hasData.current[key])) set({ error: errorKey(errorCode(e)) }); },
+    );
   }, []);
   const loadLive = useCallback((quiet = false) => {
-    part(() => db.bills.floor(), setFloor, quiet);
-    part(() => db.bills.kitchen(), setKitchen, quiet);
-    part(() => db.onlineOrders.listWaiting(), setOrders, quiet);
+    part("floor", () => db.bills.floor(), setFloor, quiet);
+    part("kitchen", () => db.bills.kitchen(), setKitchen, quiet);
+    part("orders", () => db.onlineOrders.listWaiting(), setOrders, quiet);
   }, [db, part]);
   const loadAll = useCallback(() => {
     loadLive();
-    part(() => db.reports.load(today()), setSales);
-    part(() => db.reports.owed(), setOwed);
-    part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: LATEST }), setLatest);
+    part("sales", () => db.reports.load(today()), setSales);
+    part("owed", () => db.reports.owed(), setOwed);
+    part("latest", () => db.logs.list({ from: today(), who: null, table: null, before: null, limit: LATEST }), setLatest);
   }, [db, part, loadLive]);
   useEffect(() => { loadAll(); }, [loadAll]);
   useEffect(() => db.bills.watch(() => loadLive(true)), [db, loadLive]);
-  useEffect(() => db.onlineOrders.watch(() => part(() => db.onlineOrders.listWaiting(), setOrders, true)), [db, part]);
+  useEffect(() => db.onlineOrders.watch(() => part("orders", () => db.onlineOrders.listWaiting(), setOrders, true)), [db, part]);
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(h); }, []);
   // sales, what is owed and the latest changes have no live updates: they refresh by themselves every minute, quietly (the
   // design has no Refresh button)
   const loadSlow = useCallback(() => {
-    part(() => db.reports.load(today()), setSales, true);
-    part(() => db.reports.owed(), setOwed, true);
-    part(() => db.logs.list({ from: today(), who: null, table: null, before: null, limit: LATEST }), setLatest, true);
+    part("sales", () => db.reports.load(today()), setSales, true);
+    part("owed", () => db.reports.owed(), setOwed, true);
+    part("latest", () => db.logs.list({ from: today(), who: null, table: null, before: null, limit: LATEST }), setLatest, true);
   }, [db, part]);
   useEffect(() => { const h = setInterval(loadSlow, 60_000); return () => clearInterval(h); }, [loadSlow]);
 

@@ -8,7 +8,7 @@
 // useServices(); every add and payment carries a request key, so "Try again" never saves it twice. No JSX.
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
 import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import { coverIn, leftToPay, sameCurrencyChange, toBase, type BillDebts, type BillDetail, type BillLine, type BillMoney, type Currency, type DebtPart, type DebtRequest, type Payment, type PaymentMethod,
@@ -72,12 +72,16 @@ export function useBill(t: T, language: string) {
   }, [db, session]);
   const toast = useToast();
   const router = useRouter();
+  const params = useSearchParams();
+  const rawId = params.get("id");
   const [id, setId] = useState<number | null>(null);
   const [bill, setBill] = useState<BillDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [win, setWin] = useState<BillWindow | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const setBusyNow = useCallback((v: boolean) => { busyRef.current = v; setBusy(v); }, []);
   const [problem, setProblem] = useState<string | null>(null);
   // the dish picker
   const [menu, setMenu] = useState<MenuData | null>(null);
@@ -150,21 +154,38 @@ export function useBill(t: T, language: string) {
     setFrozen(keys.current.frozen((w) => w !== "send")); setCartFrozen(keys.current.frozen((w) => w === "send"));
   }, []);
 
-  // the bill's id is in the address (/bill/?id=12); read in the browser, since the staff app is plain files
+  // the bill's id is in the address (/bill/?id=12); follows navigation between bills too (useSearchParams)
+  const prevId = useRef<number | null>(null);
   useEffect(() => {
-    const n = Number(new URLSearchParams(window.location.search).get("id"));
-    if (Number.isInteger(n) && n > 0) setId(n); else setLoadError(errorKey("BILL_MISSING"));
-  }, []);
+    const n = Number(rawId);
+    if (Number.isInteger(n) && n > 0) {
+      if (prevId.current !== null && prevId.current !== n) {
+        setWin(null); setCart([]); setProblem(null); setUnread(false); setDebts(null); setSeatState(null); setTabList([]);
+      }
+      prevId.current = n; setId(n); setLoadError(null);
+    } else {
+      prevId.current = null; setId(null); setBill(null); setLoadError(errorKey("BILL_MISSING"));
+    }
+  }, [rawId]);
   // a payment was saved, but the bill could not be read again since: what is left on screen is old, so the payment and Close
   // windows say so and take no money until it is read. Example: 50,000 left, Sara pays 20,000 and the Wi-Fi drops; the
   // window still said 50,000, Omar paid it, and reservation.paid was 70,000 on a 50,000 bill (2026-12-23)
   const [unread, setUnread] = useState(false);
+  const asked = useRef(0);
+  const hasBill = useRef(false);
   /** Reads the bill; false when it could not be read. */
   const load = useCallback(async (quiet = false): Promise<boolean> => {
     if (id === null) return false;
-    if (!quiet) { setLoadError(null); setBill(null); }
-    try { setBill(await withTimeout(db.bills.bill(id))); setLoadError(null); setUnread(false); return true; }
-    catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); return false; }
+    const n = ++asked.current;
+    if (!quiet) { setLoadError(null); setBill(null); hasBill.current = false; }
+    try {
+      const next = await withTimeout(db.bills.bill(id));
+      if (n !== asked.current) return true;
+      hasBill.current = true; setBill(next); setLoadError(null); setUnread(false); return true;
+    } catch (e) {
+      if (n === asked.current && (!quiet || !hasBill.current)) setLoadError(errorKey(errorCode(e)));
+      return false;
+    }
   }, [db, id]);
   /** The bill read again after a saved payment; false when it could not be. */
   const loadPaid = useCallback(async () => { const ok = await load(true); if (!ok) setUnread(true); return ok; }, [load]);
@@ -172,10 +193,20 @@ export function useBill(t: T, language: string) {
   useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
   // the saved notes ("no onion") a waiter taps under a dish's note (Menu, Notes); none if they cannot be read
   const [savedNotes, setSavedNotes] = useState<string[]>([]);
-  useEffect(() => { void withTimeout(db.settings.notes()).then((n) => setSavedNotes(n.map((x) => x.text)), () => setSavedNotes([])); }, [db]);
-  // the menu beside an open bill, loaded with it (once)
-  const loadMenu = useCallback(() => {
-    void withTimeout(db.menu.load()).then((m) => { setMenu(m); setMenuError(null); }).catch((e) => setMenuError(errorKey(errorCode(e))));
+  const loadSavedNotes = useCallback(() => {
+    void withTimeout(db.settings.notes()).then((n) => setSavedNotes(n.map((x) => x.text)), () => undefined);
+  }, [db]);
+  useEffect(() => { loadSavedNotes(); }, [loadSavedNotes]);
+  // the menu beside an open bill, loaded with it (once) and refreshed quietly on return
+  const menuAsked = useRef(0);
+  const hasMenu = useRef(false);
+  const loadMenu = useCallback((quiet = false) => {
+    const n = ++menuAsked.current;
+    if (!quiet) setMenuError(null);
+    void withTimeout(db.menu.load()).then(
+      (m) => { if (n === menuAsked.current) { hasMenu.current = true; setMenu(m); setMenuError(null); } },
+      (e) => { if (n === menuAsked.current && (!quiet || !hasMenu.current)) setMenuError(errorKey(errorCode(e))); },
+    );
   }, [db]);
   // list or cards (owner, 2026-12-13: "a button which will increase the product card size"): rows by default, which fit
   // about three times as many dishes; the choice is kept on this device
@@ -215,13 +246,15 @@ export function useBill(t: T, language: string) {
     }
     if (w.kind === "money") setNote("");
   }, [win, menu, loadMenu, bill, base, left]);
-  const close = useCallback(() => { keys.current.cancel((w) => w !== "send"); refreeze(); fromSheet.current = false; setWin(null); }, [refreeze]);   // FREEZE RULE: Close cancels the window's frozen try; the cart's Send is cancelled by clearing the cart
+  const finishClose = useCallback(() => { keys.current.cancel((w) => w !== "send"); refreeze(); fromSheet.current = false; setWin(null); }, [refreeze]);
+  const close = useCallback(() => { if (busyRef.current) return; keys.current.cancel((w) => w !== "send"); refreeze(); fromSheet.current = false; setWin(null); }, [refreeze]);   // FREEZE RULE: Close cancels the window's frozen try; stays open while a save runs
   // a key still kept as its window closes belongs to a try left behind; Send has no window: its dishes cleared leave it
   useEffect(() => { if (!win) keys.current.leave((w) => w !== "send"); }, [win]);
   useEffect(() => { if (cart.length === 0) keys.current.leave((w) => w === "send"); }, [cart]);
   // Back to the bill (the phone's sheet) leaves the window as Close does: its frozen try is cancelled, so the sheet is not locked
   // and the window opened again (its fields set afresh) never sends them with the old key (FREEZE RULE)
-  const done = useCallback(() => { keys.current.cancel((w) => w !== "send"); refreeze(); setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, [refreeze]);
+  const finishDone = useCallback(() => { keys.current.cancel((w) => w !== "send"); refreeze(); setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, [refreeze]);
+  const done = useCallback(() => { if (busyRef.current) return; keys.current.cancel((w) => w !== "send"); refreeze(); setWin(fromSheet.current ? { kind: "sheet" } : null); fromSheet.current = false; }, [refreeze]);
   /** A code's words; COST_MISSING names the dishes when the menu shows which ones have no kitchen cost. */
   const words = (code: string, names: string | null) =>
     code === "COST_MISSING" && names ? t("error.COST_MISSING_named", { name: names }) : t(errorKey(code));
@@ -243,26 +276,27 @@ export function useBill(t: T, language: string) {
 
   // ── "Wants bill" and Move (the phone has them here; the Floor's details column on a tablet and a large screen) ──
   const requestBill = useCallback(async () => {
-    if (!bill) return;
-    setBusy(true); setProblem(null);
+    if (!bill || busyRef.current) return;
+    setBusyNow(true); setProblem(null);
     try {
       await withTimeout(db.bills.requestBill(bill.id, !bill.billRequestedAt));
       toast(t(bill.billRequestedAt ? "toast.bill_unasked" : "toast.bill_asked"));
       await load(true);
     } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
-    finally { setBusy(false); }
-  }, [bill, db, toast, t, load]);
+    finally { setBusyNow(false); }
+  }, [bill, db, toast, t, load, setBusyNow]);
   // Print: the bills printer prints the bill again (the receipt once paid; BILL PRINT RULE); it never blocks the bill's own buttons
   const [printing, setPrinting] = useState(false);
+  const printingRef = useRef(false);
   const printBill = useCallback(async () => {
-    if (!bill || printing) return;
-    setPrinting(true);
+    if (!bill || printingRef.current) return;
+    printingRef.current = true; setPrinting(true);
     try {
       const kind = await withTimeout(db.bills.printBill(bill.id));
       toast(t(kind === "receipt" ? "toast.receipt_printing" : "toast.bill_printing"));
     } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
-    finally { setPrinting(false); }
-  }, [bill, printing, db, toast, t]);
+    finally { printingRef.current = false; setPrinting(false); }
+  }, [bill, db, toast, t]);
   // the free tables are read when the Move window opens, so they are the floor as it is now
   useEffect(() => {
     if (win?.kind !== "move") return;
@@ -274,17 +308,17 @@ export function useBill(t: T, language: string) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening of the window
   }, [win?.kind, db]);
   const moveTo = useCallback(async (place: Place) => {
-    if (!bill) return;
-    setBusy(true); setProblem(null);
+    if (!bill || busyRef.current) return;
+    setBusyNow(true); setProblem(null);
     try {
       await withTimeout(db.bills.moveBill(bill.id, place.id));
       toast(t("toast.moved", { n: place.label ? `${place.number} ${place.label}` : place.number }));
-      done();
+      finishDone();
       await load(true);
     } catch (e) { fail(e); }
-    finally { setBusy(false); }
+    finally { setBusyNow(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fail only sets the problem
-  }, [bill, db, toast, t, done, load]);
+  }, [bill, db, toast, t, finishDone, load, setBusyNow]);
 
   // ── the dish picker and Send ──
   const products = useMemo(() => {
@@ -309,9 +343,9 @@ export function useBill(t: T, language: string) {
   }, []);
   const cartTotal = useMemo(() => roundMoney(cart.reduce((s, l) => s + (menu?.products.find((p) => p.id === l.idProduct)?.price ?? 0) * l.quantity, 0)), [cart, menu]);
   const send = useCallback(async () => {
-    if (!bill) return;
+    if (!bill || busyRef.current) return;
     if (cart.length === 0) return setProblem("CART_EMPTY");
-    setBusy(true); setProblem(null);
+    setBusyNow(true); setProblem(null);
     const again = keys.current.left("send");
     try {
       await withTimeout(db.bills.send(keyFor("send"), bill.id, cart.map((l) => ({ idProduct: l.idProduct, quantity: l.quantity, note: l.note }))));
@@ -328,19 +362,19 @@ export function useBill(t: T, language: string) {
       // Send sits on the page (beside the menu, or the phone's bar), where no window shows the problem: a red toast does,
       // as the Floor's do. Before: the database refused (COST_MISSING) and the button did nothing at all (2026-12-07)
       if (win?.kind !== "sheet") toast(words(errorCode(e), names || null), "danger");
-    } finally { setBusy(false); }
-  }, [bill, cart, db, toast, t, load, win, menu, language, refreeze]);
+    } finally { setBusyNow(false); }
+  }, [bill, cart, db, toast, t, load, win, menu, language, refreeze, setBusyNow]);
 
   // ── one item: cancel it, put back in stock or wasted ──
   const cancelLine = useCallback(async (wasted: boolean) => {
-    if (win?.kind !== "line") return;
-    setBusy(true); setProblem(null);
+    if (win?.kind !== "line" || busyRef.current) return;
+    setBusyNow(true); setProblem(null);
     const what = `line:${win.line.id}`;   // one key per line: "Try again" gets the first result, not "cancelled on another device"
     try {
       await withTimeout(db.bills.cancelLine(keyFor(what), win.line.id, wasted));
-      keys.current.delete(what); toast(t(wasted ? "toast.wasted" : "toast.cancelled")); done(); await load(true);
-    } catch (e) { fail(e, what); } finally { setBusy(false); }
-  }, [win, db, toast, t, load]);
+      keys.current.delete(what); refreeze(); toast(t(wasted ? "toast.wasted" : "toast.cancelled")); finishDone(); await load(true);
+    } catch (e) { fail(e, what); } finally { setBusyNow(false); }
+  }, [win, db, toast, t, load, refreeze, finishDone, setBusyNow]);
 
   // ── the discount ──
   // a percent is read like an amount (MONEY IS A NUMBER RULE): 12.5 is 12.5%, at most 3 decimals; above 100 is PERCENT_INVALID
@@ -353,23 +387,23 @@ export function useBill(t: T, language: string) {
     return Math.max(0, roundMoney(bill.total - off));
   }, [bill, discount]);
   const saveDiscount = useCallback(async () => {
-    if (!bill) return;
+    if (!bill || busyRef.current) return;
     const value = discountValue();
     if (value === null || value <= 0) return setProblem("AMOUNT_REQUIRED");
     if (discount.type === "percent" && value > 100) return setProblem("PERCENT_INVALID");
-    setBusy(true); setProblem(null);
+    setBusyNow(true); setProblem(null);
     // a discount set now is a new one to remove: the key of an earlier Remove whose reply was lost is forgotten, else removing
     // this one would answer that first result and leave it on the bill (as the Supplier page does)
-    try { await withTimeout(db.bills.setDiscount(bill.id, { type: discount.type, value })); keys.current.delete(`discount-off:${bill.id}`); toast(t("toast.discount")); done(); await load(true); }
-    catch (e) { fail(e); } finally { setBusy(false); }
-  }, [bill, discount, db, toast, t, load]);
+    try { await withTimeout(db.bills.setDiscount(bill.id, { type: discount.type, value })); keys.current.delete(`discount-off:${bill.id}`); refreeze(); toast(t("toast.discount")); finishDone(); await load(true); }
+    catch (e) { fail(e); } finally { setBusyNow(false); }
+  }, [bill, discount, db, toast, t, load, refreeze, finishDone, setBusyNow]);
   const removeDiscount = useCallback(async () => {
-    if (!bill) return;
-    setBusy(true); setProblem(null);
+    if (!bill || busyRef.current) return;
+    setBusyNow(true); setProblem(null);
     const what = `discount-off:${bill.id}`;   // "Try again" gets the first result, not "this bill has no discount"
-    try { await withTimeout(db.bills.removeDiscount(keyFor(what), bill.id)); keys.current.delete(what); toast(t("toast.discount_removed")); done(); await load(true); }
-    catch (e) { fail(e, what); } finally { setBusy(false); }
-  }, [bill, db, toast, t, load]);
+    try { await withTimeout(db.bills.removeDiscount(keyFor(what), bill.id)); keys.current.delete(what); refreeze(); toast(t("toast.discount_removed")); finishDone(); await load(true); }
+    catch (e) { fail(e, what); } finally { setBusyNow(false); }
+  }, [bill, db, toast, t, load, refreeze, finishDone, setBusyNow]);
 
   // ── closing: what the debt and the write-off take, and what is still to settle: Close only at exactly 0 (the database
   // refuses anything else, BILL_UNPAID). Example: 15,000 left, 10,000 on Omar's debt and 5,000 written off. ──
@@ -471,15 +505,15 @@ export function useBill(t: T, language: string) {
   };
   /** Try again beside "Payment saved, but the bill could not be refreshed": the bill as it is now, and its new amount. */
   const readAgain = async () => {
-    if (!bill) return;
-    setBusy(true);
-    try { await payFormAgain(bill.id); } finally { setBusy(false); }
+    if (!bill || busyRef.current) return;
+    setBusyNow(true);
+    try { await payFormAgain(bill.id); } finally { setBusyNow(false); }
   };
   const savePayment = useCallback(async () => {
-    if (!bill || unread) return;
+    if (!bill || unread || busyRef.current) return;
     const p = payment();
     if (typeof p === "string") return setProblem(p);
-    setBusy(true); setProblem(null);
+    setBusyNow(true); setProblem(null);
     const again = keys.current.left("pay");
     try {
       await withTimeout(db.bills.pay(keyFor("pay"), bill.id, p));
@@ -488,7 +522,7 @@ export function useBill(t: T, language: string) {
       if (again) { setProblem("SAVED_WITH_EARLIER"); await loadPaid(); return; }
       toast(t("toast.paid"));
       if (win?.kind === "close") await payFormAgain(bill.id);
-      else { done(); if (!(await loadPaid())) toast(t("pay.unread"), "danger"); }   // the window is closed: said on the page
+      else { finishDone(); if (!(await loadPaid())) toast(t("pay.unread"), "danger"); }   // the window is closed: said on the page
     } catch (e) {
       fail(e, "pay");
       // another tablet paid meanwhile: empty the typed amount and change choice, then show the bill as it is now so a
@@ -497,20 +531,20 @@ export function useBill(t: T, language: string) {
         setPayAuto(false); setPay((f) => ({ ...f, amount: "" })); setExtraWay(null); setBack("");
         await load(true).catch(() => undefined);
       }
-    } finally { setBusy(false); }
-  }, [bill, unread, win, pay, change, changeCur, extraWay, back, debtAmount, writeOffAmount, db, toast, t, load, loadPaid]);
+    } finally { setBusyNow(false); }
+  }, [bill, unread, win, pay, change, changeCur, extraWay, back, debtAmount, writeOffAmount, db, toast, t, load, loadPaid, refreeze, finishDone, setBusyNow]);
 
   // ── one money row: cancel it (a reversal row; the original stays) ──
   const cancelMoney = useCallback(async () => {
-    if (win?.kind !== "money") return;
-    setBusy(true); setProblem(null);
+    if (win?.kind !== "money" || busyRef.current) return;
+    setBusyNow(true); setProblem(null);
     const what = `cancel:${win.money.id}`;   // one key per row: "Try again" gets the first result, not "Already cancelled"
     try {
       await withTimeout(db.bills.cancelMoney(keyFor(what), win.money.id, note.trim()));
-      keys.current.delete(what); toast(t("toast.money_cancelled")); done(); await load(true);
+      keys.current.delete(what); refreeze(); toast(t("toast.money_cancelled")); finishDone(); await load(true);
     }
-    catch (e) { fail(e, what); } finally { setBusy(false); }
-  }, [win, note, db, toast, t, load]);
+    catch (e) { fail(e, what); } finally { setBusyNow(false); }
+  }, [win, note, db, toast, t, load, refreeze, finishDone, setBusyNow]);
 
   // ── closing the bill ──
   const loadDebts = useCallback(async () => {
@@ -540,24 +574,26 @@ export function useBill(t: T, language: string) {
   /** Asks the chosen guest to confirm the debt typed; their phone asks them, and the bill waits for the answer. Each guest is
    *  asked their own part (SEVERAL ON THE TAB RULE): the amount is cleared for the next one. */
   const askDebt = useCallback(async () => {
+    if (busyRef.current) return;
     if (seat === null) return setProblem("CUSTOMER_REQUIRED");
     if (typedDebt <= 0) return setProblem("AMOUNT_REQUIRED");
-    setBusy(true); setProblem(null);
+    setBusyNow(true); setProblem(null);
     try { await withTimeout(db.bills.askDebt(seat, typedDebt)); toast(t("toast.debt_asked")); setDebt(""); }
     catch (e) { setProblem(errorCode(e)); }
-    finally { await loadDebts(); setBusy(false); }
-  }, [seat, typedDebt, db, toast, t, loadDebts]);
+    finally { await loadDebts(); setBusyNow(false); }
+  }, [seat, typedDebt, db, toast, t, loadDebts, setBusyNow]);
   /** Puts the customer chosen on the tab with the amount typed, so the next person can be chosen (SEVERAL ON THE TAB RULE). A
    *  new customer is saved first, outside the close: if the close is then refused, they are on the list already. Choosing
    *  them again takes them off the list, to change their part. */
   const addToTab = useCallback(async () => {
+    if (busyRef.current) return;
     if (customer === null) return setProblem("CUSTOMER_REQUIRED");
     if (typedDebt <= 0) return setProblem("AMOUNT_REQUIRED");
     const name = newCustomer.name.trim();
     if (customer === "new" && !name) return setProblem("NAME_REQUIRED");
     // CUSTOMER NAME RULE: a name already in the list (capitals ignored) is that customer; the database refuses it too
     if (customer === "new" && (customers ?? []).some((c) => c.name.trim().toLowerCase() === name.toLowerCase())) return setProblem("CUSTOMER_NAME_TAKEN");
-    setBusy(true); setProblem(null);
+    setBusyNow(true); setProblem(null);
     try {
       const id = customer === "new" ? await withTimeout(db.customers.findOrAdd(name, newCustomer.phone.trim() || null)) : customer;
       if (customer === "new") void withTimeout(db.customers.list()).then(setCustomers).catch(() => {});
@@ -565,13 +601,14 @@ export function useBill(t: T, language: string) {
       setTabList((l) => [...l.filter((c) => c.idCustomer !== id), { idCustomer: id, name: shown, amount: typedDebt }]);
       setCustomer(null); setDebt(""); setNewCustomer({ name: "", phone: "" }); setCustomerSearch("");
     } catch (e) { setProblem(errorCode(e)); }
-    finally { setBusy(false); }
-  }, [customer, typedDebt, newCustomer, customers, db]);
+    finally { setBusyNow(false); }
+  }, [customer, typedDebt, newCustomer, customers, db, setBusyNow]);
   const removeFromTab = useCallback((id: number) => { setTabList((l) => l.filter((c) => c.idCustomer !== id)); setProblem(null); }, []);
   /** Takes a request back (waiting, confirmed or denied) while the bill is open, so the guest can be asked again. */
   const removeDebt = useCallback(async (id: number) => {
+    if (busyRef.current) return;
     const joinId = debts?.requests.find((r) => r.id === id)?.idJoin ?? null;
-    setBusy(true); setProblem(null);
+    setBusyNow(true); setProblem(null);
     try {
       await withTimeout(db.bills.removeDebt(id));
       if (joinId !== null) {
@@ -581,15 +618,15 @@ export function useBill(t: T, language: string) {
       toast(t("toast.debt_removed"));
     }
     catch (e) { setProblem(errorCode(e)); }
-    finally { await loadDebts(); setBusy(false); }
-  }, [debts, db, toast, t, loadDebts]);
+    finally { await loadDebts(); setBusyNow(false); }
+  }, [debts, db, toast, t, loadDebts, setBusyNow]);
   const shownCustomers = useMemo(() => {
     const q = customerSearch.trim().toLowerCase();
     return (customers ?? []).filter((c) => c.isActive && (!q || c.name.toLowerCase().includes(q) || (c.phone ?? "").includes(q))).slice(0, 50);
   }, [customers, customerSearch]);
   const overpaid = bill ? Math.max(0, bill.paid - bill.finalTotal) : 0;   // goes back at closing, by refundMethod
   const closeBill = useCallback(async () => {
-    if (!bill || unread) return;
+    if (!bill || unread || busyRef.current) return;
     setProblem(null);
     // a payment typed and not saved yet that covers what is left is saved by Close itself, then the bill closes: one tap
     // for the usual "the table pays it all" (owner, 2026-12-07). One that covers only part must be saved first, so the
@@ -611,7 +648,7 @@ export function useBill(t: T, language: string) {
     const typed = newCustomer.name.trim().toLowerCase();
     if (typedCounts > 0 && customer === "new" && (customers ?? []).some((c) => c.name.trim().toLowerCase() === typed)) return setProblem("CUSTOMER_NAME_TAKEN");
     if (writeOffAmount > 0 && !note.trim()) return setProblem("NOTE_REQUIRED");
-    setBusy(true);
+    setBusyNow(true);
     let inCloseRpc = false;
     try {
       // the payment alone settles it: close_bill takes it in the same transaction, so a refused close saves nothing
@@ -649,11 +686,11 @@ export function useBill(t: T, language: string) {
       }
       inCloseRpc = true;
       const handed = await withTimeout(db.bills.close(keyFor("close"), bill.id, settle));
-      keys.current.delete("close");
+      keys.current.delete("close"); refreeze();
       // the extra given back: the database says exactly how much, in the currency chosen (REFUND CURRENCY RULE)
       const code = handed && bill.currencies.find((c) => c.id === handed.idCurrency)?.code;
       toast(handed && code ? `${t("toast.closed")}. ${t("toast.hand_over", { n: formatMoney(handed.amount, code, language as Language) })}` : t("toast.closed"));
-      close(); router.push("/floor/");
+      finishClose(); router.push("/floor/");
     } catch (e) {
       fail(e, keys.current.has("pay") ? "pay" : "close");
       // another tablet paid meanwhile: empty the typed amount and change choice, then show the bill as it is now so a
@@ -678,10 +715,10 @@ export function useBill(t: T, language: string) {
           }
         }
       }
-    } finally { setBusy(false); }
+    } finally { setBusyNow(false); }
   }, [bill, unread, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, changeCur, load, debtAmount, writeOffAmount, refundMethod, refundCurrency, language, note, customer, customers, newCustomer, seat, seatNames, requestOf,
     guestRequests, tabList, typedCounts, left,
-    loadDebts, db, toast, t, router]);
+    loadDebts, db, toast, t, router, refreeze, finishClose, setBusyNow]);
 
   // the table's join link, for its QR: only an open bill at a table; a takeaway has nobody seated to join
   // (HOW A CUSTOMER JOINS A BILL). Example: the waiter shows it at table 5, and Sara scans it to order from her phone.
@@ -689,13 +726,21 @@ export function useBill(t: T, language: string) {
     ? linkToJoin(session.business.slug, bill.id, bill.joinToken) : null;
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void load(true); });
+  useOnReturn(() => {
+    void load(true);
+    if (billOpen) loadMenu(true);
+    loadSavedNotes();
+    if (closing && way === "debt") {
+      void loadDebts();
+      void withTimeout(db.customers.list()).then(setCustomers).catch(() => undefined);
+    } else setCustomers(null);
+  });
   return {
     problemText: (code: string) => words(code, noCost),
     id, bill, joinLink, loading: bill === null && loadError === null, loadError, retry: () => void load(), base, left, currencyOf,
     win, origin, open, close, done, fromSheet: fromSheet.current, busy, problem, frozen, cartFrozen, clearCart,
     view, setView, viewed, viewedUrls,
-    menu, menuError, retryMenu: loadMenu, section, setSection, search, setSearch, products, cart, addToCart, setCartNote, savedNotes, cartTotal, send,
+    menu, menuError, retryMenu: () => loadMenu(false), section, setSection, search, setSearch, products, cart, addToCart, setCartNote, savedNotes, cartTotal, send,
     cancelLine,
     discount, setDiscountForm: (k: "type" | "value", v: string) => { setDiscountForm((d) => ({ ...d, [k]: v })); setProblem(null); },
     discountPreview, saveDiscount, removeDiscount,

@@ -110,7 +110,8 @@ export function usePaper(products: StockProduct[] | null, sections: MenuSection[
     const typed = search.trim();
     const code = pending ?? (looksLikeCode(typed) && !byCode(typed) ? typed : null);
     const key = next.current++;
-    setLines((ls) => [...ls, { key, idProduct: null, name: code === typed ? "" : typed, idMenu: lastSection.current ?? sections?.[0]?.id ?? null,
+    const keptSection = lastSection.current !== null && sections?.some((s) => s.id === lastSection.current) ? lastSection.current : null;
+    setLines((ls) => [...ls, { key, idProduct: null, name: code === typed ? "" : typed, idMenu: keptSection ?? sections?.[0]?.id ?? null,
       unit: "piece", quantity: "", total: "", expiry: "", barcode: code ?? "", savedCode: null }]);
     setSearchNow(""); setPending(null); setBadLine(null); say(null);
   }, [search, pending, byCode, sections, say]);

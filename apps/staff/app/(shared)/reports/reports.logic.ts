@@ -36,15 +36,17 @@ export function useReports(t: T) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "month", descending: true });   // newest first, its arrow from the first load
   const asked = useRef(0);
+  const hasPage = useRef(false);
 
   // only the newest period tapped may answer: a slow Today, tapped just before 7 days, never shows under "7 days"
   const periodAsked = useRef(0);
+  const hasData = useRef(false);
   // quiet: read again with the figures kept on screen until the new ones come (on-return.ts); a failed quiet read keeps them
   const load = useCallback(async (quiet = false) => {
     const n = ++periodAsked.current;
-    if (!quiet) { setLoadError(null); setData(null); }
-    try { const d = await withTimeout(db.reports.load(periodStart(period))); if (n === periodAsked.current) { setData(d); setLoadError(null); } }
-    catch (e) { if (n === periodAsked.current && !quiet) setLoadError(errorKey(errorCode(e))); }
+    if (!quiet) { setLoadError(null); setData(null); hasData.current = false; }
+    try { const d = await withTimeout(db.reports.load(periodStart(period))); if (n === periodAsked.current) { setData(d); hasData.current = true; setLoadError(null); } }
+    catch (e) { if (n === periodAsked.current && (!quiet || !hasData.current)) setLoadError(errorKey(errorCode(e))); }
   }, [db, period]);
   useEffect(() => { void load(); }, [load]);
 
@@ -53,7 +55,7 @@ export function useReports(t: T) {
   // quiet: as many months as the screen holds, read again in place
   const loadMonths = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    if (!quiet) { setPageError(null); setMoreError(null); setPage(null); }
+    if (!quiet) { setPageError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
     try {
       // months have no id to join on (one row per month): the next pages are added as they come, as `more` does
       let p = await ask(0);
@@ -63,9 +65,9 @@ export function useReports(t: T) {
         if (next.rows.length === 0) break;
         p = { ...next, rows: [...p.rows, ...next.rows] };
       }
-      if (n === asked.current) { setPage(p); setPageError(null); }
+      if (n === asked.current) { hasPage.current = true; setPage(p); setPageError(null); }
     }
-    catch (e) { if (n === asked.current && !quiet) setPageError(errorKey(errorCode(e))); }
+    catch (e) { if (n === asked.current && (!quiet || !hasPage.current)) setPageError(errorKey(errorCode(e))); }
   }, [ask, page?.rows.length]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new sort starts again from the top
   useEffect(() => { void loadMonths(); }, [ask]);
@@ -77,7 +79,7 @@ export function useReports(t: T) {
       const next = await ask(page.rows.length);
       if (n === asked.current) setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows] });
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
+    finally { if (n === asked.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
   const months = useMemo(() => page?.rows ?? [], [page]);
 

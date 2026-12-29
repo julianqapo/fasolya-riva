@@ -16,7 +16,7 @@ import { amountText, parseAmount, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { usePhotos } from "./menu.photos.ts";
 import { newRequestKey } from "@fasolya/services/request-key";
-import { joinPage } from "@fasolya/ui/table-pages";
+import { joinPage, keepJoined } from "@fasolya/ui/table-pages";
 import { menuHelp } from "./menu.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
@@ -57,21 +57,28 @@ export function useMenu(t: T, language: Language) {
   const [search, setSearch] = useState("");   // the search once typing pauses
   const [picked, setPicked] = useState<number | null>(null);   // the product in the detail column
   const asked = useRef(0);
+  const hasPage = useRef(false);
+  const sectionsAsked = useRef(0);
+  const hasSections = useRef(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sectionId, setSectionId] = useState<number | null>(null);
   /** The filter: everything, only what can be sold now, or only what cannot (owner, 2026-12-13). */
   const [sale, setSale] = useState<"all" | "on" | "off">("all");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<number | "new" | null>(null);   // the product open in the form
+  const [editingSnap, setEditingSnap] = useState<MenuProduct | null>(null);
   const [form, setForm] = useState<ProductForm>(blank(null));
   const [busy, setBusy] = useState(false);                                // one tap = one request
+  const busyRef = useRef(false);
+  const setBusyNow = useCallback((v: boolean) => { busyRef.current = v; setBusy(v); }, []);
   const [problem, setProblem] = useState<string | null>(null);
   const [switching, setSwitching] = useState<Set<number>>(new Set());    // "sold now" switches waiting for an answer
+  const switchingRef = useRef<Set<number>>(new Set());
   /** The Sections window (owner, 2026-12-13: one place to add, rename or remove a section): where it grew from, or false when shut. */
   const [sectionsFrom, setSectionsFrom] = useState<DOMRect | null | false>(false);
   const [sectionForm, setSectionForm] = useState<{ id: number | null; name: LocalText; from: DOMRect | null } | null>(null);
   const [sectionProblem, setSectionProblem] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<{ kind: "product" | "section"; id: number; from: DOMRect | null } | null>(null);
+  const [removing, setRemoving] = useState<({ kind: "product"; id: number; product: MenuProduct; from: DOMRect | null } | { kind: "section"; id: number; section: MenuSection; from: DOMRect | null }) | null>(null);
   const [removeProblem, setRemoveProblem] = useState<string | null>(null);
   // REQUEST KEY RULE: one key per "add" tap, kept in memory until it is saved, also when its window is reopened; "Try
   // again" sends the same one, so nothing is added twice.
@@ -125,15 +132,18 @@ export function useMenu(t: T, language: Language) {
   }, [menuLink, session, toast, t]);
 
   const load = useCallback(async (quiet = false) => {
-    if (!quiet) { setLoadError(null); setData(null); }
+    const n = ++sectionsAsked.current;
+    if (!quiet) { setLoadError(null); setData(null); hasSections.current = false; }
     try {
       const next = await withTimeout(db.menu.sections());
+      if (n !== sectionsAsked.current) return null;
+      hasSections.current = true;
       setData(next);
       setLoadError(null);
       setSectionId((id) => (id !== null && next.sections.some((s) => s.id === id) ? id : null));   // All, as designed
       return next;
     } catch (e) {
-      if (!quiet) setLoadError(errorKey(errorCode(e)));   // a failed quiet refresh keeps the menu on screen
+      if (n === sectionsAsked.current && (!quiet || !hasSections.current)) setLoadError(errorKey(errorCode(e)));   // a failed quiet refresh keeps the menu on screen
       return null;
     }
   }, [db]);
@@ -148,18 +158,19 @@ export function useMenu(t: T, language: Language) {
   const loadPage = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another section, search or sort: its placeholders until its own dishes come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setPageError(null); setMoreError(null); setPage(null); }
+    if (!quiet) { setPageError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
-      const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
+      const want = quiet ? Math.max(had, p.rows.length) : p.rows.length;
       while (p.rows.length < Math.min(want, p.total)) {
         const next = await ask(p.rows.length);
         if (next.rows.length === 0) break;
         p = joinPage(p.rows, next);
       }
-      if (n === asked.current) { setPage(p); setPageError(null); }
+      if (n === asked.current) { hasPage.current = true; setPage((prev) => (quiet ? keepJoined(p, prev?.rows ?? [], had) : p)); setPageError(null); }
       return p;
-    } catch (e) { if (n === asked.current && !quiet) { setPage(null); setPageError(errorKey(errorCode(e))); } return null; }
+    } catch (e) { if (n === asked.current && (!quiet || !hasPage.current)) { setPage(null); setPageError(errorKey(errorCode(e))); } return null; }
   }, [ask, page?.rows.length]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new section, search, sort, language or filter starts again from the top
   useEffect(() => { void loadPage(); }, [ask]);
@@ -172,12 +183,12 @@ export function useMenu(t: T, language: Language) {
       if (n !== asked.current) return;
       setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
+    finally { if (n === asked.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
   const products = useMemo(() => page?.rows ?? [], [page]);
   // the detail column: the product tapped, else the first one (large screen, tablet)
   const shown = products.find((p) => p.id === picked) ?? products[0] ?? null;
-  const current = typeof editing === "number" ? products.find((p) => p.id === editing) ?? null : null;
+  const current = typeof editing === "number" ? products.find((p) => p.id === editing) ?? (editingSnap?.id === editing ? editingSnap : null) : null;
   const name = (n: LocalText) => pickText(n, language);
 
   const photos = usePhotos(t, shown?.id ?? null, shown ? name(shown.name) : "");
@@ -186,16 +197,18 @@ export function useMenu(t: T, language: Language) {
 
   const openProduct = useCallback((p: MenuProduct) => {
     setEditing(p.id);
+    setEditingSnap(p);
     setProblem(null);
     setForm({ idMenu: p.idMenu, name: { ...p.name }, description: { ...(p.description ?? {}) }, unit: p.unit, isPrepared: p.isPrepared, isActive: p.isActive,
       price: p.price === null ? "" : amountText(p.price), cost: p.cost === null ? "" : amountText(p.cost), barcode: p.barcode ?? "" });
   }, []);
   const newProduct = useCallback(() => {
     setEditing("new");
+    setEditingSnap(null);
     setProblem(null);
     setForm(blank(sectionId ?? data?.sections[0]?.id ?? null));
   }, [sectionId, data]);
-  const closeProduct = useCallback(() => { setEditing(null); setProblem(null); }, []);
+  const closeProduct = useCallback(() => { if (busyRef.current) return; setEditing(null); setEditingSnap(null); setProblem(null); }, []);
   const setField = useCallback(<K extends keyof ProductForm>(key: K, value: ProductForm[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
     setProblem(null);
@@ -204,8 +217,9 @@ export function useMenu(t: T, language: Language) {
   const setDescription = useCallback((lang: keyof LocalText, value: string) => { setForm((f) => ({ ...f, description: { ...f.description, [lang]: value } })); setProblem(null); }, []);
 
   // saves the form: the product, then its price, then its cost; a step that fails keeps everything typed, and "Save"
-  // again finishes the rest (the add itself is not repeated: its request key)
+  // again finishes the rest (once addProduct succeeds, the form switches to that product so the next Save only finishes the rest)
   const save = useCallback(async () => {
+    if (busyRef.current) return;
     const f = form;
     if (!hasName(f.name)) return setProblem("NAME_REQUIRED");
     if (f.idMenu === null) return setProblem("SECTION_REQUIRED");
@@ -214,32 +228,52 @@ export function useMenu(t: T, language: Language) {
     if (current?.price != null && price === null) return setProblem("PRICE_KEEP");
     const cost = f.isPrepared && f.cost.trim() ? parseAmount(f.cost) : null;
     if (f.isPrepared && f.cost.trim() && cost === null) return setProblem("COST_INVALID");
-    setBusy(true);
+    setBusyNow(true);
     setProblem(null);
     try {
       const input = { idMenu: f.idMenu, name: f.name, unit: f.unit, isPrepared: f.isPrepared };
       let id: number;
+      let base: Pick<MenuProduct, "price" | "cost" | "description" | "barcode"> | null = current;
       if (editing === "new") {
         productKey.current ??= newRequestKey();
         id = await withTimeout(db.menu.addProduct(productKey.current, { idMenu: input.idMenu, name: input.name, unit: input.unit }));
-        if (!f.isActive) await withTimeout(db.menu.updateProduct(id, { ...input, isActive: false }));
+        if (editing === "new") productKey.current = null;
+        // step 1 saved: move the form onto the created product right away so a failed step 2 never re-runs addProduct
+        const created: MenuProduct = { id, idMenu: input.idMenu, name: { ...input.name }, description: null, unit: input.unit,
+          isPrepared: input.isPrepared, isActive: true, price: null, cost: null, barcode: null, onSale: false, stock: 0, locked: false };
+        setEditing(id); setEditingSnap(created); setPicked(id);
+        base = created;
+        if (!f.isActive) {
+          await withTimeout(db.menu.updateProduct(id, { ...input, isActive: false }));
+          setEditingSnap((s) => s && { ...s, isActive: false });
+        }
       } else {
         id = editing as number;
-        const was = current!;
-        const changed = was.idMenu !== f.idMenu || was.unit !== f.unit || was.isPrepared !== f.isPrepared || was.isActive !== f.isActive
+        const was = current;
+        const changed = !was || was.idMenu !== f.idMenu || was.unit !== f.unit || was.isPrepared !== f.isPrepared || was.isActive !== f.isActive
           || JSON.stringify(was.name) !== JSON.stringify(f.name);
         if (changed) await withTimeout(db.menu.updateProduct(id, { ...input, isActive: f.isActive }));
       }
-      if (price !== null && price !== (editing === "new" ? null : current?.price)) await withTimeout(db.menu.setPrice(id, price));
-      if (cost !== null && cost !== (editing === "new" ? null : current?.cost)) await withTimeout(db.menu.setCost(id, cost));
+      if (price !== null && price !== base?.price) {
+        await withTimeout(db.menu.setPrice(id, price));
+        setEditingSnap((s) => s && { ...s, price });
+      }
+      if (cost !== null && cost !== base?.cost) {
+        await withTimeout(db.menu.setCost(id, cost));
+        setEditingSnap((s) => s && { ...s, cost });
+      }
       // the line under the name in the customer app: sent only when it changed; empty languages are left out, none clears it
       const description = cleanText(f.description);
-      if (JSON.stringify(description) !== JSON.stringify(cleanText(editing === "new" ? {} : (current?.description ?? {}))))
+      if (JSON.stringify(description) !== JSON.stringify(cleanText(base?.description ?? {}))) {
         await withTimeout(db.menu.setDescription(id, Object.keys(description).length ? description : null));
+        setEditingSnap((s) => s && { ...s, description: Object.keys(description).length ? description : null });
+      }
       // the code on its box (bought products only): sent only when it changed, so a wrong one saved from a paper is corrected
       const code = f.isPrepared ? "" : f.barcode.trim();
-      if (code !== (editing === "new" ? "" : (current?.barcode ?? ""))) await withTimeout(db.menu.setBarcode(id, code || null));
-      if (editing === "new") productKey.current = null;
+      if (code !== (base?.barcode ?? "")) {
+        await withTimeout(db.menu.setBarcode(id, code || null));
+        setEditingSnap((s) => s && { ...s, barcode: code || null });
+      }
       toast(t(editing === "new" ? "toast.added" : "toast.saved", { name: name(f.name) }));
       // the form now shows what was saved, as the database holds it ("٦٠٠٠" typed reads back as 6000)
       const saved = (await loadPage(true))?.rows.find((p) => p.id === id);
@@ -249,26 +283,33 @@ export function useMenu(t: T, language: Language) {
       const code = errorCode(e);
       setProblem(code);
       if (code === "REQUEST_KEY_REUSED") productKey.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
-      void load(true);   // a lost reply may have been saved, or it was removed on another device: show the menu as it is now
+      void load(true); void loadPage(true);   // a lost reply or step 1 may have been saved: show the menu as it is now
     } finally {
-      setBusy(false);
+      setBusyNow(false);
     }
-  }, [form, current, editing, db, toast, t, load, loadPage, language, openProduct]);   // name() reads language
+  }, [form, current, editing, db, toast, t, load, loadPage, language, openProduct, setBusyNow]);   // name() reads language
 
   // the "sold now" switch in the list: one tap turns the product on or off at once (sold out for today)
   const toggleActive = useCallback(async (p: MenuProduct) => {
-    setSwitching((s) => new Set(s).add(p.id));
+    if (switchingRef.current.has(p.id)) return;
+    switchingRef.current.add(p.id);
+    setSwitching(new Set(switchingRef.current));
     try {
       await withTimeout(db.menu.updateProduct(p.id, { idMenu: p.idMenu, name: p.name, unit: p.unit, isPrepared: p.isPrepared, isActive: !p.isActive }));
       setPage((d) => d && { ...d, rows: d.rows.map((x) => (x.id === p.id ? { ...x, isActive: !p.isActive, onSale: !p.isActive && x.reasons.length === 0 } : x)) });
-      if (editing === p.id) setForm((f) => ({ ...f, isActive: !p.isActive }));
+      if (editing === p.id) {
+        setForm((f) => ({ ...f, isActive: !p.isActive }));
+        setEditingSnap((s) => s && { ...s, isActive: !p.isActive });
+      }
       toast(t(p.isActive ? "toast.sold_out" : "toast.on_sale", { name: name(p.name) }));
+      if (sale !== "all") await loadPage(true);
     } catch (e) {
       toast(t(errorKey(errorCode(e))), "danger");
     } finally {
-      setSwitching((s) => { const n = new Set(s); n.delete(p.id); return n; });
+      switchingRef.current.delete(p.id);
+      setSwitching(new Set(switchingRef.current));
     }
-  }, [db, editing, toast, t, language]);   // name() reads language
+  }, [db, editing, toast, t, language, sale, loadPage]);   // name() reads language
 
   const openSection = useCallback((s: MenuSection | null, from: DOMRect | null) => {
     setSectionProblem(null);
@@ -280,9 +321,9 @@ export function useMenu(t: T, language: Language) {
   }, []);
   const saveSection = useCallback(async () => {
     const f = sectionForm;
-    if (!f) return;
+    if (!f || busyRef.current) return;
     if (!hasName(f.name)) return setSectionProblem("NAME_REQUIRED");
-    setBusy(true);
+    setBusyNow(true);
     setSectionProblem(null);
     try {
       let id = f.id;
@@ -304,27 +345,34 @@ export function useMenu(t: T, language: Language) {
       if (code === "REQUEST_KEY_REUSED") sectionKey.current = null;   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
       void load(true);   // a lost reply may have been saved, or it was removed on another device: show the menu as it is now
     } finally {
-      setBusy(false);
+      setBusyNow(false);
     }
-  }, [sectionForm, db, toast, t, load, language]);   // name() reads language
+  }, [sectionForm, db, toast, t, load, language, setBusyNow]);   // name() reads language
 
   const askRemove = useCallback((kind: "product" | "section", id: number, from: DOMRect | null) => {
     setRemoveProblem(null);
-    setRemoving({ kind, id, from });
-  }, []);
-  const removingName = removing
-    ? name((removing.kind === "product" ? products : data?.sections)?.find((x) => x.id === removing.id)?.name ?? {}) : "";
+    if (kind === "product") {
+      const product = products.find((p) => p.id === id) ?? (editingSnap?.id === id ? editingSnap : null);
+      if (!product) return;
+      setRemoving({ kind, id, product, from });
+    } else {
+      const sec = data?.sections.find((s) => s.id === id) ?? null;
+      if (!sec) return;
+      setRemoving({ kind, id, section: sec, from });
+    }
+  }, [products, editingSnap, data]);
+  const removingName = removing ? name(removing.kind === "product" ? removing.product.name : removing.section.name) : "";
   const confirmRemove = useCallback(async () => {
     const r = removing;
-    if (!r || !data) return;
-    setBusy(true);
+    if (!r || busyRef.current) return;
+    setBusyNow(true);
     setRemoveProblem(null);
     try {
       if (r.kind === "product") {
-        await withTimeout(db.menu.removeProduct(products.find((p) => p.id === r.id)!));
-        if (editing === r.id) setEditing(null);
+        await withTimeout(db.menu.removeProduct(r.product));
+        if (editing === r.id) { setEditing(null); setEditingSnap(null); }
       } else {
-        await withTimeout(db.menu.removeSection(data.sections.find((s) => s.id === r.id)!));
+        await withTimeout(db.menu.removeSection(r.section));
         setSectionForm(null);
       }
       toast(t("toast.removed", { name: removingName }));
@@ -333,14 +381,14 @@ export function useMenu(t: T, language: Language) {
     } catch (e) {
       const code = errorCode(e);
       setRemoveProblem(code);
-      if (code === "NOT_FOUND") void load(true);   // removed on another device: show the menu as it is now
+      if (code === "NOT_FOUND") { void load(true); void loadPage(true); }   // removed on another device: show the menu as it is now
     } finally {
-      setBusy(false);
+      setBusyNow(false);
     }
-  }, [removing, data, products, db, editing, toast, t, removingName, load, loadPage]);
+  }, [removing, db, editing, toast, t, removingName, load, loadPage, setBusyNow]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void load(true); void loadPage(true); });
+  useOnReturn(() => { void load(true); void loadPage(true); void photos.reload(); });
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(),
     currency: data?.currency ?? { code: "IQD" }, sections, section, pickSection, query, setQuery, products, sale, setSale,
@@ -350,12 +398,12 @@ export function useMenu(t: T, language: Language) {
     editing, current, form, setField, setName, setDescription, openProduct, newProduct, closeProduct, save, busy, problem,
     switching, toggleActive,
     sectionsOpen: sectionsFrom !== false, sectionsFrom: sectionsFrom || null, openSections: (from: DOMRect | null) => setSectionsFrom(from),
-    closeSections: () => setSectionsFrom(false),
-    sectionForm, openSection, setSectionName, saveSection, closeSection: () => setSectionForm(null), sectionProblem,
-    removing, removingName, askRemove, confirmRemove, cancelRemove: () => setRemoving(null), removeProblem, name, photos,
+    closeSections: () => { if (!busyRef.current) setSectionsFrom(false); },
+    sectionForm, openSection, setSectionName, saveSection, closeSection: () => { if (!busyRef.current) setSectionForm(null); }, sectionProblem,
+    removing, removingName, askRemove, confirmRemove, cancelRemove: () => { if (!busyRef.current) setRemoving(null); }, removeProblem, name, photos,
     notesOpen: notesFrom !== false, notesFrom: notesFrom || null, notes, noteText, noteBusy, noteError,
     openNotes: (from: DOMRect | null) => { setNotesFrom(from); setNoteText(""); setNoteError(null); setNotes(null); void loadNotes(); },
-    closeNotes: () => setNotesFrom(false), setNoteText: (v: string) => { setNoteText(v); setNoteError(null); }, addNote, removeNote,
+    closeNotes: () => { if (noteBusy === null) setNotesFrom(false); }, setNoteText: (v: string) => { setNoteText(v); setNoteError(null); }, addNote, removeNote,
     menuLink, qrOpen: qrFrom !== false, qrFrom: qrFrom || null, openQr: (from: DOMRect | null) => setQrFrom(from), closeQr: () => setQrFrom(false),
     copyMenuLink, downloadQr,
   };

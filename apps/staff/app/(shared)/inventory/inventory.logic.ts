@@ -61,6 +61,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const [sort, setSort] = useState<Sort>({ by: "name", descending: false });
   // a newer request makes an older one's answer stale (a search typed fast, a sort tapped twice)
   const asked = useRef(0);
+  const hasData = useRef(false);
   const [picked, setPicked] = useState<number | null>(null);
   // the batch Stock out acts on (as designed: it sits under the product's heading); by default the first live batch
   // (expired / soonest-expiring first, matching FEFO and sql/RULES.md)
@@ -68,6 +69,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const setBusyNow = useCallback((v: boolean) => { busyRef.current = v; setBusy(v); }, []);
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState<{ kind: LossKind; quantity: string; note: string }>({ kind: "damaged", quantity: "", note: "" });
   // REQUEST KEY RULE: one key per action on one thing (a batch's stock out, a loss's cancel), kept in
@@ -89,7 +92,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setLoadError(null); setMoreError(null); setData(null); }
+    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setData(null); hasData.current = false; }
     const had = data?.rows.length ?? 0;
     try {
       let page = await ask(0);
@@ -101,8 +104,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
       }
       // the next 50 that joined while this quiet read ran stay after it (keepJoined). Why: a save's read again and a scroll
       // at the same moment put rows 51-100 on screen, then the read again put back only 50 and the list jumped back
-      if (n === asked.current) { setData((d) => (quiet ? keepJoined(page, d?.rows ?? [], had) : page)); setLoadError(null); }
-    } catch (e) { if (n === asked.current && !quiet) { setData(null); setLoadError(errorKey(errorCode(e))); } }
+      if (n === asked.current) { hasData.current = true; setData((d) => (quiet ? keepJoined(page, d?.rows ?? [], had) : page)); setLoadError(null); }
+    } catch (e) { if (n === asked.current && (!quiet || !hasData.current)) { setData(null); setLoadError(errorKey(errorCode(e))); } }
   }, [ask, data?.rows.length]);
   useEffect(() => { const id = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(id); }, [search]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new filter, search, sort or language starts again from the top
@@ -117,7 +120,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
       if (n !== asked.current) return;
       setData((d) => d && joinPage(d.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
+    finally { if (n === asked.current) setLoadingMore(false); }
   }, [data, loadingMore, ask]);
   // the chosen product's batches and losses, shown only under that product: until its own answer comes, its placeholders,
   // and Stock out waits (useRecord, the one way every page reads one record's part). Why: a slow answer
@@ -143,21 +146,22 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // the next 50 batches or stock outs: the product read again holding 50 more of that part. Never past how many there are,
   // so a list whose count and rows disagree for a moment never asks again and again; a failure says why under that part
   const [growing, setGrowing] = useState<keyof DetailWant | null>(null);
+  const growingRef = useRef(false);
   const [growFailed, setGrowFailed] = useState<{ id: number; part: keyof DetailWant; code: string } | null>(null);
   const grow = useCallback(async (part: keyof DetailWant) => {
-    if (picked === null || growing || !detail) return;
+    if (picked === null || growingRef.current || !detail) return;
     const was = wantFor(picked);
     if (was[part] >= (part === "batches" ? detail.batchTotal : detail.movementTotal)) return;
     want.current = { ...was, [part]: was[part] + DETAIL_PAGE };
-    setGrowing(part); setGrowFailed(null);
+    growingRef.current = true; setGrowing(part); setGrowFailed(null);
     const failure = await reloadDetail();
     if (failure !== null) {
       if (want.current.id === was.id) want.current = was;
       setGrowFailed({ id: was.id, part, code: errorKey(errorCode(failure)) });
     }
-    setGrowing(null);
+    growingRef.current = false; setGrowing(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- wantFor reads the ref, never state
-  }, [picked, growing, detail, reloadDetail]);
+  }, [picked, detail, reloadDetail]);
   const partPaging = (part: keyof DetailWant, loaded: number, total: number) => ({ loaded, total, loadingMore: growing === part,
     onMore: () => void grow(part), failed: growFailed?.id === picked && growFailed.part === part ? t(growFailed.code) : null });
   const detailPaging = detail && { batches: partPaging("batches", detail.batches.length, detail.batchTotal),
@@ -180,7 +184,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // 4: a window stays open while it saves (its Save shows it working; withTimeout ends it in 10 s). Why: closed at once, a
   // refused stock out showed no error, or its error landed in the next window opened. Example: product_finish.item_left 2,
   // the waiter saves 3 and closes; INSUFFICIENT_STOCK is shown nowhere, and they think 3 went out
-  const close = useCallback(() => { if (!busy) { keys.current.cancel(); setFrozen(false); setWin(null); } }, [busy]);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
+  const close = useCallback(() => { if (!busyRef.current) { keys.current.cancel(); setFrozen(false); setWin(null); } }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   // a key still kept now belongs to a try whose window was closed; since the FREEZE RULE, Close cancels every such key first,
   // so here this marks nothing. Kept because every window page does it (apps/staff/app/request-key.test.ts)
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);
@@ -194,7 +198,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   // open saying so (SAVED_WITH_EARLIER) and the next tap is a new action. Since the FREEZE RULE no key outlives a closed window
   // here (Close cancels it), so `again` is never true on this page; kept as every window page has it (request-key.test.ts)
   const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string) => {
-    setBusy(true); setProblem(null);
+    if (busyRef.current) return;
+    setBusyNow(true); setProblem(null);
     const again = !!what && keys.current.left(what);
     try {
       await withTimeout(work());
@@ -210,8 +215,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
       // so it is cleared and the window shows what is left now (winBatch), as the Bill clears its amount
       // FREEZE RULE, only when no answer came (failed): a refusal saved nothing, so its fields stay open (owner, 2026-12-18)
       if (c === "REQUEST_KEY_REUSED" && what) { keys.current.delete(what); setForm((f) => ({ ...f, quantity: "" })); } else if (what) keys.current.failed(what, c); setFrozen(keys.current.frozen());
-    } finally { setBusy(false); }
-  }, [toast, load, reloadDetail]);
+    } finally { setBusyNow(false); }
+  }, [toast, load, reloadDetail, setBusyNow]);
 
   const saveLoss = useCallback(async () => {
     if (win?.kind !== "loss") return;

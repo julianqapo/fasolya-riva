@@ -16,7 +16,7 @@ import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, formatMoney, parseAmount, roundMoney, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { RequestKeys } from "@fasolya/services/request-key";
-import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
+import { joinPage, keepJoined, readKeeping } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { correctionsHelp } from "./corrections.help.ts";
 import { activeChangeOf, activeChangesOf, billShown, canRevalue, fixNetDelta, parseChangeAmount, tabMoreThanBack } from "./corrections.pin.ts";
@@ -78,6 +78,8 @@ export function useCorrections(t: T, language: Language) {
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const setBusyNow = useCallback((v: boolean) => { busyRef.current = v; setBusy(v); }, []);
   const [problem, setProblem] = useState<string | null>(null);
   // tab: per person on the bill's tab, whether money back comes off their tab (ticked unless staff untick them) and how much
   // (empty: as much as they still owe of what goes back)
@@ -105,7 +107,7 @@ export function useCorrections(t: T, language: Language) {
     [db, period, number, sort]);
   const load = useCallback(async () => {
     const n = ++asked.current;
-    setLoadError(null); setMoreError(null); setPage(null); setPicked(null);
+    setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); setPicked(null);
     try { const p = await ask(0); if (n === asked.current) setPage(p); }
     catch (e) { if (n === asked.current) setLoadError(errorKey(errorCode(e))); }
   }, [ask]);
@@ -114,10 +116,14 @@ export function useCorrections(t: T, language: Language) {
   const refresh = useCallback(async () => {
     if (!page) { if (loadError) void load(); return; }
     const n = ++asked.current;
-    try { const p = await readKeeping(ask, page.rows.length); if (n === asked.current) setPage(p); }
+    const had = page.rows.length;
+    try { const p = await readKeeping(ask, had); if (n === asked.current) setPage((prev) => keepJoined(p, prev?.rows ?? [], had)); }
     catch { /* what is shown stays; the next look or tap reads again */ }
   }, [page, loadError, load, ask]);
-  useEffect(() => { void withTimeout(db.customers.currencies(true)).then(setCurrencies, () => setCurrencies([])); }, [db]);
+  const loadCurrencies = useCallback(() => {
+    void withTimeout(db.customers.currencies(true)).then(setCurrencies, () => undefined);
+  }, [db]);
+  useEffect(() => { loadCurrencies(); }, [loadCurrencies]);
   const overpaidAsked = useRef(0);
   const readOverpaid = useCallback(async () => {
     const n = ++overpaidAsked.current;
@@ -131,7 +137,7 @@ export function useCorrections(t: T, language: Language) {
     setLoadingMore(true); setMoreError(null);
     try { const next = await ask(page.rows.length); if (n === asked.current) setPage((p) => p && joinPage(p.rows, next)); }
     catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
+    finally { if (n === asked.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
 
   const rows = useMemo(() => page?.rows ?? [], [page]);
@@ -180,15 +186,25 @@ export function useCorrections(t: T, language: Language) {
     });
     setProblem(null);
   }, [win, detail, defaultChangeCur]);
-  const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
+  const close = useCallback(() => { if (busyRef.current) return; keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
+  // the bill's new total after a correction, without losing the list's place
+  const reloadRow = useCallback(async () => {
+    if (shownId === null) return;
+    try {
+      const one = await withTimeout(db.corrections.page({ period, number: shownId, sort: "closed", descending: true, offset: 0 }));
+      const fresh = one.rows[0];
+      if (fresh) setPage((p) => p && { ...p, rows: p.rows.map((r) => (r.id === fresh.id ? fresh : r)) });
+    } catch { /* the list keeps the old total; the detail shows the new one */ }
+  }, [db, period, shownId]);
   // the message after saving also says exactly what to hand over, in the currency chosen (REFUND CURRENCY RULE): the database
   // works out the amount. Example: 5,000 back in dollars says "Hand over $3.82."
   // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED. `again`: the key was
   // kept through a closed window, so the database counted this save as that earlier try: the window stays open saying so
   // (SAVED_WITH_EARLIER), nothing to hand over is said, and the next tap is a new action. Example: a second 5,000 back on bill 12
   const run = useCallback(async (work: () => Promise<Handed | null>, message: string, what: string) => {
-    setBusy(true); setProblem(null);
+    if (busyRef.current) return;
+    setBusyNow(true); setProblem(null);
     const again = keys.current.left(what);
     try {
       const handed = await withTimeout(work());
@@ -202,18 +218,8 @@ export function useCorrections(t: T, language: Language) {
       const c = errorCode(e); setProblem(c); void reloadDetail(); void reloadRow(); void readOverpaid();
       if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.failed(what, c); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap a new key
     }
-    finally { setBusy(false); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toast, shownId, reloadDetail, detail, language]);
-  // the bill's new total after a correction, without losing the list's place
-  const reloadRow = async () => {
-    if (shownId === null) return;
-    try {
-      const one = await withTimeout(db.corrections.page({ period, number: shownId, sort: "closed", descending: true, offset: 0 }));
-      const fresh = one.rows[0];
-      if (fresh) setPage((p) => p && { ...p, rows: p.rows.map((r) => (r.id === fresh.id ? fresh : r)) });
-    } catch { /* the list keeps the old total; the detail shows the new one */ }
-  };
+    finally { setBusyNow(false); }
+  }, [toast, reloadDetail, reloadRow, readOverpaid, detail, language, t, setBusyNow]);
 
   // the people on the bill's tab, and whose tab the money comes off as the window shows it: the ticked ones, in the order they
   // were put on it, each with the amount typed or none (as much as they owe); null with nobody on the tab, so nothing changes
@@ -301,11 +307,11 @@ export function useCorrections(t: T, language: Language) {
   const offFirst = (detail?.money ?? []).filter((m) => m.type === "write_off" || m.type === "debt_write_off").reduce((sum, m) => sum + m.base, 0);
   const detailOverpaid = Math.max(0, roundMoney((detail?.money ?? []).filter((m) => m.type === "overpayment").reduce((sum, m) => sum + m.base, 0)));
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void refresh(); void reloadDetail(); void readOverpaid(); });
+  useOnReturn(() => { void refresh(); void reloadDetail(); void readOverpaid(); if (currencies.length === 0) loadCurrencies(); });
   return {
     offFirst: Math.max(0, roundMoney(offFirst)), detailOverpaid, tab,
     setTab: (id: number, v: { off?: boolean; amount?: string }) => { setForm((f) => ({ ...f, tab: { ...f.tab, [id]: { ...f.tab[id], ...v } } })); setProblem(null); },
-    base, period, setPeriod, search, setSearch, loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
+    base, period, setPeriod, search, setSearch, loading: page === null && loadError === null, loadError, retry: () => { void load(); if (currencies.length === 0) loadCurrencies(); }, rows, current, picked, pick: setPicked,
     detail, detailError, retryDetail: () => void detailRecord.retry(),
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     win, origin, open, close, busy, problem, frozen,

@@ -12,7 +12,7 @@ const words = (l: string) => JSON.parse(readFileSync(join(import.meta.dirname, "
 
 test("a failed read of the currencies or rates is kept, never swallowed", () => {
   assert.doesNotMatch(logic, /customers\.(currencies|rates)\(\)\)\.then\(\w+, \(\) => undefined\)/, "the old silent read");
-  assert.match(logic, /catch \(e\) \{ setMoneyError\(errorKey\(errorCode\(e\)\)\); \}/);
+  assert.match(logic, /catch \(e\) \{ if \(n === moneyAsked\.current && \(!quiet \|\| !hasMoney\.current\)\) setMoneyError\(errorKey\(errorCode\(e\)\)\); \}/);
   assert.match(logic, /if \(moneyError\) void loadMoney\(\);/, "opening the debt window tries again");
 });
 

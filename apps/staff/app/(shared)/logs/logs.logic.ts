@@ -10,7 +10,7 @@ import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { Currency } from "@fasolya/services/bills";
 import type { LogPage, LogPeriod, LogPerson, LogSort } from "@fasolya/services/logs";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
+import { joinPage, keepJoined, readKeeping } from "@fasolya/ui/table-pages";
 import { useOnReturn } from "../../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -38,7 +38,7 @@ export function useLogs(t: T) {
   // a new period, person or sort starts again from the top
   const load = useCallback(async () => {
     const n = ++asked.current;
-    setLoadError(null); setMoreError(null); setPage(null); setPicked(null);
+    setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); setPicked(null);
     try { const p = await ask(0); if (n === asked.current) setPage(p); }
     catch (e) { if (n === asked.current) setLoadError(errorKey(errorCode(e))); }
   }, [ask]);
@@ -47,7 +47,8 @@ export function useLogs(t: T) {
   const refresh = useCallback(async () => {
     if (!page) { if (loadError) void load(); return; }
     const n = ++asked.current;
-    try { const p = await readKeeping(ask, page.rows.length); if (n === asked.current) setPage(p); }
+    const had = page.rows.length;
+    try { const p = await readKeeping(ask, had); if (n === asked.current) setPage((prev) => keepJoined(p, prev?.rows ?? [], had)); }
     catch { /* what is shown stays; the next look or tap reads again */ }
   }, [page, loadError, load, ask]);
   const more = useCallback(async () => {
@@ -59,23 +60,24 @@ export function useLogs(t: T) {
       if (n !== asked.current) return;
       setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
+    finally { if (n === asked.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
   // the names for the person chip and the currencies for amounts; a login that may not read them still sees the history
-  useEffect(() => {
-    void withTimeout(db.logs.people()).then(setPeople).catch(() => setPeople([]));
-    void withTimeout(db.customers.currencies(true)).then(setCurrencies).catch(() => setCurrencies([]));
+  const loadMeta = useCallback(() => {
+    void withTimeout(db.logs.people()).then(setPeople, () => undefined);
+    void withTimeout(db.customers.currencies(true)).then(setCurrencies, () => undefined);
   }, [db]);
+  useEffect(() => { loadMeta(); }, [loadMeta]);
 
   const rows = useMemo(() => page?.rows ?? [], [page]);
   const current = rows.find((r) => r.id === picked) ?? rows[0] ?? null;
   const base = currencies.find((c) => c.isBase) ?? null;
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void refresh(); });
+  useOnReturn(() => { void refresh(); if (people.length === 0 || currencies.length === 0) loadMeta(); });
   return {
     period, setPeriod, who, setWho, people, currencies, base,
-    rows, loading: page === null && loadError === null, loadError, retry: () => void load(),
+    rows, loading: page === null && loadError === null, loadError, retry: () => { void load(); if (people.length === 0 || currencies.length === 0) loadMeta(); },
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     picked, pick: (id: number | null) => setPicked(id), current,
   };

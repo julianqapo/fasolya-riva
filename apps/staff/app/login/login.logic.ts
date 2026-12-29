@@ -67,7 +67,9 @@ export function useLogin() {
   useEffect(() => { if (ready && session) go(); }, [ready, session, go]);
   // signed in by email but with no business yet (the browser was closed during sign-up): straight to creating it
   useEffect(() => {
-    void auth.pendingOwner().then((p) => { if (p) { setMode("owner"); setEmail(p.email); setStep("business"); } }, () => {});
+    let live = true;
+    void auth.pendingOwner().then((p) => { if (live && p) { setMode("owner"); setEmail(p.email); setStep("business"); } }, () => {});
+    return () => { live = false; };
   }, [auth]);   // once, when the page opens
   // the zone's clock follows the minute while the business step is open
   useEffect(() => {
@@ -162,8 +164,12 @@ export function useLogin() {
     zoneTime: (tz: string) => timeField(now, tz),
     setBizName: (v: string) => { setBizNameValue(v); if (!slugEdited) setBizSlugValue(suggestSlug(v)); },
     setBizSlug: (v: string) => { setSlugEdited(true); setBizSlugValue(v.toLowerCase().replace(/\s+/g, "-")); },
-    // leave sign-up: log out of this email and start again with another
-    leaveSignUp: () => { void auth.signOut(); setStep("email"); setCodeValue(""); setError(null); },
+    // leave sign-up: log out of this email and start again with another, clearing the draft business form
+    leaveSignUp: () => {
+      void auth.signOut();
+      setStep("email"); setCodeValue(""); setError(null);
+      setBizNameValue(""); setBizSlugValue(""); setSlugEdited(false); setCurrency(""); setZoneConfirmed(false); setConfirming(false);
+    },
     mode, setMode: (m: "owner" | "staff") => { setMode(m); setError(null); },
     atPc, slug, setSlug, username, setUsername, password, setPassword, showPassword, toggleShow: () => setShowPassword((v) => !v),
     signInStaff, blockedMinutes,

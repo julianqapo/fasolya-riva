@@ -77,10 +77,13 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     },
 
     async verifyOwnerCode(email, code) {
+      clearTimeout(expiry);
+      staffToken.clear();   // clear any previous staff login BEFORE verifying so onAuthStateChange sees the owner's SIGNED_IN
       const session = await verifyEmailCode(authClient, email, code);
-      staffToken.clear();   // one login per device
       // null: signed in, but no business yet (a new owner, or a customer's account): the page asks for the business
-      return ownerSession(session);
+      const s = await ownerSession(session);
+      if (s) tell(s);
+      return s;
     },
 
     async pendingOwner() {
@@ -126,9 +129,15 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
       // years ago for every tablet, and nobody could log in
       const c = claimsOf(body.token), lasts = Number(c?.exp) - Number(c?.iat);
       staffToken.set({ token: body.token, expiresAt: lasts > 0 ? Math.floor(Date.now() / 1000) + lasts : body.expires_at, isOwner: !!body.is_admin });
+      let s: StaffSession | null;
+      try {
+        s = await load(body.token, !!body.is_admin);
+      } catch (e) {
+        clearTimeout(expiry); staffToken.clear();
+        throw e;
+      }
+      if (!s) { clearTimeout(expiry); staffToken.clear(); throw new DbError("LOGIN_UNAVAILABLE"); }
       watchExpiry();
-      const s = await load(body.token, !!body.is_admin);
-      if (!s) { staffToken.clear(); throw new DbError("LOGIN_UNAVAILABLE"); }
       tell(s);
       return s;
     },

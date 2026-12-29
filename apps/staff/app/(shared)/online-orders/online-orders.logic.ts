@@ -50,6 +50,10 @@ export function useOnlineOrders(t: T) {
   // when a request fails (CLAUDE.md section 9: never lose what the user typed)
   const [unticked, setUnticked] = useState<Record<string, Record<number, string>>>({});
   const [busy, setBusy] = useState<string | null>(null);              // the order being answered: one tap = one request
+  const busyRef = useRef<string | null>(null);
+  const setBusyNow = useCallback((v: string | null) => { busyRef.current = v; setBusy(v); }, []);
+  const asked = useRef(0);
+  const hasData = useRef(false);
   const [problem, setProblem] = useState<{ group: string; code: string } | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(new Set());          // arrived while the page was open: they glow
   const [rejecting, setRejecting] = useState<{ group: string; from: DOMRect | null } | null>(null);
@@ -58,21 +62,24 @@ export function useOnlineOrders(t: T) {
   const known = useRef<Set<string> | null>(null);
 
   const load = useCallback(async (quiet = false) => {
-    if (!quiet) { setLoadError(null); setData(null); }
+    const n = ++asked.current;
+    if (!quiet) { setLoadError(null); setData(null); hasData.current = false; }
     // the cards come with the list; a failed read keeps the cards already shown (the list says what went wrong)
-    void withTimeout(db.onlineOrders.conflicts()).then((c) => setConflicts(c ?? []), () => undefined);
+    void withTimeout(db.onlineOrders.conflicts()).then((c) => { if (n === asked.current) setConflicts(c ?? []); }, () => undefined);
     try {
       const next = await withTimeout(db.onlineOrders.listWaiting());
+      if (n !== asked.current) return;
       const groups = next.orders.map((o) => o.orderGroup);
       if (known.current) {
         const arrived = groups.filter((g) => !known.current!.has(g));
         if (arrived.length) { setFresh((f) => new Set([...f, ...arrived])); toast(t("toast.new_order")); }
       }
       known.current = new Set(groups);
+      hasData.current = true;
       setData(next);
       setLoadError(null);
     } catch (e) {
-      if (!quiet) setLoadError(errorKey(errorCode(e)));   // a failed quiet refresh keeps the list on screen
+      if (n === asked.current && (!quiet || !hasData.current)) setLoadError(errorKey(errorCode(e)));   // a failed quiet refresh keeps the list on screen
     }
   }, [db, toast, t]);
 
@@ -115,8 +122,10 @@ export function useOnlineOrders(t: T) {
     setUnticked((u) => ({ ...u, [group]: { ...(u[group] ?? {}), [id]: reason } })), []);
 
   // sends the answer; on success the order leaves the list, on failure everything typed stays
+  const approvedReload = approvedPart.reload;
   const answer = useCallback(async (o: WaitingOrder, rejected: RejectedLine[]) => {
-    setBusy(o.orderGroup);
+    if (busyRef.current) return false;
+    setBusyNow(o.orderGroup);
     setProblem(null);
     try {
       const r = await withTimeout(db.onlineOrders.approve(o.orderGroup, rejected));
@@ -129,6 +138,7 @@ export function useOnlineOrders(t: T) {
       setSelected((s) => (s === o.orderGroup ? null : s));
       setRejecting(null);
       setRejectReason("");
+      if (r.idReservation !== null) approvedReload();
       return true;
     } catch (e) {
       const code = errorCode(e);
@@ -142,17 +152,17 @@ export function useOnlineOrders(t: T) {
       }
       return false;
     } finally {
-      setBusy(null);
+      setBusyNow(null);
     }
-  }, [db, toast, t, load]);
+  }, [db, toast, t, load, approvedReload, setBusyNow]);
 
   const approve = useCallback((o: WaitingOrder) => {
     if (missingReason(o)) { setProblem({ group: o.orderGroup, code: "NOTE_REQUIRED" }); return; }
     void answer(o, Object.entries(linesOf(o)).map(([id, reason]) => ({ id: Number(id), reason: reason.trim() })));
   }, [answer, unticked]);   // linesOf reads unticked
 
-  const openReject = useCallback((group: string, from: DOMRect | null) => { setRejecting({ group, from }); setProblem(null); }, []);
-  const closeReject = useCallback(() => setRejecting(null), []);
+  const openReject = useCallback((group: string, from: DOMRect | null) => { setRejecting({ group, from }); setRejectReason(""); setProblem(null); }, []);
+  const closeReject = useCallback(() => { if (!busyRef.current) { setRejecting(null); setRejectReason(""); } }, []);
   const rejectAll = useCallback(() => {
     const o = orders.find((x) => x.orderGroup === rejecting?.group);
     if (!o || !rejectReason.trim()) return;
@@ -168,7 +178,7 @@ export function useOnlineOrders(t: T) {
   }, []);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void load(true); });
+  useOnReturn(() => { void load(true); if (view === "approved") approvedPart.reload(); });
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(),
     currency: data?.currency ?? { code: "IQD" }, orders, shown, counts, filter, setFilter, selected, selectedOrder, pick, fresh,

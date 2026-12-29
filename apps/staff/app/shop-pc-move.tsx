@@ -64,7 +64,12 @@ export function useShopPcStatus(): SetupStatus | null {
       try {
         shared = await shopPc.setupStatus(); if (underWay(shared)) sawMove = true; listeners.forEach((l) => l(shared));
         fails = 0;
-        if (shared.emergency && window.location.protocol === "https:") localStorage.setItem(EMERGENCY_LINK, JSON.stringify({ name: shared.emergency.name, address: shared.emergency.address }));
+        if (window.location.protocol === "https:") {
+          try {
+            if (shared.emergency) localStorage.setItem(EMERGENCY_LINK, JSON.stringify({ name: shared.emergency.name, address: shared.emergency.address }));
+            else localStorage.removeItem(EMERGENCY_LINK);
+          } catch { /* private mode or full storage never counts as the shop PC failing to answer */ }
+        }
       } catch (e) {
         // not logged in yet, the PC itself has no internet, or its database restarts: the PC answered, so this is not "server offline"
         // (shopPcAnswered). A real miss (no answer) counts.
@@ -108,6 +113,8 @@ export function MoveScreen() {
   const touch = useLayoutClass() !== "desktop";
   const { auth } = useServices();
   const [told, setTold] = useState(false);
+  // a later move on the same tab must be allowed to show its finished screen again
+  useEffect(() => { if (move?.stage === "moving" || move?.stage === "locked") setTold(false); }, [move?.stage]);
   const show = move?.stage === "locked" || (move?.stage === "moved" && sawMove && !told);
   return (
     <AnimatePresence>
@@ -124,7 +131,7 @@ export function MoveScreen() {
             </> : <>
               <b id="move-title" className={styles.title}>{t("move.moved.title")}</b>
               <p className={styles.line}><Icon icon={LogIn} size={17} flip />{t("move.moved.line")}</p>
-              <Button variant="primary" touch={touch} data-help="move-log-in" onClick={() => { setTold(true); return auth.signOut(); }}>
+              <Button variant="primary" touch={touch} data-help="move-log-in" onClick={() => { setTold(true); sawMove = false; return auth.signOut(); }}>
                 <Icon icon={LogIn} size={16} flip />{t("move.moved.login")}</Button>
             </>}
           </div>

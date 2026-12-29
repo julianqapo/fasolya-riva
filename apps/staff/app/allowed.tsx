@@ -20,6 +20,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { useLanguage, useT } from "@fasolya/ui/language";
 import { useSession } from "./session.tsx";
+import { useOnReturn } from "./on-return.ts";
 import styles from "./staff-shell.module.css";
 import { NONE, pageAllowed, type Known, type Page } from "./allowed.rules.ts";
 
@@ -46,6 +47,7 @@ export function usePageAllowed(help: PageHelp): { can: (code: string) => boolean
   const show = useContext(Show);
   const who = session ? `${session.idBusiness}:${session.idStaff}` : null;
   const [read, setRead] = useState<Read | null>(null);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!session) return;
     const me = `${session.idBusiness}:${session.idStaff}`;
@@ -53,9 +55,11 @@ export function usePageAllowed(help: PageHelp): { can: (code: string) => boolean
     let live = true;
     void withTimeout(db.staff.allowed(session.idStaff)).then(
       (r) => { if (live) setRead({ who: me, list: r.list, held: new Set(r.held) }); },
-      () => { if (live) setRead({ who: me, all: true }); });   // not known: nothing faded, the database still checks
+      // on an initial failure nothing is faded (the database still checks); on a quiet return refresh, keep what was already known
+      () => { if (live) setRead((prev) => (prev && prev.who === me ? prev : { who: me, all: true })); });
     return () => { live = false; };
-  }, [db, session]);
+  }, [db, session, tick]);
+  useOnReturn(() => { if (session && !session.isOwner) setTick((n) => n + 1); });
   const known = read && read.who === who ? read : null;   // another person signed in on this tablet: read again
   const page = useMemo(() => pageAllowed(help, known), [help, known]);
   useEffect(() => {

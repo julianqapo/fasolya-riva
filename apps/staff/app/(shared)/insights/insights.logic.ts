@@ -58,8 +58,12 @@ export function useInsights(t: T, language: Language) {
   const [moreError, setMoreError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const asked = useRef(0);
+  const loadedTab = useRef<Tab | null>(null);
 
-  useEffect(() => { void db.insights.baseCurrency().then(setCurrency, () => setCurrency(null)); }, [db]);
+  const loadCurrency = useCallback(() => {
+    void withTimeout(db.insights.baseCurrency()).then(setCurrency, () => undefined);
+  }, [db]);
+  useEffect(() => { loadCurrency(); }, [loadCurrency]);
 
   const sort = isTable(tab) ? sorts[tab] : null;
   const ask = useCallback((offset: number): Promise<Pages[TableTab]> => {
@@ -75,22 +79,22 @@ export function useInsights(t: T, language: Language) {
   // quiet: read again with the rows kept on screen until the new ones come (on-return.ts); a failed quiet read keeps them
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    if (!quiet) { setLoadError(null); setMoreError(null); setPage(null); setBusy(null); setShopping(null); }
+    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); setBusy(null); setShopping(null); loadedTab.current = null; }
     try {
       if (tab === "busy") {
         const b = await withTimeout(db.insights.busyHours(periodStart(period)));
-        if (n === asked.current) { setBusy(b); setLoadError(null); }
+        if (n === asked.current) { loadedTab.current = tab; setBusy(b); setLoadError(null); }
         return;
       }
       if (tab === "shopping") {
         const l = await withTimeout(db.insights.shoppingList(days));
-        if (n === asked.current) { setShopping(l); setLoadError(null); }
+        if (n === asked.current) { loadedTab.current = tab; setShopping(l); setLoadError(null); }
         return;
       }
       // as many rows as the screen held, read again in place, each row once (readKeeping); the first read starts at 0
       const p = quiet ? await readKeeping(ask, page?.rows.length ?? 0) : await ask(0);
-      if (n === asked.current) { setPage({ tab, p }); setLoadError(null); }
-    } catch (e) { if (n === asked.current && !quiet) setLoadError(errorKey(errorCode(e))); }
+      if (n === asked.current) { loadedTab.current = tab; setPage({ tab, p }); setLoadError(null); }
+    } catch (e) { if (n === asked.current && (!quiet || loadedTab.current !== tab)) setLoadError(errorKey(errorCode(e))); }
   }, [db, tab, period, days, ask, page?.rows.length]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new tab, period, filter or sort starts again from the top
   useEffect(() => { void load(); }, [ask, tab, days]);
@@ -104,11 +108,11 @@ export function useInsights(t: T, language: Language) {
       // a row that moved between two page reads shows once (joinPage)
       if (n === asked.current) setPage((h) => (h && h.tab === tab ? { tab, p: joinPage<{ id: number }, typeof h.p>(h.p.rows, next) } : h));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
+    finally { if (n === asked.current) setLoadingMore(false); }
   }, [page, loadingMore, ask, tab]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void load(true); });
+  useOnReturn(() => { void load(true); if (currency === null) loadCurrency(); });
   const setSort = useCallback((s: Sort) => { if (isTable(tab)) setSorts((x) => ({ ...x, [tab]: s })); }, [tab]);
   return {
     tab, setTab, period, setPeriod, filter, setFilter, days, setDays, currency, sort, setSort,
@@ -118,7 +122,7 @@ export function useInsights(t: T, language: Language) {
     waste: tab === "waste" ? (page as WastePage | null) : null,
     profit: tab === "profit" ? (page as ProfitPage | null) : null,
     busy, shopping: tab === "shopping" ? shopping : null,
-    loading: loadError === null && (tab === "busy" ? busy === null : tab === "shopping" ? shopping === null : page === null), loadError, retry: () => void load(),
+    loading: loadError === null && (tab === "busy" ? busy === null : tab === "shopping" ? shopping === null : page === null), loadError, retry: () => { void load(); if (currency === null) loadCurrency(); },
     paging: { loaded: page?.rows.length ?? 0, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
   };
 }

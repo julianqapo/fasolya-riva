@@ -13,7 +13,7 @@ import type { HistoryPage, HistorySort, HistoryStatus } from "@fasolya/services/
 import type { MenuProduct } from "@fasolya/services/menu";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { parseAmount } from "@fasolya/ui/i18n";
-import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
+import { joinPage, keepJoined, readKeeping } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { historyHelp } from "./history.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
@@ -72,10 +72,10 @@ export function useHistory() {
   }, [search]);
 
   // the bills an app guest of this name joined: asked of the cloud first; unreachable, the name matches the debts' names only
-  const named = useCallback(async (): Promise<number[] | null> => {
+  const named = useCallback(async (n: number): Promise<number[] | null> => {
     if (!name) return null;
     try { const g = await withTimeout(db.history.guests(name, [])); return g.named; }
-    catch (e) { setGuestsProblem(errorCode(e)); return null; }
+    catch (e) { if (n === asked.current) setGuestsProblem(errorCode(e)); return null; }
   }, [db, name]);
   const ask = useCallback((offset: number, bills: number[] | null) => withTimeout(db.history.page({
     from: filters.from || null, to: filters.to || null, status, amountFrom: parseAmount(filters.amountFrom) ?? null,
@@ -92,25 +92,32 @@ export function useHistory() {
   const billsOf = useRef<number[] | null>(null);   // the name's bills, kept for the next 50
   const load = useCallback(async () => {
     const n = ++asked.current;
-    setLoadError(null); setMoreError(null); setPage(null); setPicked(null); setGuests(new Map()); setGuestsProblem(null);
+    // keep `bill` picked when a phone QR scan filtered to that one bill, so the phone opens it instead of staying on the list
+    setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); setPicked(bill); setGuests(new Map()); setGuestsProblem(null);
     try {
-      const bills = await named();
+      const bills = await named(n);
       const p = await ask(0, bills);
       if (n !== asked.current) return;
       billsOf.current = bills; setPage(p);
       void readGuests(p.rows.map((b) => b.id), n);
     } catch (e) { if (n === asked.current) setLoadError(errorKey(errorCode(e))); }
-  }, [ask, named, readGuests]);
+  }, [ask, named, readGuests, bill]);
   useEffect(() => { void load(); }, [load]);
   // read again quietly (on-return.ts), keeping the rows and the place on screen; a failed quiet read keeps them too
   const refresh = useCallback(async () => {
     if (!page) { if (loadError) void load(); return; }
     const n = ++asked.current;
+    const had = page.rows.length;
     try {
-      const p = await readKeeping((offset) => ask(offset, billsOf.current), page.rows.length);
-      if (n === asked.current) { setPage(p); void readGuests(p.rows.slice(0, 50).map((b) => b.id), n); }
+      const bills = await named(n);
+      const p = await readKeeping((offset) => ask(offset, bills), had);
+      if (n === asked.current) {
+        billsOf.current = bills;
+        setPage((prev) => keepJoined(p, prev?.rows ?? [], had));
+        void readGuests(p.rows.map((b) => b.id), n);
+      }
     } catch { /* what is shown stays; the next look or tap reads again */ }
-  }, [page, loadError, load, ask, readGuests]);
+  }, [page, loadError, load, named, ask, readGuests]);
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;   // a filter or sort changed meanwhile: these 50 belong to the old list
@@ -119,9 +126,12 @@ export function useHistory() {
       const next = await ask(page.rows.length, billsOf.current);
       if (n === asked.current) { setPage((p) => p && joinPage(p.rows, next)); void readGuests(next.rows.map((b) => b.id), n); }
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
+    finally { if (n === asked.current) setLoadingMore(false); }
   }, [page, loadingMore, ask, readGuests]);
-  useEffect(() => { void withTimeout(db.customers.currencies()).then(setCurrencies, () => setCurrencies([])); }, [db]);
+  const loadCurrencies = useCallback(() => {
+    void withTimeout(db.customers.currencies()).then(setCurrencies, () => undefined);
+  }, [db]);
+  useEffect(() => { loadCurrencies(); }, [loadCurrencies]);
 
   const rows = useMemo(() => page?.rows ?? [], [page]);
   const current = rows.find((b) => b.id === picked) ?? rows[0] ?? null;
@@ -152,10 +162,10 @@ export function useHistory() {
     setStatus("all"); setSearch(""); setName(null); setFilters(NONE); setBill(q.bill); setPicked(q.bill); setScanning(false);
   }, [slug]);
 
-  useOnReturn(() => { void refresh(); void detailRecord.reload(); });
+  useOnReturn(() => { void refresh(); void detailRecord.reload(); if (currencies.length === 0) loadCurrencies(); });
   return {
     base, status, setStatus, search, setSearch, filters, filterCount: count, clearFilters: () => setFilters(NONE),
-    loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
+    loading: page === null && loadError === null, loadError, retry: () => { void load(); if (currencies.length === 0) loadCurrencies(); }, rows, current, picked, pick: setPicked,
     detail, detailError: detailRecord.error ? errorKey(errorCode(detailRecord.error)) : null, retryDetail: () => void detailRecord.retry(),
     guestsOf: (id: number) => guests.get(id) ?? null,
     guestsLine: guestsProblem ? (NO_INTERNET.includes(guestsProblem) ? "guests.no_internet" : errorKey(guestsProblem)) : null,

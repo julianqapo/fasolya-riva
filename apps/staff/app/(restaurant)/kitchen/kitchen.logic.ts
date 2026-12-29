@@ -40,6 +40,9 @@ export function useKitchen(t: T) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [doing, setDoing] = useState<Set<number>>(new Set());   // the dishes being marked now: one tap = one request
+  const doingRef = useRef<Set<number>>(new Set());
+  const asked = useRef(0);
+  const hasLines = useRef(false);
   const [now, setNow] = useState(() => Date.now());
   // the business's menu sections, and the ones this screen shows, remembered on this device (kitchen.choice.ts)
   const [sections, setSections] = useState<MenuSection[]>([]);
@@ -49,12 +52,21 @@ export function useKitchen(t: T) {
   const allShown = sections.length === 0 || picked.size === ids.length;
 
   const load = useCallback(async (quiet = false) => {
-    if (!quiet) { setLoadError(null); setLines(null); }
-    try { setLines(await withTimeout(db.bills.kitchen())); setLoadError(null); }
-    catch (e) { if (!quiet) setLoadError(errorKey(errorCode(e))); }
+    const n = ++asked.current;
+    if (!quiet) { setLoadError(null); setLines(null); hasLines.current = false; }
+    try {
+      const next = await withTimeout(db.bills.kitchen());
+      if (n !== asked.current) return;
+      hasLines.current = true; setLines(next); setLoadError(null);
+    } catch (e) {
+      if (n === asked.current && (!quiet || !hasLines.current)) setLoadError(errorKey(errorCode(e)));
+    }
+  }, [db]);
+  const loadSections = useCallback(() => {
+    void withTimeout(db.menu.sections()).then((r) => setSections(r.sections), () => undefined);
   }, [db]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { void withTimeout(db.menu.sections()).then((r) => setSections(r.sections), () => setSections([])); }, [db]);
+  useEffect(() => { loadSections(); }, [loadSections]);
   useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(h); }, []);
 
@@ -74,16 +86,18 @@ export function useKitchen(t: T) {
 
   // marks dishes ready; each one is its own request (set_line_done), and one that fails stays on the ticket
   const done = useCallback(async (ids: number[]) => {
-    const todo = ids.filter((id) => !doing.has(id));
+    const todo = ids.filter((id) => !doingRef.current.has(id));
     if (!todo.length) return;
-    setDoing((d) => new Set([...d, ...todo]));
+    todo.forEach((id) => doingRef.current.add(id));
+    setDoing(new Set(doingRef.current));
     const results = await Promise.allSettled(todo.map((id) => withTimeout(db.bills.setDone(id, true))));
     const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
-    setDoing((d) => { const n = new Set(d); todo.forEach((id) => n.delete(id)); return n; });
+    todo.forEach((id) => doingRef.current.delete(id));
+    setDoing(new Set(doingRef.current));
     if (failed) toast(t(errorKey(errorCode(failed.reason))), "danger");
     else toast(t("toast.ready", { n: todo.length }));
     await load(true);
-  }, [db, doing, toast, t, load]);
+  }, [db, toast, t, load]);
 
   // ---- the new-order alert (kitchen.alert.ts): what this device chose, the flash on screen now, and whether the browser
   // still needs a tap before it plays sound ----
@@ -122,9 +136,9 @@ export function useKitchen(t: T) {
   const setAlert = (change: Partial<AlertSettings>) => setAlertText(JSON.stringify({ ...alert, ...change }));
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void load(true); });
+  useOnReturn(() => { void load(true); loadSections(); });
   return {
-    loading: lines === null && loadError === null, loadError, retry: () => void load(),
+    loading: lines === null && loadError === null, loadError, retry: () => { void load(); loadSections(); },
     tickets, counts, filter, setFilter, minutes, done, doing,
     sections, picked, allShown, noSection: sections.length > 0 && picked.size === 0,
     /** A section turned on or off on this screen, or All (null): every one on, or off when all are on (kitchen.choice.ts). */

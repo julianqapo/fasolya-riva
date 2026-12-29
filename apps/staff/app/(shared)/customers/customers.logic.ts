@@ -15,7 +15,7 @@ import type { Sort } from "@fasolya/ui/components/Table";
 import { amountText, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { RequestKeys } from "@fasolya/services/request-key";
-import { joinPage } from "@fasolya/ui/table-pages";
+import { joinPage, keepJoined } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { customersHelp } from "./customers.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
@@ -50,6 +50,7 @@ export function useCustomers(t: T) {
   // the bill Pay debt and Write off act on, with the customer it was chosen under (another customer's choice never counts)
   const [chosenDebt, setChosenDebt] = useState<{ customer: number; bill: number } | null>(null);
   const asked = useRef(0);
+  const hasPage = useRef(false);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [rates, setRates] = useState<Record<number, string>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -59,6 +60,8 @@ export function useCustomers(t: T) {
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const setBusyNow = useCallback((v: boolean) => { busyRef.current = v; setBusy(v); }, []);
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", phone: "", note: "", isActive: true });
   const [pay, setPay] = useState<{ idCurrency: number; method: PaymentMethod; amount: string; note: string }>({ idCurrency: 0, method: "cash", amount: "", note: "" });
@@ -78,12 +81,16 @@ export function useCustomers(t: T) {
   // the currencies and rates a debt payment needs; a failure is said in the debt window with Try again, never swallowed.
   // Why: Pay debt opened empty and Pay did nothing, with no message, after the line dropped for a second at page open.
   const [moneyError, setMoneyError] = useState<string | null>(null);
-  const loadMoney = useCallback(async () => {
-    setMoneyError(null);
+  const hasMoney = useRef(false);
+  const moneyAsked = useRef(0);
+  const loadMoney = useCallback(async (quiet = false) => {
+    const n = ++moneyAsked.current;
+    if (!quiet) setMoneyError(null);
     try {
       const [c, r] = await Promise.all([withTimeout(db.customers.currencies()), withTimeout(db.customers.rates())]);
-      setCurrencies(c); setRates(r);
-    } catch (e) { setMoneyError(errorKey(errorCode(e))); }
+      if (n !== moneyAsked.current) return;
+      hasMoney.current = true; setCurrencies(c); setRates(r); setMoneyError(null);
+    } catch (e) { if (n === moneyAsked.current && (!quiet || !hasMoney.current)) setMoneyError(errorKey(errorCode(e))); }
   }, [db]);
   useEffect(() => { void loadMoney(); }, [loadMoney]);
   useEffect(() => { const id = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(id); }, [search]);
@@ -93,17 +100,18 @@ export function useCustomers(t: T) {
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setLoadError(null); setMoreError(null); setPage(null); }
+    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
-      const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
+      const want = quiet ? Math.max(had, p.rows.length) : p.rows.length;
       while (p.rows.length < Math.min(want, p.total)) {
         const next = await ask(p.rows.length);
         if (next.rows.length === 0) break;
         p = joinPage(p.rows, next);
       }
-      if (n === asked.current) { setPage(p); setLoadError(null); }
-    } catch (e) { if (n === asked.current && !quiet) { setPage(null); setLoadError(errorKey(errorCode(e))); } }
+      if (n === asked.current) { hasPage.current = true; setPage((prev) => (quiet ? keepJoined(p, prev?.rows ?? [], had) : p)); setLoadError(null); }
+    } catch (e) { if (n === asked.current && (!quiet || !hasPage.current)) { setPage(null); setLoadError(errorKey(errorCode(e))); } }
   }, [ask, page?.rows.length]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new filter, search or sort starts again from the top
   useEffect(() => { void load(); }, [ask]);
@@ -116,7 +124,7 @@ export function useCustomers(t: T) {
       if (n !== asked.current) return;
       setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
+    finally { if (n === asked.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
 
   const pick = useCallback((id: number | null) => setPicked(id), []);
@@ -147,24 +155,24 @@ export function useCustomers(t: T) {
       if (moneyError) void loadMoney();   // the currencies failed before: try again as the window opens
     }
   }, [base, moneyError, loadMoney]);
-  const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
+  const close = useCallback(() => { if (busyRef.current) return; keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // after a save: the list, then the debts of the customer on screen (a removed one's next customer reads its own)
   // `what`: the saved action's key name (keyFor); a save with no key leaves every debt's key alone. `again`: its key was kept
   // through a closed window, so the database counted this save as that earlier try: the window stays open saying so
   // (SAVED_WITH_EARLIER) and the next tap is a new payment. Example: Omar pays 10,000 at 14:00 (reply lost) and 10,000 more at 18:00
-  const after = async (message: string, what?: string, again = false) => {
+  const after = useCallback(async (message: string, what?: string, again = false) => {
     if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(message); setWin(null); } if (what) keys.current.delete(what);
     setFrozen(keys.current.frozen());   // saved: the fields unlock
     await load(true);
     void reloadDebts();
-  };
+  }, [toast, load, reloadDebts]);
 
   // ── add or change a customer ──
   const saveCustomer = useCallback(async () => {
-    if (win?.kind !== "customer") return;
+    if (win?.kind !== "customer" || busyRef.current) return;
     if (!form.name.trim()) return setProblem("NAME_REQUIRED");
-    setBusy(true); setProblem(null);
+    setBusyNow(true); setProblem(null);
     try {
       const phone = form.phone.trim() || null;
       if (win.customer) {
@@ -175,27 +183,27 @@ export function useCustomers(t: T) {
         await after(t("toast.added", { name: form.name.trim() }));
         pick(id);
       }
-    } catch (e) { setProblem(errorCode(e)); } finally { setBusy(false); }
-  }, [win, form, db, t, pick]);   // after() reads the latest load/loadDebts
+    } catch (e) { setProblem(errorCode(e)); } finally { setBusyNow(false); }
+  }, [win, form, db, t, pick, after, setBusyNow]);
 
   // ── remove a customer: Remove in the edit window asks first; Back returns to the edit window with what was typed ──
   const askRemove = useCallback(() => {
-    if (win?.kind === "customer" && win.customer) { setProblem(null); setWin({ kind: "remove", customer: win.customer }); }
+    if (!busyRef.current && win?.kind === "customer" && win.customer) { setProblem(null); setWin({ kind: "remove", customer: win.customer }); }
   }, [win]);
   const backToEdit = useCallback(() => {
-    if (win?.kind === "remove") { setProblem(null); setWin({ kind: "customer", customer: win.customer }); }
+    if (!busyRef.current && win?.kind === "remove") { setProblem(null); setWin({ kind: "customer", customer: win.customer }); }
   }, [win]);
   // removed as saved, never with half-typed edits from the window before (a name cleared there must not block it)
   const removeCustomer = useCallback(async () => {
-    if (win?.kind !== "remove") return;
+    if (win?.kind !== "remove" || busyRef.current) return;
     const c = win.customer;
-    setBusy(true); setProblem(null);
+    setBusyNow(true); setProblem(null);
     try {
       await withTimeout(db.customers.update(c, { name: c.name, phone: c.phone, note: c.note, isActive: c.isActive, removed: true }));
       setPicked(null);
       await after(t("toast.removed", { name: c.name }));
-    } catch (e) { setProblem(errorCode(e)); } finally { setBusy(false); }
-  }, [win, db, t]);   // after() reads the latest load/loadDebts
+    } catch (e) { setProblem(errorCode(e)); } finally { setBusyNow(false); }
+  }, [win, db, t, after, setBusyNow]);
 
   // ── a debt payment or write-off, for one bill ──
   const payCurrency = currencies.find((c) => c.id === pay.idCurrency) ?? base;
@@ -216,13 +224,13 @@ export function useCustomers(t: T) {
     : changeCur.id === payCurrency?.id && handed && rate ? sameCurrencyChange(handed, win.debt.owed, rate)
     : coverIn(extra, changeRate) ?? 0;
   const saveDebt = useCallback(async () => {
-    if (!win || (win.kind !== "pay" && win.kind !== "write_off") || !payCurrency) return;
+    if (!win || (win.kind !== "pay" && win.kind !== "write_off") || !payCurrency || busyRef.current) return;
     const amount = parseAmount(pay.amount);
     if (!amount) return setProblem("AMOUNT_REQUIRED");
     if (win.kind === "write_off" && !pay.note.trim()) return setProblem("NOTE_REQUIRED");
     // one key per debt, paid or written off: a retry the other way is refused, never saved a second time
     const what = `debt:${win.customer.id}:${win.debt.idBill}`, again = keys.current.left(what);
-    setBusy(true); setProblem(null);
+    setBusyNow(true); setProblem(null);
     try {
       if (win.kind === "pay") await withTimeout(db.customers.payDebt(keyFor(what), win.customer.id, win.debt.idBill, amount, payCurrency.id, pay.method,
         change > 0 && changeCur ? { amount: change, idCurrency: changeCur.id } : undefined));
@@ -230,11 +238,11 @@ export function useCustomers(t: T) {
       await after(t(win.kind === "pay" ? "toast.paid" : "toast.written_off"), what, again);
     } catch (e) {   // REQUEST KEY RULE: a lost reply may have been saved, so show the debts as they are now; REUSED: the next tap a new key
       const c = errorCode(e); setProblem(c); void load(true); void reloadDebts(); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.failed(what, c); setFrozen(keys.current.frozen());
-    } finally { setBusy(false); }
-  }, [win, pay, payCurrency, change, changeCur, db, t]);   // after() reads the latest load and reloadDebts
+    } finally { setBusyNow(false); }
+  }, [win, pay, payCurrency, change, changeCur, db, t, after, load, reloadDebts, setBusyNow]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void load(true); void reloadDebts(); if (moneyError) void loadMoney(); });
+  useOnReturn(() => { void load(true); void reloadDebts(); void loadMoney(true); });
   return {
     loading: page === null && loadError === null, loadError, retry: () => void load(), base, currencies,
     shown, counts, filter, setFilter: (f: Filter) => { setFilter(f); setPicked(null); }, search, setSearch, picked, pick, current, debts, debtsError,

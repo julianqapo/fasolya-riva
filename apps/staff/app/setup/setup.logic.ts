@@ -46,9 +46,13 @@ export function useSetup() {
   const [notYet, setNotYet] = useState(false);   // Check now: the owner has not switched yet
   const [netOpen, setNetOpen] = useState(false);   // once chosen, the choice is one line until Change opens it again
 
+  const asked = useRef(0);
   const load = useCallback(async () => {
-    try { setStatus(await withTimeout(db.shopPc.setupStatus())); setLoadError(null); }
-    catch (e) { setLoadError(setupErrorKey(errorCode(e))); }
+    const n = ++asked.current;
+    try {
+      const next = await withTimeout(db.shopPc.setupStatus());
+      if (n === asked.current) { setStatus(next); setLoadError(null); }
+    } catch (e) { if (n === asked.current) setLoadError(setupErrorKey(errorCode(e))); }
   }, [db]);
   useEffect(() => { void load(); }, [load]);
   // a stage that is not read every few seconds (asked again, switched off) is read when the page comes back to the front
@@ -180,8 +184,8 @@ export function useSetup() {
     status, loadError, retry: () => void load(), slug, setSlug: (v: string) => { setSlug(v); setError(null); },
     username, setUsername: (v: string) => { setUsername(v); setError(null); }, password, setPassword: (v: string) => { setPassword(v); setError(null); },
     showPassword, toggleShow: () => setShowPassword((v) => !v), busy, error, blockedMinutes, ask, startOver, check, notYet, update, updating,
-    againOpen, openAgain: () => { setAgainOpen(true); setSignOutOpen(false); setError(null); }, startAgain,
-    signOutOpen, openSignOut: () => { setSignOutOpen(true); setAgainOpen(false); setError(null); }, closeSignOut: () => { setSignOutOpen(false); setError(null); }, signOutPc,
+    againOpen, openAgain: () => { setAgainOpen(true); setSignOutOpen(false); setPassword(""); setBlockedMinutes(0); setError(null); }, startAgain,
+    signOutOpen, openSignOut: () => { setSignOutOpen(true); setAgainOpen(false); setPassword(""); setBlockedMinutes(0); setError(null); }, closeSignOut: () => { setSignOutOpen(false); setPassword(""); setBlockedMinutes(0); setError(null); }, signOutPc,
     androidApp, netError, netBusy, chooseNetwork, netOpen, openNetwork: () => { setNetOpen(true); setNetError(null); },
   };
 }

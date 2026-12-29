@@ -14,7 +14,7 @@ import type { Sort } from "@fasolya/ui/components/Table";
 import { parseAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { RequestKeys } from "@fasolya/services/request-key";
-import { joinPage } from "@fasolya/ui/table-pages";
+import { joinPage, keepJoined } from "@fasolya/ui/table-pages";
 import { bookingsHelp } from "./bookings.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
@@ -50,11 +50,14 @@ export function useBookings(t: T) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "when", descending: false });   // the earliest first, its arrow from the first load
   const asked = useRef(0);
+  const hasPage = useRef(false);
   const [setup, setSetup] = useState<{ places: Place[]; base: Currency } | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const setBusyNow = useCallback((v: boolean) => { busyRef.current = v; setBusy(v); }, []);
   const [problem, setProblem] = useState<string | null>(null);
   const [form, setForm] = useState({ date: "", time: "", people: 2, morePeople: "", idPlace: null as number | null, name: "", phone: "", note: "",
     amount: "", method: "cash" as PaymentMethod, status: "cancelled" as "cancelled" | "no_show" });
@@ -73,17 +76,18 @@ export function useBookings(t: T) {
   // the first 50, or (quiet, after a change) as many as the screen had
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    if (!quiet) { setLoadError(null); setMoreError(null); setPage(null); }
+    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
-      const want = quiet ? Math.max(page?.rows.length ?? 0, p.rows.length) : p.rows.length;
+      const want = quiet ? Math.max(had, p.rows.length) : p.rows.length;
       while (p.rows.length < Math.min(want, p.total)) {
         const next = await ask(p.rows.length);
         if (next.rows.length === 0) break;
         p = joinPage(p.rows, next);
       }
-      if (n === asked.current) { setPage(p); setLoadError(null); }
-    } catch (e) { if (n === asked.current && !quiet) setLoadError(errorKey(errorCode(e))); }
+      if (n === asked.current) { hasPage.current = true; setPage((prev) => (quiet ? keepJoined(p, prev?.rows ?? [], had) : p)); setLoadError(null); }
+    } catch (e) { if (n === asked.current && (!quiet || !hasPage.current)) setLoadError(errorKey(errorCode(e))); }
   }, [ask, page?.rows.length]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new day or sort starts again from the top
   useEffect(() => { void load(); setPicked(null); }, [ask]);
@@ -93,30 +97,35 @@ export function useBookings(t: T) {
     setLoadingMore(true); setMoreError(null);
     try { const next = await ask(page.rows.length); if (n === asked.current) setPage((p) => p && joinPage(p.rows, next)); }
     catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { setLoadingMore(false); }
+    finally { if (n === asked.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
-  useEffect(() => { void withTimeout(db.bookings.setup()).then(setSetup, () => setSetup(null)); }, [db]);
+  const loadSetup = useCallback(() => {
+    void withTimeout(db.bookings.setup()).then(setSetup, () => undefined);
+  }, [db]);
+  useEffect(() => { loadSetup(); }, [loadSetup]);
 
   const rows = useMemo(() => page?.rows ?? [], [page]);
   const current = rows.find((b) => b.id === picked) ?? rows[0] ?? null;
 
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w);
+    if (!setup) loadSetup();
     const b = w.booking;
     const when = b?.at ?? nextHour(day === "tomorrow");
     const people = b?.people ?? 2;
     setForm({ date: dateText(when), time: timeText(when), people: Math.min(people, 8), morePeople: people >= 8 ? String(people) : "",
       idPlace: b?.idPlace ?? null, name: b?.name ?? "", phone: b?.phone ?? "", note: w.kind === "cancel" ? "" : b?.note ?? "",
       amount: "", method: "cash", status: "cancelled" });
-  }, [day]);
-  const close = useCallback(() => { keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
+  }, [day, setup, loadSetup]);
+  const close = useCallback(() => { if (busyRef.current) return; keys.current.cancel(); setFrozen(false); setWin(null); }, []);   // FREEZE RULE: Close cancels a frozen try, fresh key next time
   useEffect(() => { if (!win) keys.current.leave(); }, [win]);   // a key still kept now belongs to a try whose window was closed
   // `what`: the action's key name (keyFor), forgotten only when that action is saved or refused as REUSED; a save with no key
   // (a booking changed, arrived or cancelled) leaves every other action's key alone
   // `again`: the key was kept through a closed window, so the database counted this save as that earlier try: the window
   // stays open saying so (SAVED_WITH_EARLIER) and the next tap is a new action. Example: a second 20,000 deposit for Sara
   const run = useCallback(async (work: () => Promise<unknown>, message: string, what?: string) => {
-    setBusy(true); setProblem(null);
+    if (busyRef.current) return;
+    setBusyNow(true); setProblem(null);
     const again = !!what && keys.current.left(what);
     try {
       await withTimeout(work());
@@ -129,8 +138,8 @@ export function useBookings(t: T) {
       if (c === "REQUEST_KEY_REUSED" && what) keys.current.delete(what); else if (what) keys.current.failed(what, c); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap gets a new key
       await load(true);   // a lost reply may have been saved, or the booking changed elsewhere: show the day as it is now
     }
-    finally { setBusy(false); }
-  }, [toast, load]);
+    finally { setBusyNow(false); }
+  }, [toast, load, setBusyNow]);
 
   const saveBooking = useCallback(async () => {
     if (win?.kind !== "booking") return;
@@ -165,12 +174,15 @@ export function useBookings(t: T) {
     await run(() => db.bookings.cancel(b.id, form.status, form.note), t(form.status === "no_show" ? "toast.no_show" : "toast.cancelled", { name: b.name || b.phone || "" }));
   }, [win, form.status, form.note, run, db, t]);
 
-  // a booking made or changed on another tablet shows at once (REALTIME RULE: booking)
-  useEffect(() => db.bookings.watch(() => { void load(true); }), [db, load]);
+  // a booking made or changed on another tablet shows at once (REALTIME RULE: booking); held in a ref so scrolling or
+  // switching days never tears down and rejoins the channel
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useEffect(() => db.bookings.watch(() => { void loadRef.current(true); }), [db]);
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void load(true); });
+  useOnReturn(() => { void load(true); if (!setup) loadSetup(); });
   return {
-    day, setDay, loading: page === null && loadError === null, loadError, retry: () => void load(), rows, current, picked, pick: setPicked,
+    day, setDay, loading: page === null && loadError === null, loadError, retry: () => { void load(); if (!setup) loadSetup(); }, rows, current, picked, pick: setPicked,
     toCome: page?.toCome ?? 0, places: setup?.places ?? [], base: setup?.base ?? null,
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     win, origin, open, close, busy, problem, frozen,

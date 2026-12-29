@@ -3,9 +3,11 @@
 // and how many overpaid bills wait to be returned (list_overpaid_bills, 0424). Read through the services (CLAUDE.md section
 // 5) and refreshed when a bill or an order changes (Realtime), when a page says it changed one (countsChanged), and once a
 // minute in case a change was missed. A count that cannot be read is left out, never shown wrong. No JSX.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServices } from "@fasolya/services/services";
 import { errorCode } from "@fasolya/services/errors";
+import { useSession } from "./session.tsx";
+import { useOnReturn } from "./on-return.ts";
 
 const CHANGED = "fasolya:counts";
 /** A page changed what a count counts (Corrections returned an overpayment): the menu reads its counts again at once. */
@@ -14,29 +16,40 @@ export const countsChanged = () => window.dispatchEvent(new Event(CHANGED));
 /** The counts by page address ("/kitchen/": 6); a page with nothing waiting has no count. */
 export function useNavCounts(): Record<string, number> {
   const { db } = useServices();
+  const { session } = useSession();
+  const who = session ? `${session.idBusiness}:${session.idStaff}` : null;
   const [counts, setCounts] = useState<Record<string, number>>({});
-  const noCorrections = useRef(false);   // a login that may not make corrections: asked once, never again
+  const noCorrections = useRef(false);   // a login that may not make corrections: asked once per login, never again
+  const asked = useRef(0);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => { noCorrections.current = false; setCounts({}); }, [who]);
+
+  const load = useCallback(async () => {
+    if (!who) return;
+    const n = ++asked.current;
+    const [kitchen, orders, overpaid] = await Promise.allSettled([db.bills.kitchen(), db.onlineOrders.listWaiting(),
+      noCorrections.current ? Promise.reject(new Error("not asked")) : db.corrections.overpaidBills()]);
+    if (!alive.current || n !== asked.current) return;
+    if (overpaid.status === "rejected" && errorCode(overpaid.reason) === "NO_PERMISSION") noCorrections.current = true;
+    setCounts((c) => ({
+      ...c,
+      ...(kitchen.status === "fulfilled" ? { "/kitchen/": new Set(kitchen.value.map((l) => l.idBill)).size } : {}),
+      ...(orders.status === "fulfilled" ? { "/online-orders/": orders.value.orders.length } : {}),
+      ...(overpaid.status === "fulfilled" ? { "/corrections/": overpaid.value.length } : {}),
+    }));
+  }, [db, who]);
+
   useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      const [kitchen, orders, overpaid] = await Promise.allSettled([db.bills.kitchen(), db.onlineOrders.listWaiting(),
-        noCorrections.current ? Promise.reject(new Error("not asked")) : db.corrections.overpaidBills()]);
-      if (!alive) return;
-      if (overpaid.status === "rejected" && errorCode(overpaid.reason) === "NO_PERMISSION") noCorrections.current = true;
-      setCounts((c) => ({
-        ...c,
-        ...(kitchen.status === "fulfilled" ? { "/kitchen/": new Set(kitchen.value.map((l) => l.idBill)).size } : {}),
-        ...(orders.status === "fulfilled" ? { "/online-orders/": orders.value.orders.length } : {}),
-        ...(overpaid.status === "fulfilled" ? { "/corrections/": overpaid.value.length } : {}),
-      }));
-    };
+    if (!who) return;
     void load();
     const offBills = db.bills.watch(() => { void load(); });
     const offOrders = db.onlineOrders.watch(() => { void load(); });
     const every = setInterval(() => { void load(); }, 60_000);
     const changed = () => { void load(); };
     window.addEventListener(CHANGED, changed);
-    return () => { alive = false; offBills(); offOrders(); clearInterval(every); window.removeEventListener(CHANGED, changed); };
-  }, [db]);
+    return () => { offBills(); offOrders(); clearInterval(every); window.removeEventListener(CHANGED, changed); };
+  }, [db, who, load]);
+  useOnReturn(() => { void load(); });
   return counts;
 }
