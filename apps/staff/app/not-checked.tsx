@@ -3,7 +3,7 @@
 // the shop PC did not answer. It says why and never asks for the login by itself; it goes on by itself once the answer comes
 // (session.tsx). "Log in again" is the way out when the cause never passes. Why: a waiter with a weak Wi-Fi opened the app,
 // one read failed, and the login page asked for a password they may not have with them.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { WifiOff } from "lucide-react";
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { useLanguage, useT } from "@fasolya/ui/language";
@@ -21,7 +21,12 @@ import styles from "./error.module.css";
 export function NotChecked({ reason }: { reason: string }) {
   const { retry, signOut } = useSession();
   const [busy, setBusy] = useState<"retry" | "login" | null>(null);
-  const run = (what: "retry" | "login", work: () => Promise<void>) => { setBusy(what); void work().finally(() => setBusy(null)); };
+  const busyRef = useRef(false);
+  const run = (what: "retry" | "login", work: () => Promise<void>) => {
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(what);
+    void work().catch(() => undefined).finally(() => { busyRef.current = false; setBusy(null); });
+  };
   const touch = useLayoutClass() !== "desktop";
   const { language } = useLanguage();
   const t = useT();

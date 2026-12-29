@@ -45,7 +45,7 @@
   "hide_password": "ܛܫܝ ܡܠܬܐ ܕܥܘܠܐ",
   "error.WRONG_LOGIN": "ܫܡܐ ܕܐܣܘܪܐ، ܫܡܐ ܕܡܦܠܚܢܐ ܐܘ ܡܠܬܐ ܕܥܘܠܐ ܠܐ ܫܪܝܪܐ.",
   "error.WRONG_LOGIN_PC": "ܫܡܐ ܕܡܦܠܚܢܐ ܐܘ ܡܠܬܐ ܕܥܘܠܐ ܠܐ ܫܪܝܪܐ.",
-  "error.BUSINESS_CLOSED": "ܗܢܐ ܥܒܕܐ ܚܪܝܡܐ.",
+  "error.BUSINESS_CLOSED": "ܗܢܐ ܥܒܕܐ ܐܚܝܕ.",
   "error.LOGIN_UNAVAILABLE": "ܥܘܠܐ ܕܦܠܚ̈ܐ ܠܐ ܦܠܚ ܗܫܐ. ܢܣܝ ܡܚܕܐ، ܐܘ ܫܐܠ ܠܡܪܐ.",
   "error.LOGIN_UNAVAILABLE_OWNER": "ܒܪܝܬܐ ܕܥܒܕܟ ܠܐ ܦܠܚܐ ܗܫܐ. ܢܣܝ ܬܘܒ ܒܬܪ ܩܛܝܢܬܐ.",
   "error.STAFF_FIELDS_REQUIRED": "ܟܬܘܒ ܫܡܐ ܕܐܣܘܪܐ، ܫܡܐ ܕܡܦܠܚܢܐ ܘܡܠܬܐ ܕܥܘܠܐ.",

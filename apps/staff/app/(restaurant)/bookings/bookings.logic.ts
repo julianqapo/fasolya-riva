@@ -11,7 +11,7 @@ import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { Currency, PaymentMethod, Place } from "@fasolya/services/bills";
 import type { Booking, BookingDay, BookingPage, BookingSort } from "@fasolya/services/bookings";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { checkAmount } from "@fasolya/ui/i18n";
+import { checkAmount, latinDigits } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage, keepJoined } from "@fasolya/ui/table-pages";
@@ -50,8 +50,12 @@ export function useBookings(t: T) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "when", descending: false });   // the earliest first, its arrow from the first load
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const hasPage = useRef(false);
   const [setup, setSetup] = useState<{ places: Place[]; base: Currency } | null>(null);
+  const [setupError, setSetupError] = useState<string | null>(null);
+  const setupAsked = useRef(0);
+  const hasSetup = useRef(false);
   const [picked, setPicked] = useState<number | null>(null);
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
@@ -76,7 +80,7 @@ export function useBookings(t: T) {
   // the first 50, or (quiet, after a change) as many as the screen had
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    if (!quiet) { moreSeq.current++; setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
     const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
@@ -94,13 +98,19 @@ export function useBookings(t: T) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;   // a filter, period or sort changed meanwhile: these 50 belong to the old list
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try { const next = await ask(page.rows.length); if (n === asked.current) setPage((p) => p && joinPage(p.rows, next)); }
     catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
-  const loadSetup = useCallback(() => {
-    void withTimeout(db.bookings.setup()).then(setSetup, () => undefined);
+  const loadSetup = useCallback((quiet = false) => {
+    const n = ++setupAsked.current;
+    if (!quiet) setSetupError(null);
+    void withTimeout(db.bookings.setup()).then(
+      (s) => { if (n === setupAsked.current) { hasSetup.current = true; setSetup(s); setSetupError(null); } },
+      (e) => { if (n === setupAsked.current && (!quiet || !hasSetup.current)) setSetupError(errorKey(errorCode(e))); },
+    );
   }, [db]);
   useEffect(() => { loadSetup(); }, [loadSetup]);
 
@@ -146,8 +156,10 @@ export function useBookings(t: T) {
     const at = fromFields(form.date, form.time, businessZone());
     if (!at) return setProblem("TIME_REQUIRED");
     if (!form.name.trim() && !form.phone.trim()) return setProblem("WHO_REQUIRED");
-    const people = form.people >= 8 ? Number(form.morePeople) : form.people;
+    const rawMore = latinDigits(form.morePeople).trim();
+    const people = form.people >= 8 ? (/^\d+$/.test(rawMore) ? Number(rawMore) : NaN) : form.people;
     if (!Number.isInteger(people) || people < 1) return setProblem("PEOPLE_REQUIRED");
+    if (people > 2_147_483_647) return setProblem("NUMBER_TOO_BIG");
     const input = { idPlace: form.idPlace, at, people, name: form.name, phone: form.phone, note: form.note };
     const b = win.booking;
     if (b) return run(() => db.bookings.update(b.id, input), t("toast.saved", { name: form.name || form.phone }));
@@ -182,10 +194,10 @@ export function useBookings(t: T) {
   loadRef.current = load;
   useEffect(() => db.bookings.watch(() => { void loadRef.current(true); }), [db]);
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void load(true); if (!setup) loadSetup(); });
+  useOnReturn(() => { void load(true); loadSetup(true); });
   return {
     day, setDay, loading: page === null && loadError === null, loadError, retry: () => { void load(); if (!setup) loadSetup(); }, rows, current, picked, pick: setPicked,
-    toCome: page?.toCome ?? 0, places: setup?.places ?? [], base: setup?.base ?? null,
+    toCome: page?.toCome ?? 0, places: setup?.places ?? [], base: setup?.base ?? null, setupError, retrySetup: () => loadSetup(false),
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     win, origin, open, close, busy, problem, frozen,
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },

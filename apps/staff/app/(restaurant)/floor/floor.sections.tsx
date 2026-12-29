@@ -16,7 +16,7 @@ import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { Switch } from "@fasolya/ui/components/Switch";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
-import { elapsed, formatDateTime, formatMoney, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { elapsed, formatDateTime, formatMoney, formatNumber, formatQuantity, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import { errorKey, tileKey, type FloorState, type Tile } from "./floor.logic.ts";
 import styles from "./floor.module.css";
@@ -138,7 +138,7 @@ export function TableDetail({ t, language, s, touch }: P) {
   // the opening time in the business's own time zone (zone.ts)
   const at = (date: Date) => clock(date, language);
   const dishes = (done: boolean) => (d?.lines ?? []).filter((l) => l.isDone === done)
-    .map((l) => `${pickText(l.name, language)}${l.quantity > 1 ? ` ×${formatNumber(l.quantity, language)}` : ""}`).join(", ");
+    .map((l) => `${pickText(l.name, language)}${l.quantity !== 1 ? ` ×${formatQuantity(l.quantity, language)}` : ""}`).join(", ");
   return (
     <aside className={styles.detail}>
       <div className={styles.head}>
@@ -153,9 +153,13 @@ export function TableDetail({ t, language, s, touch }: P) {
           <>
             <div className={styles.row}>{t("opened")}<span className="numeric">{`${at(b.createdAt)} · ${openFor(s.minutesOpen(b), t, language)}`}</span></div>
             {waiter && <div className={styles.row}>{t("waiter")}<span>{waiter}</span></div>}
-            <div className={styles.row}>{t("items")}<span className="numeric">{d ? formatNumber(items, language) : "…"}</span></div>
+            <div className={styles.row}>{t("items")}<span className="numeric">{d ? formatQuantity(items, language) : s.detailError ? "—" : "…"}</span></div>
             {b.billRequestedAt && <div className={styles.row}>{t("state.bill")}<span className="numeric">{at(b.billRequestedAt)}</span></div>}
             {b.paid > 0 && <div className={styles.row}>{t("paid")}<span className="numeric">{money(b.paid)}</span></div>}
+            {!d && s.detailError && (
+              <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.detailError)}</p>
+                {retryHelps(s.detailError) && <Button touch={touch} data-help="obvious" onClick={s.retryDetail}>{t("retry")}</Button>}</div>
+            )}
           </>
         ) : x.kind === "table" && x.booking ? (
           <>
@@ -179,7 +183,7 @@ export function TableDetail({ t, language, s, touch }: P) {
           <Icon icon={HandCoins} />{t(b.billRequestedAt ? "bill_unask" : "bill_ask")}</Button>}
         {b && x.kind === "table" && <Button touch={touch} data-help="bill-move"
           disabled={s.busy || s.freePlaces.length === 0} title={s.freePlaces.length === 0 ? t("move_none") : undefined}
-          onClick={(e) => s.openMove(b, e.currentTarget.getBoundingClientRect())}><Icon icon={ArrowRightLeft} />{t("move")}</Button>}
+          onClick={(e) => s.openMove(b, x.place, e.currentTarget.getBoundingClientRect())}><Icon icon={ArrowRightLeft} />{t("move")}</Button>}
         {x.kind === "table" && (
           <Button touch={touch} data-help="table-edit" onClick={(e) => s.openTable(x.place, e.currentTarget.getBoundingClientRect())}>
             <Icon icon={Pencil} />{t("table.edit")}</Button>
@@ -196,7 +200,7 @@ export function TableWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const f = s.form;
   const shown = useLast(f);
   return (
-    <Modal help={null} open={f !== null} onClose={s.closeTable} title={t(shown?.place ? "table.edit" : "table.add")} icon={Armchair} context={t("title")}
+    <Modal frozen={s.frozen} help={null} open={f !== null} onClose={s.closeTable} title={t(shown?.place ? "table.edit" : "table.add")} icon={Armchair} context={t("title")}
       closeLabel={t("close")} origin={f?.from}
       footer={<div className={styles.windowActions}>
         {shown?.place && <Button variant="quietDanger" touch={touch} data-help="table-remove" disabled={s.busy} onClick={() => s.saveTable(true)}>
@@ -227,7 +231,7 @@ export function TableWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
 export function MoveWindow({ t, language, s, touch }: Omit<P, "touch"> & { touch: boolean }) {
   const viewOnly = useViewOnly();   // a hybrid business on its cloud address changes nothing (shared/ui/view-only.ts)
   const m = s.move;
-  const from = useLast(m && s.selected?.kind === "table" ? s.selected.place.number : null);
+  const from = useLast(m ? m.place.number : null);
   return (
     <Modal help={null} open={m !== null} onClose={s.closeMove} title={t("move_title", { n: from === null ? "" : formatNumber(from, language) })} icon={ArrowRightLeft}
       context={t("title")} closeLabel={t("close")} origin={m?.from}>

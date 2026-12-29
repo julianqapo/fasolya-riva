@@ -46,10 +46,16 @@ export function useKitchen(t: T) {
   const [now, setNow] = useState(() => Date.now());
   // the business's menu sections, and the ones this screen shows, remembered on this device (kitchen.choice.ts)
   const [sections, setSections] = useState<MenuSection[]>([]);
+  const [sectionsError, setSectionsError] = useState<string | null>(null);
+  const sectionsAsked = useRef(0);
+  const sectionsLoaded = useRef(false);
   const [shownText, setShown] = useStored("fasolya:kitchen-sections", "");
+  const savedIds = useMemo(() => (shownText === "" || shownText === "-" ? [] : shownText.split(",").map(Number).filter((id) => Number.isInteger(id) && id > 0)), [shownText]);
   const ids = useMemo(() => sections.map((x) => x.id), [sections]);
-  const picked = useMemo(() => shownSections(shownText, ids), [shownText, ids]);
-  const allShown = sections.length === 0 || picked.size === ids.length;
+  // while sections are still loading or failed to load, honor any explicit saved filter instead of dumping every section
+  const picked = useMemo(() => (sections.length > 0 ? shownSections(shownText, ids) : new Set(savedIds)), [sections.length, shownText, ids, savedIds]);
+  const allShown = sections.length > 0 ? picked.size === ids.length : shownText === "";
+  const noSection = sections.length > 0 ? picked.size === 0 : shownText === "-";
 
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
@@ -62,12 +68,17 @@ export function useKitchen(t: T) {
       if (n === asked.current && (!quiet || !hasLines.current)) setLoadError(errorKey(errorCode(e)));
     }
   }, [db]);
-  const loadSections = useCallback(() => {
-    void withTimeout(db.menu.sections()).then((r) => setSections(r.sections), () => undefined);
+  const loadSections = useCallback((quiet = false) => {
+    const n = ++sectionsAsked.current;
+    if (!quiet) setSectionsError(null);
+    void withTimeout(db.menu.sections()).then(
+      (r) => { if (n === sectionsAsked.current) { sectionsLoaded.current = true; setSections(r.sections); setSectionsError(null); } },
+      (e) => { if (n === sectionsAsked.current && (!quiet || !sectionsLoaded.current)) setSectionsError(errorKey(errorCode(e))); },
+    );
   }, [db]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { loadSections(); }, [loadSections]);
-  useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
+  useEffect(() => db.bills.watch(() => { void load(true); if (!sectionsLoaded.current) loadSections(true); }), [db, load, loadSections]);
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(h); }, []);
 
   const all = useMemo((): Ticket[] => {
@@ -136,11 +147,11 @@ export function useKitchen(t: T) {
   const setAlert = (change: Partial<AlertSettings>) => setAlertText(JSON.stringify({ ...alert, ...change }));
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void load(true); loadSections(); });
+  useOnReturn(() => { void load(true); loadSections(true); });
   return {
     loading: lines === null && loadError === null, loadError, retry: () => { void load(); loadSections(); },
     tickets, counts, filter, setFilter, minutes, done, doing,
-    sections, picked, allShown, noSection: sections.length > 0 && picked.size === 0,
+    sections, sectionsError, retrySections: () => loadSections(false), picked, allShown, noSection,
     /** A section turned on or off on this screen, or All (null): every one on, or off when all are on (kitchen.choice.ts). */
     pickSection: (id: number | null) => setShown(tapSection(shownText, ids, id)),
     alert, flashing, soundBlocked, alertWindow,

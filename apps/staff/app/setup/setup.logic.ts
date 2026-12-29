@@ -17,7 +17,7 @@ import { useOnReturn } from "../on-return.ts";
 /** Codes this page has its own words for; anything else shows error.UNKNOWN. */
 const KNOWN = ["WRONG_LOGIN", "WRONG_LOGIN_OWNER", "LOGIN_BLOCKED", "LOGIN_SLOWED", "STAFF_INACTIVE", "BUSINESS_CLOSED", "LOGIN_UNAVAILABLE", "INVALID_VALUE", "ALREADY_PAIRED",
   "SERVER_REPLACED", "LOCAL_NOT_EMPTY", "CLOUD_UNREACHABLE", "CLOCK_WRONG", "CLOUD_LOGIN_REFUSED", "FIELDS_REQUIRED", "OWNER_FIELDS_REQUIRED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED", "TIMEOUT", "OWNER_ONLY",
-  "UNSENT_CHANGES", "PC_OLDER", "NO_UPDATE", "LOGIN_AGAIN", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "DISK_FULL", "UPDATE_NOT_SAVED", "UPDATE_POSTGRES_FAILED",
+  "OTHER_PAGE", "UNSENT_CHANGES", "PC_OLDER", "NO_UPDATE", "LOGIN_AGAIN", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "DISK_FULL", "UPDATE_NOT_SAVED", "UPDATE_POSTGRES_FAILED",
   "PAYMENTS_IN_PROGRESS"];
 export const setupErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 /** While one of these, the page reads the PC again every 3 seconds: something is on its way. Not asked yet, too: a request whose
@@ -80,7 +80,8 @@ export function useSetup() {
     if (!slug.trim() || !username.trim() || !password) { setError("error.FIELDS_REQUIRED"); return; }
     sending.current = true; setBusy(true); setError(null);
     try {
-      setStatus(await db.shopPc.ask(slug, username, password));
+      const next = await db.shopPc.ask(slug, username, password);
+      asked.current++; setStatus(next); setLoadError(null);
       setPassword("");
     } catch (x) {
       const code = errorCode(x);
@@ -97,7 +98,8 @@ export function useSetup() {
     if (!username.trim() || !password) { setError("error.OWNER_FIELDS_REQUIRED"); return; }
     sending.current = true; setBusy(true); setError(null);
     try {
-      setStatus(await withTimeout(db.shopPc.startAgain(username, password, confirm), 125_000));   // the database is rebuilt: up to two minutes
+      const next = await withTimeout(db.shopPc.startAgain(username, password, confirm), 125_000);   // the database is rebuilt: up to two minutes
+      asked.current++; setStatus(next); setLoadError(null);
       setPassword(""); setAgainOpen(false);
     } catch (x) {
       const code = errorCode(x);
@@ -115,7 +117,8 @@ export function useSetup() {
     if (needsLogin && (!username.trim() || !password)) { setError("error.OWNER_FIELDS_REQUIRED"); return; }
     sending.current = true; setBusy(true); setError(null);
     try {
-      setStatus(await withTimeout(db.shopPc.signOutPc(needsLogin ? { username, password, confirm } : { confirm }), 125_000));
+      const next = await withTimeout(db.shopPc.signOutPc(needsLogin ? { username, password, confirm } : { confirm }), 125_000);
+      asked.current++; setStatus(next); setLoadError(null);
       setPassword(""); setSignOutOpen(false);
     } catch (x) {
       const code = errorCode(x);
@@ -131,7 +134,7 @@ export function useSetup() {
   const chooseNetwork = useCallback(async (card: string) => {
     if (sending.current) return;
     sending.current = true; setNetBusy(true); setNetError(null);
-    try { setStatus(await withTimeout(db.shopPc.chooseNetwork(card))); setNetOpen(false); }
+    try { const next = await withTimeout(db.shopPc.chooseNetwork(card)); asked.current++; setStatus(next); setLoadError(null); setNetOpen(false); }
     catch (x) {
       const code = errorCode(x);
       setNetError(code === "LOGIN_AGAIN" || code === "INVALID_VALUE" || code === "OWNER_ONLY" || code === "CLOUD_UNREACHABLE" ? `network.error.${code}` : setupErrorKey(code));
@@ -145,7 +148,7 @@ export function useSetup() {
     sending.current = true; setBusy(true); setError(null); setNotYet(false);
     try {
       const st = await withTimeout(db.shopPc.check());
-      setStatus(st); setNotYet(st.stage === "approved" && !st.problem);
+      asked.current++; setStatus(st); setLoadError(null); setNotYet(st.stage === "approved" && !st.problem);
     } catch (x) { setError(setupErrorKey(errorCode(x))); }
     finally { sending.current = false; setBusy(false); }
   }, [db]);
@@ -175,7 +178,7 @@ export function useSetup() {
   const startOver = useCallback(async () => {
     if (sending.current) return;   // one tap = one request
     sending.current = true; setBusy(true); setError(null);
-    try { setStatus(await withTimeout(db.shopPc.startOver())); }
+    try { const next = await withTimeout(db.shopPc.startOver()); asked.current++; setStatus(next); setLoadError(null); }
     catch (x) { setError(setupErrorKey(errorCode(x))); }
     finally { sending.current = false; setBusy(false); }
   }, [db]);
@@ -184,8 +187,8 @@ export function useSetup() {
     status, loadError, retry: () => void load(), slug, setSlug: (v: string) => { setSlug(v); setError(null); },
     username, setUsername: (v: string) => { setUsername(v); setError(null); }, password, setPassword: (v: string) => { setPassword(v); setError(null); },
     showPassword, toggleShow: () => setShowPassword((v) => !v), busy, error, blockedMinutes, ask, startOver, check, notYet, update, updating,
-    againOpen, openAgain: () => { setAgainOpen(true); setSignOutOpen(false); setPassword(""); setBlockedMinutes(0); setError(null); }, startAgain,
-    signOutOpen, openSignOut: () => { setSignOutOpen(true); setAgainOpen(false); setPassword(""); setBlockedMinutes(0); setError(null); }, closeSignOut: () => { setSignOutOpen(false); setPassword(""); setBlockedMinutes(0); setError(null); }, signOutPc,
+    againOpen, openAgain: () => { if (sending.current) return; setAgainOpen(true); setSignOutOpen(false); setPassword(""); setBlockedMinutes(0); setError(null); }, startAgain,
+    signOutOpen, openSignOut: () => { if (sending.current) return; setSignOutOpen(true); setAgainOpen(false); setPassword(""); setBlockedMinutes(0); setError(null); }, closeSignOut: () => { if (sending.current) return; setSignOutOpen(false); setPassword(""); setBlockedMinutes(0); setError(null); }, signOutPc,
     androidApp, netError, netBusy, chooseNetwork, netOpen, openNetwork: () => { setNetOpen(true); setNetError(null); },
   };
 }

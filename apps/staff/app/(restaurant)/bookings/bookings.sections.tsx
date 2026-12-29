@@ -160,17 +160,23 @@ function Problem({ t, code }: { t: T; code: string | null }) {
 
 /** The tables to choose from, as chips that wrap; `none` adds the no-table chip first, named by `noneKey`: "Chosen when they
  *  arrive" while booking, "No table" once they are here (owner, 2026-12-07: "when they arrive" made no sense at arrival). */
-function Tables({ t, language, s, none, noneKey = "on_the_day" }: Pick<P, "t" | "language" | "s"> & { none: boolean; noneKey?: string }) {
+function Tables({ t, language, s, touch, none, noneKey = "on_the_day" }: Pick<P, "t" | "language" | "s" | "touch"> & { none: boolean; noneKey?: string }) {
   const pick = (id: number | null) => s.setForm("idPlace", id);
   return (
-    <div className={styles.chips} role="radiogroup" aria-label={t("col.table")}>
-      {none && <button type="button" role="radio" aria-checked={s.form.idPlace === null} data-help="table-pick"
-        className={`${styles.chip} ${s.form.idPlace === null ? styles.chipOn : ""}`} onClick={() => pick(null)}>{t(noneKey)}</button>}
-      {s.places.filter((p) => p.available).map((p) => (
-        <button key={p.id} type="button" role="radio" aria-checked={s.form.idPlace === p.id} data-help="table-pick"
-          className={`${styles.chip} ${s.form.idPlace === p.id ? styles.chipOn : ""}`} onClick={() => pick(p.id)}>{t("table_n", { n: formatNumber(p.number, language) })}</button>
-      ))}
-    </div>
+    <>
+      <div className={styles.chips} role="radiogroup" aria-label={t("col.table")}>
+        {none && <button type="button" role="radio" aria-checked={s.form.idPlace === null} data-help="table-pick"
+          className={`${styles.chip} ${s.form.idPlace === null ? styles.chipOn : ""}`} onClick={() => pick(null)}>{t(noneKey)}</button>}
+        {s.places.filter((p) => p.available).map((p) => (
+          <button key={p.id} type="button" role="radio" aria-checked={s.form.idPlace === p.id} data-help="table-pick"
+            className={`${styles.chip} ${s.form.idPlace === p.id ? styles.chipOn : ""}`} onClick={() => pick(p.id)}>{t("table_n", { n: formatNumber(p.number, language) })}</button>
+        ))}
+      </div>
+      {s.setupError && s.places.length === 0 && (
+        <div className={styles.warn} role="alert"><Icon icon={TriangleAlert} size={18} /><span>{t(s.setupError)}</span>
+          {retryHelps(s.setupError) && <Button touch={touch} data-help="obvious" onClick={s.retrySetup}>{t("retry")}</Button>}</div>
+      )}
+    </>
   );
 }
 
@@ -201,7 +207,7 @@ export function BookingWindows({ t, language, s, touch }: P) {
             <Input label={t("how_many")} touch={touch} inputMode="numeric" dir="ltr" value={s.form.morePeople} onChange={(e) => s.setForm("morePeople", e.target.value)} />
           </Reveal>
           <span className={styles.label}>{t("table_or_day")}</span>
-          <Tables t={t} language={language} s={s} none />
+          <Tables t={t} language={language} s={s} touch={touch} none />
           <Input label={t("note")} touch={touch} maxLength={500} value={s.form.note} onChange={(e) => s.setForm("note", e.target.value)} />
           <Problem t={t} code={s.problem} />
         </div>
@@ -209,8 +215,8 @@ export function BookingWindows({ t, language, s, touch }: P) {
 
       <Modal frozen={s.frozen} help={null} open={w?.kind === "deposit"} onClose={s.close} title={t("deposit")} icon={Wallet} context={depShow?.booking ? who(t, depShow.booking) : t("title")} closeLabel={t("close")}
         origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="deposit-save" onClick={() => void s.saveDeposit()}>{t("take_deposit")}</Button>}>
-        {s.base && (
+        footer={<Button variant="primary" touch={touch} loading={s.busy} disabled={!s.base} data-help="deposit-save" onClick={() => void s.saveDeposit()}>{t("take_deposit")}</Button>}>
+        {s.base ? (
           <div className={styles.wrap}><div className={styles.grid2}>
             <div className={styles.form}>
               <Choice label={t("paid_by")} value={s.form.method} data-help="deposit-method" touch={touch} fill onPick={(v) => s.setForm("method", v)}
@@ -221,7 +227,10 @@ export function BookingWindows({ t, language, s, touch }: P) {
             <AmountPad value={s.form.amount} onChange={(v) => s.setForm("amount", v)} label={t("deposit")} currency={s.base.code}
               eraseLabel={t("erase")} touch={touch} />
           </div></div>
-        )}
+        ) : s.setupError ? (
+          <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.setupError)}</p>
+            {retryHelps(s.setupError) && <Button touch={touch} data-help="obvious" onClick={s.retrySetup}>{t("retry")}</Button>}</div>
+        ) : <Skeleton height={160} radius={12} />}
       </Modal>
 
       <Modal frozen={s.frozen} help={null} open={w?.kind === "arrived"} onClose={s.close} title={t("arrived_title")} icon={Armchair} context={arrShow?.booking ? who(t, arrShow.booking) : t("title")} closeLabel={t("close")}
@@ -229,7 +238,7 @@ export function BookingWindows({ t, language, s, touch }: P) {
         footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="arrived-save" onClick={() => void s.saveArrived()}>{t("seat_them")}</Button>}>
         <div className={styles.form}>
           <span className={styles.label}>{t("seat_at")}</span>
-          <Tables t={t} language={language} s={s} none={arrShow?.booking.idPlace === null} noneKey="no_table" />
+          <Tables t={t} language={language} s={s} touch={touch} none={arrShow?.booking.idPlace === null} noneKey="no_table" />
           <p className={styles.hint}>{t(arrShow?.booking.idPlace === null ? "arrived_hint_none" : "arrived_hint")}</p>
           <Problem t={t} code={s.problem} />
         </div>

@@ -23,21 +23,24 @@ export function useNavCounts(): Record<string, number> {
   const asked = useRef(0);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  useEffect(() => { noCorrections.current = false; setCounts({}); }, [who]);
+  useEffect(() => { asked.current++; noCorrections.current = false; setCounts({}); }, [who]);
 
   const load = useCallback(async () => {
     if (!who) return;
     const n = ++asked.current;
     const [kitchen, orders, overpaid] = await Promise.allSettled([db.bills.kitchen(), db.onlineOrders.listWaiting(),
-      noCorrections.current ? Promise.reject(new Error("not asked")) : db.corrections.overpaidBills()]);
+      noCorrections.current ? Promise.resolve(null) : db.corrections.overpaidBills()]);
     if (!alive.current || n !== asked.current) return;
-    if (overpaid.status === "rejected" && errorCode(overpaid.reason) === "NO_PERMISSION") noCorrections.current = true;
-    setCounts((c) => ({
-      ...c,
-      ...(kitchen.status === "fulfilled" ? { "/kitchen/": new Set(kitchen.value.map((l) => l.idBill)).size } : {}),
-      ...(orders.status === "fulfilled" ? { "/online-orders/": orders.value.orders.length } : {}),
-      ...(overpaid.status === "fulfilled" ? { "/corrections/": overpaid.value.length } : {}),
-    }));
+    const deniedCorrections = overpaid.status === "rejected" && errorCode(overpaid.reason) === "NO_PERMISSION";
+    if (deniedCorrections) noCorrections.current = true;
+    setCounts((c) => {
+      const next = { ...c };
+      if (kitchen.status === "fulfilled") next["/kitchen/"] = new Set(kitchen.value.map((l) => l.idBill)).size;
+      if (orders.status === "fulfilled") next["/online-orders/"] = orders.value.orders.length;
+      if (deniedCorrections) delete next["/corrections/"];
+      else if (overpaid.status === "fulfilled" && overpaid.value !== null) next["/corrections/"] = overpaid.value.length;
+      return next;
+    });
   }, [db, who]);
 
   useEffect(() => {
@@ -50,6 +53,6 @@ export function useNavCounts(): Record<string, number> {
     window.addEventListener(CHANGED, changed);
     return () => { offBills(); offOrders(); clearInterval(every); window.removeEventListener(CHANGED, changed); };
   }, [db, who, load]);
-  useOnReturn(() => { void load(); });
+  useOnReturn(() => { noCorrections.current = false; void load(); });
   return counts;
 }

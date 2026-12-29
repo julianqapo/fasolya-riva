@@ -28,7 +28,7 @@ test("the payment Close saves carries Save payment's own key, so Try again never
 });
 
 test("only a payment that covers part of what is left is still refused with SAVE_PAYMENT_FIRST", () => {
-  assert.match(close, /handedBase < still\) return setProblem\("SAVE_PAYMENT_FIRST"\)/);
+  assert.match(close, /handedBase < still\)(?: \{[^}]*)?\s*return setProblem\("SAVE_PAYMENT_FIRST"\)/);
   assert.doesNotMatch(close, /payAuto\)\) return setProblem\("SAVE_PAYMENT_FIRST"\)/, "the old refusal of every typed payment");
 });
 
@@ -84,7 +84,7 @@ test("every payment says what it is for, so one typed on an old screen is refuse
 test("BILL_CHANGED clears the typed amount and change choice so a retry cannot charge the old amount or auto-tip", () => {
   const save = src.slice(src.indexOf("const savePayment = useCallback"), src.indexOf("// ── one money row"));
   for (const [name, fn] of [["savePayment", save], ["closeBill", close]] as const) {
-    assert.match(fn, /errorCode\(e\) === "BILL_CHANGED"[\s\S]*setPayAuto\(false\); setPay\(\(f\) => \(\{ \.\.\.f, amount: "" \}\)\); setExtraWay\(null\); setBack\(""\);/,
+    assert.match(fn, /(?:errorCode\(e\)|c) === "BILL_CHANGED"[\s\S]*setPayAuto\(false\); setPay\(\(f\) => \(\{ \.\.\.f, amount: "" \}\)\); setExtraWay\(null\); setBack\(""\);/,
       `${name} empties pay.amount and clears extraWay and back`);
   }
 });
@@ -92,5 +92,5 @@ test("BILL_CHANGED clears the typed amount and change choice so a retry cannot c
 test("BILL_ALREADY_PAID clears stale debt and write-off inputs and zero-left bills ignore hidden settle amounts", () => {
   assert.match(src, /const debtAmount = left > 0 \?/);
   assert.match(src, /const writeOffAmount = left > 0 \?/);
-  assert.match(close, /errorCode\(e\) === "BILL_ALREADY_PAID"[\s\S]*setDebt\(""\); setWriteOff\(""\); setTabList\(\[\]\);/);
+  assert.match(close, /(?:errorCode\(e\)|c) === "BILL_ALREADY_PAID"[\s\S]*setDebt\(""\); setWriteOff\(""\); setTabList\(\[\]\);/);
 });

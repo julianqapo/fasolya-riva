@@ -6,10 +6,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useServices } from "@fasolya/services/services";
-import { errorCode, EVERY_PAGE, NO_ANSWER, withTimeout } from "@fasolya/services/errors";
+import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { BillDetail, FloorData, OpenBill, Place, PlaceBooking } from "@fasolya/services/bills";
 import { useToast } from "@fasolya/ui/components/Toast";
-import { newRequestKey } from "@fasolya/services/request-key";
+import { newRequestKey, RequestKeys } from "@fasolya/services/request-key";
+import { latinDigits } from "@fasolya/ui/i18n";
 import { floorHelp } from "./floor.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useRecord } from "@fasolya/ui/record";
@@ -18,7 +19,7 @@ import { useOnReturn } from "../../on-return.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for; anything else shows error.UNKNOWN. */
-const KNOWN = ["REQUEST_KEY_REUSED", "PLACE_NUMBER_TAKEN", "PLACE_TAKEN", "PLACE_UNAVAILABLE", "INVALID_VALUE", "NOT_FOUND", "NUMBER_REQUIRED", "BILL_CLOSED",
+const KNOWN = ["REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "PLACE_NUMBER_TAKEN", "PLACE_TAKEN", "PLACE_UNAVAILABLE", "INVALID_VALUE", "NOT_FOUND", "NUMBER_REQUIRED", "NUMBER_TOO_BIG", "BILL_CLOSED",
   "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -49,10 +50,11 @@ export function useFloor(t: T) {
   const [chosen, setChosen] = useState<string | null>(null);   // the tile in the details column (large screen, tablet)
   const [search, setSearch] = useState("");   // a table's number or label
   // the chosen table's bill as the details column shows it (opened, waiter, items, cooking and ready), as designed
-  const [move, setMove] = useState<{ bill: OpenBill; from: DOMRect | null } | null>(null);   // the Move window
-  // REQUEST KEY RULE: one key per tap, kept in memory; "Try again" reuses it
-  const keys = useRef(new Map<string, string>());
-  const keyFor = (what: string) => { let k = keys.current.get(what); if (!k) { k = newRequestKey(); keys.current.set(what, k); } return k; };
+  const [move, setMove] = useState<{ bill: OpenBill; place: Place; from: DOMRect | null } | null>(null);   // the Move window
+  // REQUEST KEY RULE: one key per action, kept in RequestKeys; "Try again" reuses it, Close cancels a frozen Add table try
+  const keys = useRef(new RequestKeys());
+  const keyFor = (what: string) => keys.current.key(what);
+  const [frozen, setFrozen] = useState(false);
 
   const asked = useRef(0);
   const hasData = useRef(false);
@@ -69,6 +71,7 @@ export function useFloor(t: T) {
   }, [db]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => db.bills.watch(() => { void load(true); }), [db, load]);
+  useEffect(() => db.bookings.watch(() => { void load(true); }), [db, load]);
   useEffect(() => { const h = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(h); }, []);
 
   const tiles = useMemo((): Tile[] => {
@@ -106,6 +109,7 @@ export function useFloor(t: T) {
     if (detailFor !== null) void reloadDetail();
   }, [data, detailFor, reloadDetail]);
   const detail: BillDetail | null = detailRecord.data;
+  const detailError = detailRecord.error ? errorKey(errorCode(detailRecord.error)) : null;
   const openBills = useMemo(() => (data?.bills ?? []).reduce((a, b) => a + b.finalTotal, 0), [data]);
 
   const goToBill = useCallback((id: number) => router.push(`/bill/?id=${id}`), [router]);
@@ -136,7 +140,7 @@ export function useFloor(t: T) {
       goToBill(id);
     } catch (e) {
       const c = errorCode(e);
-      if (c === "REQUEST_KEY_REUSED" || !NO_ANSWER.includes(c)) keys.current.delete("takeaway");
+      if (c === "REQUEST_KEY_REUSED") keys.current.delete("takeaway"); else keys.current.failed("takeaway", c);
       toast(t(errorKey(c)), "danger");
     }
     finally { openingRef.current = false; setOpening(null); }
@@ -176,20 +180,31 @@ export function useFloor(t: T) {
     setForm((f) => f && { ...f, [k]: v });
     setProblem(null);
   }, []);
+  useEffect(() => { if (!form) keys.current.leave((w) => w === "add-table"); }, [form]);
   const saveTable = useCallback(async (removed = false) => {
     if (!form || busyRef.current) return;
-    const number = Number(form.number.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)));
+    const raw = latinDigits(form.number).trim();
+    const number = /^\d+$/.test(raw) ? Number(raw) : NaN;
     if (!Number.isInteger(number) || number <= 0) return setProblem("NUMBER_REQUIRED");
+    if (number > 2_147_483_647) return setProblem("NUMBER_TOO_BIG");
     const label = form.label.trim() || null;
     setBusyNow(true);
     setProblem(null);
+    const again = !form.place && keys.current.left("add-table");
     try {
       if (form.place) await withTimeout(db.bills.updatePlace(form.place, { number, label, available: form.available, removed }));
-      else { await withTimeout(db.bills.addPlace(keyFor("add-table"), number, label)); keys.current.delete("add-table"); }
+      else { await withTimeout(db.bills.addPlace(keyFor("add-table"), number, label)); keys.current.delete("add-table"); setFrozen(false); }
+      if (again) { setProblem("SAVED_WITH_EARLIER"); await load(true); return; }
       toast(t(removed ? "toast.removed" : form.place ? "toast.saved" : "toast.added", { n: label ? `${number} ${label}` : number }));
       setForm(null);
       await load(true);
-    } catch (e) { const c = errorCode(e); setProblem(c); void load(true); if (c === "REQUEST_KEY_REUSED" || !NO_ANSWER.includes(c)) keys.current.delete("add-table"); }   // REQUEST KEY RULE: show what may have been saved; refusal or REUSED gets a fresh key
+    } catch (e) {
+      const c = errorCode(e); setProblem(c); void load(true);
+      if (!form.place) {
+        if (c === "REQUEST_KEY_REUSED") keys.current.delete("add-table"); else keys.current.failed("add-table", c);
+        setFrozen(keys.current.frozen((w) => w === "add-table"));
+      }
+    }
     finally { setBusyNow(false); }
   }, [form, db, toast, t, load, setBusyNow]);
 
@@ -197,9 +212,9 @@ export function useFloor(t: T) {
   useOnReturn(() => { void load(true); void reloadDetail(); });
   return {
     loading: data === null && loadError === null, loadError, retry: () => void load(), base: data?.base ?? null,
-    tiles, counts, filter, setFilter, search, setSearch, detail, minutesOpen, tap, takeaway, opening, selected, select: (x: Tile) => setChosen(tileKey(x)), openBills,
-    form, openTable, setField, saveTable, closeTable: () => { if (!busyRef.current) setForm(null); }, busy, problem, requestBill,
-    move, openMove: (bill: OpenBill, from: DOMRect | null) => { setProblem(null); setMove({ bill, from }); }, closeMove: () => { if (!busyRef.current) setMove(null); },
+    tiles, counts, filter, setFilter, search, setSearch, detail, detailError, retryDetail: () => void detailRecord.retry(), minutesOpen, tap, takeaway, opening, selected, select: (x: Tile) => setChosen(tileKey(x)), openBills,
+    form, openTable, setField, saveTable, closeTable: () => { if (busyRef.current) return; keys.current.cancel((w) => w === "add-table"); setFrozen(false); setForm(null); }, busy, frozen, problem, requestBill,
+    move, openMove: (bill: OpenBill, place: Place, from: DOMRect | null) => { setProblem(null); setMove({ bill, place, from }); }, closeMove: () => { if (!busyRef.current) setMove(null); },
     freePlaces, moveTo,
   };
 }

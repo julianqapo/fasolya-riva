@@ -26,6 +26,7 @@ import { formatNumber } from "@fasolya/ui/i18n";
 import { duration, easing } from "@fasolya/ui/motion";
 import { onShopPc, shopPcAnswered } from "./local-address.ts";
 import { nextLookMs } from "./shop-pc-look.ts";
+import { useSession } from "./session.tsx";
 import styles from "./shop-pc-move.module.css";
 
 let shared: SetupStatus | null = null, fails = 0;
@@ -111,7 +112,7 @@ export function MoveScreen() {
   const { language } = useLanguage();
   const move = useMove();
   const touch = useLayoutClass() !== "desktop";
-  const { auth } = useServices();
+  const { signOut } = useSession();
   const [told, setTold] = useState(false);
   // a later move on the same tab must be allowed to show its finished screen again
   useEffect(() => { if (move?.stage === "moving" || move?.stage === "locked") setTold(false); }, [move?.stage]);
@@ -131,7 +132,7 @@ export function MoveScreen() {
             </> : <>
               <b id="move-title" className={styles.title}>{t("move.moved.title")}</b>
               <p className={styles.line}><Icon icon={LogIn} size={17} flip />{t("move.moved.line")}</p>
-              <Button variant="primary" touch={touch} data-help="move-log-in" onClick={() => { setTold(true); sawMove = false; return auth.signOut(); }}>
+              <Button variant="primary" touch={touch} data-help="move-log-in" onClick={() => { setTold(true); sawMove = false; return signOut().catch(() => undefined); }}>
                 <Icon icon={LogIn} size={16} flip />{t("move.moved.login")}</Button>
             </>}
           </div>

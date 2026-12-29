@@ -12,7 +12,7 @@ test("every Staff modal close handler guards against closing while busy", () => 
     ["(restaurant)/bill/bill.logic.ts", /const close = useCallback\(\(\) => \{ if \(busyRef\.current\) return;/],
     ["(restaurant)/bill/bill.logic.ts", /const done = useCallback\(\(\) => \{ if \(busyRef\.current\) return;/],
     ["(restaurant)/bookings/bookings.logic.ts", /const close = useCallback\(\(\) => \{ if \(busyRef\.current\) return;/],
-    ["(restaurant)/floor/floor.logic.ts", /closeTable: \(\) => \{ if \(!busyRef\.current\) setForm\(null\); \}/],
+    ["(restaurant)/floor/floor.logic.ts", /closeTable: \(\) => \{ if \(busyRef\.current\) return;/],
     ["(restaurant)/floor/floor.logic.ts", /closeMove: \(\) => \{ if \(!busyRef\.current\) setMove\(null\); \}/],
     ["(shared)/corrections/corrections.logic.ts", /const close = useCallback\(\(\) => \{ if \(busyRef\.current\) return;/],
     ["(shared)/customers/customers.logic.ts", /const close = useCallback\(\(\) => \{ if \(busyRef\.current\) return;/],

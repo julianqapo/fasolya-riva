@@ -72,6 +72,10 @@ export function useDashboard() {
     part("sales", () => db.reports.load(today()), setSales, true);
     part("owed", () => db.reports.owed(), setOwed, true);
     part("latest", () => db.logs.list({ from: today(), who: null, table: null, before: null, limit: LATEST }), setLatest, true);
+    // retry any live card that failed on initial load and still has no data, even when no Realtime event fires
+    if (!hasData.current.floor) part("floor", () => db.bills.floor(), setFloor, true);
+    if (!hasData.current.kitchen) part("kitchen", () => db.bills.kitchen(), setKitchen, true);
+    if (!hasData.current.orders) part("orders", () => db.onlineOrders.listWaiting(), setOrders, true);
   }, [db, part]);
   useEffect(() => { const h = setInterval(loadSlow, 60_000); return () => clearInterval(h); }, [loadSlow]);
 

@@ -15,7 +15,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
-import { elapsed, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { elapsed, formatNumber, formatQuantity, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import { LATE_MINUTES, type KitchenState, type Ticket } from "./kitchen.logic.ts";
 import styles from "./kitchen.module.css";
@@ -33,6 +33,14 @@ export function FilterStrip({ t, language, s }: Omit<P, "touch">) {
 /** The menu sections this screen shows (owner, 2026-12-13): All, then each section the owner made; several can be on at
  *  once, each tap turns one on or off on this screen only, and All turns every one on (or off when all are on). Under the filter, above the tickets; not drawn before the business has two sections. */
 export function SectionChips({ t, language, s }: Omit<P, "touch">) {
+  if (s.sections.length === 0 && s.sectionsError) {
+    return (
+      <div className={styles.soundLine} role="alert">
+        <span><Icon icon={TriangleAlert} size={15} /> {t(s.sectionsError)}</span>
+        {retryHelps(s.sectionsError) && <Button data-help="obvious" viewOnlyOk onClick={s.retrySections}>{t("retry")}</Button>}
+      </div>
+    );
+  }
   if (s.sections.length < 2) return null;
   return (
     <div className={styles.sections} role="group" aria-label={t("sections.label")}>
@@ -68,7 +76,7 @@ function TicketCard({ t, language, s, x, touch }: P & { x: Ticket }) {
                 <button type="button" className={`${styles.line} ${s.doing.has(l.id) ? styles.done : ""}`} data-help="dish-ready"
                   disabled={viewOnly || s.doing.has(l.id)} aria-busy={s.doing.has(l.id)} onClick={() => void s.done([l.id])}>
                   <span className={styles.tick}><Icon icon={Check} size={touch ? 14 : 12} /></span>
-                  <b className="numeric">{formatNumber(l.quantity, language, Number.isInteger(l.quantity) ? 0 : 2)}×</b>
+                  <b className="numeric">{formatQuantity(l.quantity, language)}×</b>
                   <span className={styles.lineText}>
                     <span className={styles.name}>{pickText(l.name, language)}</span>
                     {l.note && <span className={styles.note}>{l.note}</span>}

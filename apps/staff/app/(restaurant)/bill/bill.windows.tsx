@@ -17,7 +17,8 @@ import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { QrCode } from "@fasolya/ui/components/QrCode";
 import { Reveal, SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
-import { amountText, formatNumber, groupAmount, ungroupAmount } from "@fasolya/ui/i18n";
+import { retryHelps } from "@fasolya/services/errors";
+import { amountText, formatNumber, formatQuantity, groupAmount, ungroupAmount } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import type { DebtRequest, PaymentMethod } from "@fasolya/services/bills";
 import { errorKey, type ExtraWay } from "./bill.logic.ts";
@@ -121,6 +122,7 @@ export function SheetWindow({ t, language, s, touch }: P) {
               onClick={(e) => s.open({ kind: "move" }, e.currentTarget.getBoundingClientRect())}><Icon icon={ArrowRightLeft} />{t("move")}</Button>}
           </div>
         )}
+        <Problem t={t} s={s} />
         <BillColumn t={t} language={language} s={s} touch={touch} sheet />
       </div>
     </Modal>
@@ -183,7 +185,7 @@ export function LineWindow({ t, language, s, touch }: P) {
       {l && (
         <div className={styles.form}>
           <div className={styles.facts}>
-            <Fact label={t("line.quantity")} value={formatNumber(l.quantity, language, Number.isInteger(l.quantity) ? 0 : 2)} />
+            <Fact label={t("line.quantity")} value={formatQuantity(l.quantity, language)} />
             <Fact label={t("line.price")} value={money(l.price, s.base, language)} />
             <Fact label={t("line.amount")} value={money(l.total, s.base, language)} />
           </div>
@@ -416,6 +418,13 @@ function Guests({ t, language, s, touch }: P) {
   const viewOnly = useViewOnly();
   const b = s.bill!;
   const d = s.debts;
+  if (d === null && s.debtsError) return (
+    <div className={styles.form}>
+      <h3 className={styles.sectionTitle}>{t("close.at_table")}</h3>
+      <div className={styles.warn} role="alert"><Icon icon={TriangleAlert} size={18} /><span>{t(errorKey(s.debtsError))}</span>
+        {retryHelps(s.debtsError) && <Button touch={touch} data-help="obvious" onClick={s.retryDebts}>{t("retry")}</Button>}</div>
+    </div>
+  );
   if (d === null) return <div className={styles.customers}>{[0, 1].map((i) => <Skeleton key={i} height={52} radius={14} />)}</div>;
   // everyone seated now, and anyone asked who has left since (a confirmed debt still counts after they leave)
   const joins = [...new Set([...d.people.map((x) => x.idJoin), ...d.requests.map((x) => x.idJoin)])];
@@ -486,7 +495,10 @@ function CustomerPick(p: P) {
       <h3 className={styles.sectionTitle}>{t("close.your_customers")}</h3>
       <Input label={t("close.customer_search")} touch={touch} type="search" value={s.customerSearch} onChange={(e) => s.setCustomerSearch(e.target.value)} />
       <div className={styles.customers}>
-        {s.customers === null && [0, 1, 2].map((i) => <Skeleton key={i} height={52} radius={14} />)}
+        {s.customers === null && s.customersError
+          ? <div className={styles.warn} role="alert"><Icon icon={TriangleAlert} size={18} /><span>{t(errorKey(s.customersError))}</span>
+              {retryHelps(s.customersError) && <Button touch={touch} data-help="obvious" onClick={s.retryCustomers}>{t("retry")}</Button>}</div>
+          : s.customers === null && [0, 1, 2].map((i) => <Skeleton key={i} height={52} radius={14} />)}
         {s.shownCustomers.map((c) => (
           <button key={c.id} type="button" data-help="close-customer" aria-pressed={s.customer === c.id}
             className={`${styles.customer} ${s.customer === c.id ? styles.choiceOn : ""}`} onClick={() => s.setCustomer(c.id)}>

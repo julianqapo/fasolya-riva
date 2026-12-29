@@ -44,7 +44,7 @@ export function StaffShell(props: Omit<AppShellProps, "businessName" | "account"
           // the business's name moves to the next line whole ("Owner ·" then "Riva Grill"), never split ("Owner · Riva" then
           // "Grill"; 2026-12-11)
           detail: session.username ? <>{role} · <span className={styles.keep}>{session.business.name}</span></> : session.business.name,
-          onSignOut: () => void signOut(), signOutLabel: props.t("sign_out") } : undefined}>
+          onSignOut: () => void signOut().catch(() => undefined), signOutLabel: props.t("sign_out") } : undefined}>
         {viewOnly && session && (
           <p className={styles.viewOnly} role="note"><Icon icon={Eye} size={15} />
             {props.t("view_only").replace("{address}", isolate(`${session.business.slug}.local.fasolya.com`))}</p>

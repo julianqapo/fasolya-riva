@@ -12,6 +12,7 @@ import { useServices } from "@fasolya/services/services";
 import { DbError, errorCode } from "@fasolya/services/errors";
 import { useStored } from "@fasolya/ui/stored";
 import { useLanguage } from "@fasolya/ui/language";
+import { latinDigits } from "@fasolya/ui/i18n";
 import { useSession } from "../session.tsx";
 import { TYPE } from "../../business-types/current.ts";
 import { nextPage } from "./login.next.ts";
@@ -19,7 +20,7 @@ import { onShopPc } from "../local-address.ts";
 import { CURRENCIES, slugOk, suggestSlug } from "./login.business.ts";
 import { timeField } from "@fasolya/services/zone";
 
-const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "EMAIL_INVALID", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "LOGIN_SLOWED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "CLOUD_ONLY", "TIMEOUT",
+const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "EMAIL_INVALID", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "LOGIN_SLOWED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "SHOP_PC_NOT_READY", "LOGIN_AGAIN", "EMERGENCY_CLOSED", "CLOUD_ONLY", "TIMEOUT",
   "FIELDS_REQUIRED", "CODE_REQUIRED", "WRONG_LOGIN", "BUSINESS_CLOSED", "STAFF_INACTIVE", "NO_PERMISSION", "LOGIN_UNAVAILABLE", "LOGIN_UNAVAILABLE_OWNER", "STAFF_FIELDS_REQUIRED",
   "SLUG_TAKEN", "EMAIL_TAKEN", "EMAIL_NOT_VERIFIED", "NAME_REQUIRED", "SLUG_INVALID", "CURRENCY_REQUIRED", "ZONE_NOT_CONFIRMED"];
 /** The message for a code. On a shop PC (`atPc`) the staff login has no link name, so its two messages do not name one. */
@@ -117,9 +118,9 @@ export function useLogin() {
     });
   }, [auth, email, run, go]);
 
-  // digits only, six at most; the sixth digit sends it, so nobody has to find the button
+  // digits only (including Arabic/Kurdish numerals), six at most; the sixth digit sends it
   const setCode = useCallback((typed: string) => {
-    const digits = typed.replace(/\D/g, "").slice(0, 6);
+    const digits = latinDigits(typed).replace(/\D/g, "").slice(0, 6);
     setCodeValue(digits);
     if (digits.length === 6) verify(digits);
   }, [verify]);
@@ -170,7 +171,8 @@ export function useLogin() {
     setBizSlug: (v: string) => { setSlugEdited(true); setBizSlugValue(v.toLowerCase().replace(/\s+/g, "-")); },
     // leave sign-up: log out of this email and start again with another, clearing the draft business form
     leaveSignUp: () => {
-      void auth.signOut();
+      if (sending.current) return;
+      void auth.signOut().catch(() => undefined);
       setStep("email"); setCodeValue(""); setError(null);
       setBizNameValue(""); setBizSlugValue(""); setSlugEdited(false); setCurrency(""); setZoneConfirmed(false); setConfirming(false);
     },
@@ -181,7 +183,7 @@ export function useLogin() {
     sendCode,
     submitCode: (e?: FormEvent) => { e?.preventDefault(); verify(code); },
     resend: () => { if (resendIn <= 0) sendCode(); },
-    changeEmail: () => { setStep("email"); setCodeValue(""); setError(null); },
+    changeEmail: () => { if (sending.current) return; setStep("email"); setCodeValue(""); setError(null); },
   };
 }
 export type LoginState = ReturnType<typeof useLogin>;

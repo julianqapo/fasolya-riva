@@ -270,7 +270,7 @@ function SignOut({ t, language, s, touch }: P) {
           </Reveal>
           <Problem t={t} error={s.error} minutes={s.blockedMinutes} />
           <div className={styles.actions}>
-            <Button touch={touch} data-help="obvious" onClick={s.closeSignOut}>{t("signout_pc.cancel")}</Button>
+            <Button touch={touch} data-help="obvious" disabled={s.busy} onClick={s.closeSignOut}>{t("signout_pc.cancel")}</Button>
             <Button type="submit" variant="danger" touch={touch} loading={s.busy} data-help="setup-sign-out-go">
               {t(unsent > 0 ? "signout_pc.anyway" : "signout_pc.go")}</Button>
           </div>
@@ -420,6 +420,8 @@ function Failed({ t, code, onRetry, touch }: { t: T; code: string; onRetry: () =
     <div className={styles.lines} role="alert">
       <span className={`${styles.stageIcon} ${styles.danger}`}><Icon icon={TriangleAlert} /></span>
       <p className={styles.line}>{t(code)}</p>
+      {code === "error.LOGIN_AGAIN" && <Button variant="primary" touch={touch} className={styles.submit} data-help="obvious"
+        onClick={() => { window.location.href = "/login/?next=%2Fsetup%2F"; }}>{t("network.login")}</Button>}
       {retryHelps(code) && <Button touch={touch} className={styles.submit} data-help="retry" onClick={onRetry}>{t("retry")}</Button>}
     </div>
   );
