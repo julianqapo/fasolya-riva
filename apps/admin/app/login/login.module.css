@@ -22,7 +22,8 @@
 .headerText { display: grid; gap: 2px; text-align: start; }
 .title { margin: 0; font-size: 17px; font-weight: 700; }
 .subtitle { margin: 0; color: var(--text-secondary); font-size: 14px; }
-.form { display: grid; gap: clamp(8px, 1.6dvh, 16px); }
+.form { display: grid; gap: clamp(12px, 1.6dvh, 16px); }
+@media (pointer: coarse) { .form { gap: 16px; } }
 .code input { font-size: 28px; font-weight: 600; letter-spacing: 0.45em; text-align: center; font-variant-numeric: tabular-nums;
   padding-inline-start: calc(12px + 0.45em); }
 .sent { display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--text-secondary); }
@@ -30,8 +31,9 @@
 .sent strong { color: var(--text-primary); overflow-wrap: anywhere; }
 .sentIcon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-secondary-tint);
   color: var(--accent-secondary-text); box-shadow: var(--elev-1); }
-.link { justify-self: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
+.link { position: relative; justify-self: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
   color: var(--accent-primary-text); font: inherit; font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+@media (pointer: coarse) { .link::after { content: ""; position: absolute; inset: -4px 0; } }
 @media (hover: hover) { .link:hover:not(:disabled) { background: var(--accent-primary-tint); } }
 .link:disabled { color: var(--text-muted); cursor: default; }
 .link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
@@ -46,7 +48,8 @@
 }
 /* landscape phones and very short windows: scroll the whole column inside .center instead of squeezing .card */
 @media (max-height: 500px) {
-  .center { display: flex; flex-direction: column; align-items: center; overflow-y: auto; overscroll-behavior: contain; padding-block: 12px; }
+  .center { display: flex; flex-direction: column; align-items: center; overflow-y: auto; overscroll-behavior: contain;
+    padding-block: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom)); }
   .column { max-height: none; margin: auto 0; }
   .column > .card { flex: none; overflow: visible; }
   .mark { width: 34px; height: 34px; border-radius: 10px; }

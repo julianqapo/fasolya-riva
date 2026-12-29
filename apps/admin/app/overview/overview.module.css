@@ -1,7 +1,7 @@
 /* apps/admin/app/overview/overview.module.css — the Overview: its cards on the page's grey, in a grid that scrolls inside the
    page (FITS THE SCREEN), 12px between cards (STRICT SCREEN RULES 24). Tokens only, logical sides only. */
 .area { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px; background: var(--bg-canvas); container-type: inline-size; }
-.grid { display: grid; gap: 12px; align-items: start; }
+.grid { display: grid; gap: 12px; align-items: start; max-width: 1440px; width: 100%; margin-inline: auto; }
 .grid > * { min-width: 0; }
 .desk { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tab { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -14,12 +14,13 @@
 .cardIcon { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--bg-canvas); color: var(--text-secondary); }
 .cardTitle { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; }
 .cardBody { display: flex; flex-direction: column; min-height: 96px; }
-.more { flex: none; min-height: 34px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 10px;
+.more { position: relative; flex: none; min-height: 34px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 10px;
   color: var(--accent-primary-text); font-weight: 600; text-decoration: none; transition: background-color var(--dur-fast) var(--ease-out); }
+:global([data-layout="phone"]) .more::after, :global([data-layout="tablet"]) .more::after { content: ""; position: absolute; inset: -8px 0; }
 @media (hover: hover) { .more:hover { background: var(--accent-primary-tint); } }
 .more:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* the counts: one tile per number, as many in a row as fit */
-.numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; padding: 16px; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 12px; padding: 16px; }
 .number { display: grid; gap: 4px; padding: 12px; border-radius: 10px; background: var(--bg-canvas); --skeleton-fill: var(--bg-surface); }
 .number b { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .number span { font-size: 13px; color: var(--text-secondary); }

@@ -342,3 +342,19 @@ test("Round 4 UX polish guards: dark modal footer, global focus-visible, Reveal 
   assert.match(reportsCss, /@container \(min-width: 920px\)\s*\{\s*\.cards\s*\{\s*grid-template-columns:\s*repeat\(4,/,
     "Reports cards must use balanced 2x2 / 4x1 grid without a 3+1 orphan at tablet widths");
 });
+
+test("Global error screens declare mobile viewport, Admin tools scope SearchField only, Website clips slide overflow, Android buttons wrap", () => {
+  for (const ge of ["apps/staff/app/global-error.tsx", "apps/customer/app/global-error.tsx", "apps/admin/app/global-error.tsx"]) {
+    assert.match(readFileSync(ge, "utf8"), /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/,
+      `${ge} must include mobile viewport meta`);
+  }
+  for (const css of ["apps/admin/app/businesses/businesses.module.css", "apps/admin/app/errors/errors.module.css", "apps/admin/app/shop-pcs/shop-pcs.module.css"]) {
+    const src = readFileSync(css, "utf8");
+    assert.doesNotMatch(src, /\.tools > label\s*\{/, `${css} must scope flex to SearchField (:has(input)) so ChipSelect stays natural width`);
+    assert.match(src, /\.tools > label:has\(input\)/, `${css} must flex SearchField`);
+  }
+  assert.match(readFileSync("apps/website/app/restaurant/restaurant.module.css", "utf8"), /\.shell,\s*\.pshell\s*\{[^}]*overflow-x:\s*clip/,
+    "Website shell must clip horizontal slide animations without breaking sticky headers");
+  assert.match(readFileSync("apps/staff-android/app/src/main/assets/start/start.css", "utf8"), /\.button\s*\{[^}]*min-block-size:\s*36px/,
+    "Android start buttons must grow vertically when Kurdish or large-font labels wrap");
+});

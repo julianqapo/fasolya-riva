@@ -2,7 +2,7 @@
    (one under the other in a narrow part, by a container query), one column on the phone; 24px between groups
    (STRICT SCREEN RULES 24). Tokens only, logical sides only. */
 .splitWrap { flex: 1; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; background: var(--bg-canvas); }
-.split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 1440px; width: 100%; margin-inline: auto; }
 .column { min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; padding: 16px; }
 .column > * { flex-shrink: 0; }
 .column + .column { border-inline-start: 1px solid var(--border-hairline); }

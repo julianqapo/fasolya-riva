@@ -29,7 +29,7 @@
 .tools { display: flex; align-items: center; gap: 12px; flex: none; }
 .help { flex: none; }
 /* tablets and narrower desktops: compact smoothly so brand, tabs and tools never overlap or push "?" off-screen */
-@media (max-width: 1260px) {
+@media (max-width: 1340px) {
   .shell .top, .shell[data-layout="tablet"] .top { gap: 12px; padding: 0 16px; }
   .shell .tabs button, .shell[data-layout="tablet"] .tabs button { padding: 8px 12px; font-size: 13px; }
   .shell .tools { gap: 8px; }
@@ -42,7 +42,7 @@
   .shell .tabs svg { display: none; }   /* room for Download and Start free: the tabs keep their words */
 }
 @media (max-width: 860px) {
-  .shell .top, .shell[data-layout="tablet"] .top { height: auto; min-height: 60px; flex-wrap: wrap; padding: 8px 12px; row-gap: 8px; }
+  .shell .top, .shell[data-layout="tablet"] .top { height: auto; min-height: 60px; flex-wrap: wrap; padding: 8px 12px; row-gap: 16px; }
   .shell .tabs { order: 3; flex: 1 1 100%; justify-content: center; }
   .shell .tools { margin-inline-start: auto; }
 }
@@ -102,7 +102,7 @@
 /* ----- Home: the promise beside its two cards ----- */
 .home { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px);
   align-items: center; overflow: auto; }
-.hero { display: grid; gap: clamp(12px, 2.2dvh, 24px); align-content: center; }
+.hero { display: grid; gap: clamp(16px, 2.2dvh, 24px); align-content: center; }
 .kicker { justify-self: start; display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 99px;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); font-size: 13px; font-weight: 600; }
 .heroTitle { margin: 0; max-width: 14ch; font-size: clamp(30px, 6.4dvh, 58px); font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; }
@@ -111,7 +111,7 @@
 .facts li { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 99px; background: var(--bg-canvas);
   font-size: 14px; font-weight: 600; }
 .facts svg { color: var(--accent-primary-text); }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 12px; }
 .side { display: grid; gap: clamp(12px, 2dvh, 20px); align-content: center; }
 .card { display: grid; gap: 12px; padding: clamp(16px, 2.4dvh, 24px); border-radius: 18px; background: var(--bg-card);
   border: 1px solid var(--border-hairline); box-shadow: var(--elev-2);
@@ -193,7 +193,7 @@
 .appHead { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border-hairline); }
 .appHead h2 { margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
 .appHead p { margin: 0; font-size: 14px; color: var(--text-secondary); }
-.cardEnd { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.cardEnd { margin-top: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px 12px; }
 
 /* ----- Price: free beside the subscription ----- */
 .plans { flex: 1; min-height: 0; width: 100%; max-width: 980px; margin-inline: auto; display: grid;
@@ -201,7 +201,7 @@
 .paid { border-color: var(--accent-primary); box-shadow: var(--elev-3); }
 .planHead { display: grid; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--border-hairline); }
 .planHead h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--text-secondary); }
-.amount { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.amount { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .amount b { font-size: clamp(28px, 5dvh, 40px); font-weight: 600; letter-spacing: -0.02em; }
 .amount span { font-size: 14px; color: var(--text-secondary); }
 .where { margin: 0; font-size: 14px; font-weight: 600; color: var(--accent-primary-text); }
@@ -216,7 +216,7 @@
 .pbar { display: flex; align-items: center; gap: 8px; height: 48px; }
 .pshell .brand small { display: none; }
 .spacer { flex: 1; }
-.lt { margin: 0; font-size: clamp(24px, 4dvh, 32px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+.lt { margin: 0; font-size: clamp(24px, 4dvh, 32px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
 .psub { margin: 0; padding: 2px 0 12px; font-size: 13px; color: var(--text-secondary); }
 .pbody { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 0 16px 12px; }
 .pshell .home { grid-template-columns: minmax(0, 1fr); align-content: start; align-items: start; gap: 16px; overflow: visible; }
@@ -256,22 +256,24 @@
 /* ===== The page scrolls as one (owner, 2026-12-13: "I don't like that only the middle part scrolls, and it is not smooth") =====
    fasolya.com is the one page that is not an app screen: the browser scrolls the whole page, so it glides like any website,
    and nothing has to step aside on a short screen. The header stays at the top (sticky); the phone's tab bar at the bottom. */
-.shell, .pshell { height: auto; min-height: 100dvh; overflow: visible; }
+.shell, .pshell { height: auto; min-height: 100dvh; overflow-x: clip; }
 .top { position: sticky; top: 0; z-index: 10; background: var(--bg-surface); }
 .main, .switch, .home, .features, .featureColumn, .featureList, .detailCard, .apps, .appCards, .appCard, .plans, .plan {
   flex: none; min-height: auto; overflow: visible; }
 .pshell { padding-top: 0; }
-.ptop { position: sticky; top: 0; z-index: 10; padding-top: max(env(safe-area-inset-top), 8px); background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-hairline); }
+.pbar { position: sticky; top: 0; z-index: 10; min-height: 48px; height: auto; padding: max(env(safe-area-inset-top), 8px) 16px 8px;
+  background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); }
+.ptop { padding: 8px 16px 0; }
 .pbody { flex: 1 0 auto; min-height: auto; overflow: visible; padding-top: 12px; }
 .phoneTabs { position: sticky; bottom: max(env(safe-area-inset-bottom), 12px); z-index: 10; margin-bottom: max(env(safe-area-inset-bottom), 12px); }
 @media (max-width: 360px) {
+  .pshell .planHead { grid-template-columns: minmax(0, 1fr); }
   .phoneTabs { margin-inline: 8px; padding-inline: 4px; }
   .phoneTabs button { font-size: 10px; }
 }
-/* short landscape phones: unstick the large title block so the scrolling page stays readable */
+/* short landscape viewports: unstick the top bars so the scrolling page stays readable */
 @media (max-height: 500px) {
-  .ptop { position: static; }
+  .top, .pbar { position: static; }
   .phoneTabs { height: 52px; bottom: max(env(safe-area-inset-bottom), 8px); margin-bottom: max(env(safe-area-inset-bottom), 8px); }
   .phoneTabs button { min-height: 44px; gap: 2px; }
   .phoneTabs svg { width: 18px; height: 18px; }

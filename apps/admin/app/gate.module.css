@@ -1,6 +1,8 @@
 /* apps/admin/app/gate.module.css — the guard's waiting screen (the frame's placeholder shapes) and the "could not check" screen; a copy of the staff app's (auth-gate.module.css). */
-.screen { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px;
+.screen { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 24px;
   text-align: center; color: var(--text-secondary); }
+.screen > :first-child { margin-block-start: auto; }
+.screen > :last-child { margin-block-end: auto; }
 .screen p { margin: 0; max-width: 40ch; }
 
 /* the placeholder of the app's frame while the login is read (auth-gate.tsx BootPlaceholder): the side menu as on
@@ -18,9 +20,9 @@
   background: var(--bg-surface); border-block-end: 1px solid var(--border-hairline); }
 .bootBody { display: grid; gap: 12px; align-content: start; padding: 16px; --skeleton-fill: var(--bg-card); }
 .bootTabs { display: none; }
-@media (min-width: 768px) and (max-width: 1199px) and (orientation: portrait),
-  (min-width: 768px) and (max-width: 899px),
-  (min-width: 768px) and (max-width: 1199px) and (max-height: 499px) {
+@media (width >= 768px) and (width < 1200px) and (orientation: portrait),
+  (width >= 768px) and (width < 1024px),
+  (width >= 768px) and (width < 1200px) and (height < 500px) {
   .boot { grid-template-columns: 84px minmax(0, 1fr); }
   .bootSide { padding: 16px 0; align-items: center; }
   .bootRow { grid-template-columns: auto; }

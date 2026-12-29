@@ -9,8 +9,8 @@ export function RestaurantPhone({ t, rtl, lang, s }: ViewProps) {
   const title = s.section === "home" ? t("hero.title") : t(`section.${s.section}`);
   return (
     <div className={styles.pshell}>
+      <header className={styles.pbar}><Brand t={t} /><span className={styles.spacer} /><ChoicesButton t={t} lang={lang} s={s} compact /><Help t={t} rtl={rtl} /></header>
       <div className={styles.ptop}>
-        <div className={styles.pbar}><Brand t={t} /><span className={styles.spacer} /><ChoicesButton t={t} lang={lang} s={s} compact /><Help t={t} rtl={rtl} /></div>
         <h1 className={styles.lt}>{title}</h1>
         <p className={styles.psub}>{t(`section.${s.section}.sub`)}</p>
       </div>

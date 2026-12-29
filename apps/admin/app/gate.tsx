@@ -8,6 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
 import { retryHelps } from "@fasolya/services/errors";
 import { useT } from "@fasolya/ui/language";
+import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
@@ -23,6 +24,7 @@ export function Gate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useT(APP_WORDS);
+  const touch = useLayoutClass() !== "desktop";
   const onLogin = pathname.startsWith(LOGIN.slice(0, -1));
   useEffect(() => {
     if (!ready) return;
@@ -35,7 +37,7 @@ export function Gate({ children }: { children: ReactNode }) {
     <div className={styles.screen} role="alert">
       <Icon icon={TriangleAlert} size={26} />
       <p>{t(`error.${failed}`) === `error.${failed}` ? t("error.UNKNOWN") : t(`error.${failed}`)}</p>
-      {retryHelps(failed) && <Button variant="primary" data-help={OBVIOUS} onClick={retry}>{t("try_again")}</Button>}
+      {retryHelps(failed) && <Button touch={touch} variant="primary" data-help={OBVIOUS} onClick={retry}>{t("try_again")}</Button>}
     </div>
   );
   return <Placeholder label={t("loading")} />;
