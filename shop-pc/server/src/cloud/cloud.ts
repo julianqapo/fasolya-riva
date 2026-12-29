@@ -239,33 +239,56 @@ export function createCloud(opts: { url: string; key: string; token: () => strin
     watch(table, onChange, onConnected) {
       // one Realtime subscription per business for the whole PC, never one per tablet (CLAUDE.md section 2)
       const client = createClient(base, opts.key, { accessToken: async () => opts.token() });
-      let channel: RealtimeChannel | null = null, stopped = false, waiting: NodeJS.Timeout | null = null;
+      let channel: RealtimeChannel | null = null, stopped = false, waiting: NodeJS.Timeout | null = null, gen = 0;
+      const schedule = (ms: number) => {
+        if (stopped) return;
+        if (waiting) clearTimeout(waiting);
+        waiting = setTimeout(join, ms);
+        waiting.unref();
+      };
       // the login first, then the join. Why: joined in the same instant, the join goes out without it, and the cloud keeps the
       // PC as a stranger: an empty "something changed" for every business's orders, instead of its own (owner, 2026-12-02)
       // no login yet (the PC started while the internet was down): joined once pairing has one, never as a stranger
       const join = () => void (async () => {
+        const mine = ++gen;
+        if (waiting) { clearTimeout(waiting); waiting = null; }
         if (stopped) return;
-        if (!opts.token()) { waiting = setTimeout(join, 5_000); waiting.unref(); return; }
+        if (!opts.token()) { schedule(5_000); return; }
         await client.realtime.setAuth();
-        if (stopped) return;
-        channel = client.channel(`shop-pc-${table}`)
-          .on("postgres_changes", { event: "*", schema: "public", table }, guarded("a change from the cloud", (p: { eventType: "INSERT" | "UPDATE" | "DELETE" }) => onChange(p.eventType)))
+        if (stopped || mine !== gen) return;
+        // Clear channel before removeChannel so the old channel's synchronous CLOSED event never triggers a rejoin loop.
+        const prev = channel;
+        channel = null;
+        if (prev) void client.removeChannel(prev);
+        const next = client.channel(`shop-pc-${table}-${Math.random().toString(36).slice(2)}`);
+        channel = next;
+        next
+          .on("postgres_changes", { event: "*", schema: "public", table }, guarded("a change from the cloud", (p: { eventType: "INSERT" | "UPDATE" | "DELETE" }) => {
+            if (!stopped && channel === next) onChange(p.eventType);
+          }))
           .subscribe(guarded("a live connection to the cloud", (status) => {
+            if (stopped || channel !== next) return;
             if (status === "SUBSCRIBED") onConnected();
             // the cloud closed it itself (a login it no longer takes): ask for a fresh login right away and join again
             // (the library joins again after a lost connection, never after this). Example: the PC's login was renewed a
             // moment late; no app order and no ticket came by itself until a restart
-            else if (status === "CLOSED" && !stopped) {
+            else if (status === "CLOSED") {
               void opts.onAuthRefused?.().catch(() => false);
-              waiting = setTimeout(join, rejoinMs); waiting.unref();
+              schedule(rejoinMs);
             }
           }));
       })().catch((e) => {   // without it the PC would hear nothing more from the cloud: tried again in a minute
         failed("a live connection to the cloud", e);
-        if (!stopped) setTimeout(join, 60_000).unref();
+        schedule(60_000);
       });
       join();
-      return () => { stopped = true; if (waiting) clearTimeout(waiting); if (channel) void client.removeChannel(channel); client.realtime.disconnect(); };
+      return () => {
+        stopped = true; gen++;
+        if (waiting) { clearTimeout(waiting); waiting = null; }
+        const prev = channel; channel = null;
+        if (prev) void client.removeChannel(prev);
+        client.realtime.disconnect();
+      };
     },
   };
 }

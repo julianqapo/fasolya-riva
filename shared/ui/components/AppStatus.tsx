@@ -33,7 +33,7 @@ function useOnline() {
   }, []);
   const check = useCallback(async () => {
     // any answer from this address means the connection is back (an address may have no page at "/", the answer still came)
-    try { await fetch("/", { method: "HEAD", cache: "no-store" }); setOnline(true); } catch { setOnline(false); }
+    try { await fetch("/", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5_000) }); setOnline(true); } catch { setOnline(false); }
   }, []);
   return { online, check };
 }
@@ -90,7 +90,7 @@ export function NewVersionNotice() {
     if (!version) return;
     const look = async () => {
       try {
-        const r = await fetch("/version.json", { cache: "no-store" });
+        const r = await fetch("/version.json", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
         if (r.ok) setNewer(((await r.json()) as { version?: string }).version !== version);
       } catch { /* offline: the offline screen says so; asked again later */ }
     };

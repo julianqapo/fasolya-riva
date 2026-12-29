@@ -75,12 +75,13 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
   const y = useMotionValue(saved.current.y);
   const [size, setSize] = useState(() => ({ w: saved.current.w, h: saved.current.h }));
   const [sheet, setSheet] = useState(() => {
-    const n = Number(localStorage.getItem(SHEET_KEY));
+    let n = NaN;
+    try { n = Number(localStorage.getItem(SHEET_KEY)); } catch { /* restricted storage */ }
     const fallback = window.innerHeight * (window.innerHeight < 500 ? 0.68 : 0.42);
     return clamp(Number.isFinite(n) && n > 0 ? n : fallback, 120, window.innerHeight * 0.85);
   });
   const [shown, setShown] = useState<number | null>(null);
-  const keep = () => localStorage.setItem(KEY, JSON.stringify(saved.current));
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(saved.current)); } catch { /* restricted storage */ } };
   const wasDocked = useRef(false);   // sitting beside a window now (help-dock.ts)
 
   // a window open on the page: side by side with it (help-dock.ts)
@@ -113,7 +114,7 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
     helpDock.setPanel(null);
     if (phone) return;
     if (!wasDocked.current) saved.current = { ...saved.current, x: x.get(), y: y.get() };
-    localStorage.setItem(KEY, JSON.stringify(saved.current));
+    try { localStorage.setItem(KEY, JSON.stringify(saved.current)); } catch { /* restricted storage */ }
   }, [phone, x, y]);
 
   // glide to its place beside the window, and back to where the person left it once the window closes; updates on resize too
@@ -179,7 +180,7 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
     const s0 = { py: e.clientY, h: sheet };
     let last = s0.h;
     const move = (ev: PointerEvent) => { last = clamp(s0.h - (ev.clientY - s0.py), 120, window.innerHeight * 0.85); setSheet(last); };
-    const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); localStorage.setItem(SHEET_KEY, String(Math.round(last))); };
+    const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); try { localStorage.setItem(SHEET_KEY, String(Math.round(last))); } catch { /* restricted storage */ } };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
     el.addEventListener("pointercancel", up);

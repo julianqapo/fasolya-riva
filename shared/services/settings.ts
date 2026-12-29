@@ -13,8 +13,10 @@ export type RateDirection = "base_per_unit" | "units_per_base";
 
 /** A city from the fixed list (CITY LIST RULE), its name in the four languages and its province. */
 export type City = { id: number; name: { en: string; ar: string | null; syr: string | null; ku: string | null }; province: string | null };
-/** Where the business is (BUSINESS DIRECTORY RULE): null until the owner sets it. `point`: the map point was set. */
-export type BusinessLocation = { city: City; street: string; unit: string | null; directions: string | null; point: boolean };
+/** Where the business is (BUSINESS DIRECTORY RULE): null until the owner sets it. `point`: the map point was set, with its
+ *  coordinates kept so editing street/unit preserves the saved map pin instead of wiping it to null. */
+export type BusinessLocation = { city: City; street: string; unit: string | null; directions: string | null; point: boolean;
+  latitude: number | null; longitude: number | null };
 export type LocationInput = { idCity: number; street: string; unit: string; directions: string; latitude: number | null; longitude: number | null };
 /** A saved order note a waiter taps on a dish ("no onion"). */
 export type SavedNote = { id: number; text: string };

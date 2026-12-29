@@ -112,6 +112,10 @@ test("the server closes a tablet's channel itself: the tablet joins again withou
     for (let i = 0; i < 100 && reads < 2; i++) await pause(20);
     assert.deepEqual([joins, reads], [3, 2], "before: joined once, and the screen stood still until it was opened again");
     assert.equal(client.getChannels().length, 1, "previous closed channels are removed on rejoin, never leaked");
+    // Wait > 5 * rejoinMs while the 3rd channel stays healthy: removing the closed channel must not trigger a rejoin loop.
+    await pause(120);
+    assert.deepEqual([joins, reads], [3, 2], "healthy rejoined channel stays quiet without looping");
+    assert.equal(client.getChannels().length, 1);
     stop();
     await pause(100);
     assert.equal(joins, 3, "left: never again");

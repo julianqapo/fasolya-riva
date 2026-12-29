@@ -17,6 +17,7 @@ test("retryHelps: no Try again for permanent refusals, Try again for the rest", 
     "error.NO_PERMISSION", "error.STAFF_INACTIVE", "NO_PERMISSION", "error.CUSTOMER_INACTIVE",
     "error.BUSINESS_CLOSED", "error.SUBSCRIPTION_EXPIRED", "error.SERVER_REPLACED", "error.CLOUD_ONLY",
     "error.EMERGENCY_CLOSED", "error.EMAIL_LOGIN_NEEDED", "error.BILL_MISSING", "error.SUPPLIER_MISSING",
+    "error.LOGIN_AGAIN", "error.OTHER_PAGE",
   ]) assert.equal(retryHelps(k), false, k);
   for (const k of ["error.TIMEOUT", "error.OFFLINE", "error.UNKNOWN", "error.DATABASE_AWAY", null, undefined])
     assert.equal(retryHelps(k), true, String(k));

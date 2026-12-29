@@ -9,19 +9,25 @@ import { isAppleMobile, keyBytes, type PushService, type PushState } from "../pu
 import { DbError, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 
-export function supabasePush(client: SupabaseClient, app: "staff" | "customer" | "admin", publicKey: string | undefined): PushService {
+export function supabasePush(client: SupabaseClient, app: "staff" | "customer" | "admin", publicKey: string | undefined,
+  onLoginGone?: (code: string) => void): PushService {
   const supported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && !!publicKey;
   const standalone = () => window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
   // the app's service worker is registered when the app starts (providers.tsx); a page waits for it at most 10 seconds
   const registration = () => withTimeout(navigator.serviceWorker.ready);
   const current = async () => (await registration()).pushManager.getSubscription();
+  const fail = (error: unknown) => {
+    const refused = toDbError(error as never);
+    if (refused.code === "LOGIN_AGAIN" || refused.code === "STAFF_INACTIVE") onLoginGone?.(refused.code);
+    return refused;
+  };
   const save = async (s: PushSubscription, language: string) => {
     const k = s.toJSON().keys ?? {};
     const args = { p_endpoint: s.endpoint, p_p256dh: k.p256dh, p_auth_secret: k.auth, p_language: language };
     const { error } = await withTimeout(Promise.resolve(app === "admin" ? client.rpc("admin_save_push_subscription", args)
       : client.rpc("save_push_subscription", { ...args, p_app: app })));
     if (!error) return;
-    const refused = toDbError(error);
+    const refused = fail(error);
     // the cloud takes only a known push service's address (PUSH RULE point 9): the browser gives its own up too, so the
     // switch reads off beside the message. Why: the switch reads the browser alone. Example: a browser with another push
     // service showed "on" after the refusal, and its owner waited for "Your order is ready", which was never sent.
@@ -31,7 +37,16 @@ export function supabasePush(client: SupabaseClient, app: "staff" | "customer" |
   const remove = async (endpoint: string) => {
     const { error } = await withTimeout(Promise.resolve(app === "admin" ? client.rpc("admin_remove_push_subscription", { p_endpoint: endpoint })
       : client.rpc("remove_push_subscription", { p_endpoint: endpoint, p_app: app })));
-    if (error) throw toDbError(error);
+    if (error) throw fail(error);
+  };
+  const browserPushError = (e: unknown): DbError => {
+    if (e instanceof DbError) return e;
+    if (typeof DOMException !== "undefined" && e instanceof DOMException) {
+      if (e.name === "NotAllowedError") return new DbError("PUSH_BLOCKED", e.message);
+      if (e.name === "AbortError" && typeof navigator !== "undefined" && !navigator.onLine) return new DbError("OFFLINE", e.message);
+      if (e.name === "NotSupportedError" || e.name === "InvalidStateError" || e.name === "AbortError") return new DbError("PUSH_UNSUPPORTED", e.message);
+    }
+    return toDbError(e as never);
   };
 
   return {
@@ -50,8 +65,11 @@ export function supabasePush(client: SupabaseClient, app: "staff" | "customer" |
       // the browser's own question: asked only now, after the person tapped the switch
       if ((await Notification.requestPermission()) !== "granted") throw new DbError("PUSH_BLOCKED");
       const reg = await registration();
-      const sub = (await reg.pushManager.getSubscription())
-        ?? await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey!) as BufferSource }));
+      let sub: PushSubscription;
+      try {
+        sub = (await reg.pushManager.getSubscription())
+          ?? await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey!) as BufferSource }));
+      } catch (e) { throw browserPushError(e); }
       await save(sub, language);
     },
     async turnOff() {
@@ -59,7 +77,7 @@ export function supabasePush(client: SupabaseClient, app: "staff" | "customer" |
       const sub = await current();
       if (!sub) return;
       await remove(sub.endpoint);
-      await sub.unsubscribe();
+      await sub.unsubscribe().catch((e) => { throw browserPushError(e); });
     },
     async refresh(language) {
       if (!supported() || Notification.permission !== "granted") return;

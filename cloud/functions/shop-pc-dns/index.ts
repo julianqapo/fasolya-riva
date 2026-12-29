@@ -26,8 +26,14 @@ Deno.serve(async (req) => {
   const authorization = req.headers.get("authorization");
   if (!authorization) return reply(401, { code: "LOGIN_AGAIN" });
   // the caller's own login, checked by the database: only the business's active shop PC gets its name
-  const who = await fetch(`${URL_}/rest/v1/rpc/server_dns_name`, { method: "POST",
-    headers: { apikey: ANON, authorization, "content-type": "application/json" }, body: "{}" });
+  let who: Response;
+  try {
+    who = await fetch(`${URL_}/rest/v1/rpc/server_dns_name`, { method: "POST", signal: AbortSignal.timeout(10_000),
+      headers: { apikey: ANON, authorization, "content-type": "application/json" }, body: "{}" });
+  } catch (e) {
+    console.error("shop-pc-dns: server_dns_name failed", e instanceof Error ? e.message : e);
+    return reply(502, { code: "DNS_FAILED" });
+  }
   if (!who.ok) {
     let errBody: { details?: string; code?: string } | null = null;
     try { errBody = await who.json() as { details?: string; code?: string }; } catch { /* not JSON */ }
@@ -46,7 +52,8 @@ Deno.serve(async (req) => {
   try {
     await apply(action, slug, CF);
     return reply(200, { ok: true });
-  } catch {
+  } catch (e) {
+    console.error("shop-pc-dns: apply failed", e instanceof Error ? e.message : e);
     return reply(502, { code: "DNS_FAILED" });
   }
 });

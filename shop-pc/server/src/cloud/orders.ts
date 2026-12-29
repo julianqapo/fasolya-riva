@@ -353,7 +353,10 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
     async approve(claims: Claims, body: Record<string, unknown>) {
       const biz = business(claims);
       const { group, rejected } = readApproval(body);
-      if (!(await mayHandleOrders(claims))) throw new OrderError(403, "NO_PERMISSION", "permission online_orders needed");
+      if (!(await mayHandleOrders(claims))) {
+        if (!(await isStaff(claims))) throw new OrderError(401, "LOGIN_AGAIN", "log in again");
+        throw new OrderError(403, "NO_PERMISSION", "permission online_orders needed");
+      }
       return serial(group, () => answer(claims, biz, group, rejected));
     },
 
@@ -413,7 +416,10 @@ export function createOrders(deps: { db: Database; cloud: Cloud; now?: () => Dat
      *  who may handle app orders only. */
     async conflicts(claims: Claims): Promise<Conflict[]> {
       const biz = business(claims);
-      if (!(await mayHandleOrders(claims))) throw new OrderError(403, "NO_PERMISSION", "permission online_orders needed");
+      if (!(await mayHandleOrders(claims))) {
+        if (!(await isStaff(claims))) throw new OrderError(401, "LOGIN_AGAIN", "log in again");
+        throw new OrderError(403, "NO_PERMISSION", "permission online_orders needed");
+      }
       const cutoff = now().getTime() - STUCK_FOR_MS;
       const all = [...stuck.values()].flat().filter((s) => s.at >= cutoff);
       if (!all.length) return [];

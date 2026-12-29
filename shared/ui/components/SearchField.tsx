@@ -17,14 +17,15 @@ type Props = {
   fold?: boolean;               // only its icon in a narrow top bar (Floor)
   width?: number;               // the small field's width in the top bar, chosen per page to fit its bar
   inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
+  maxLength?: number;
 };
 
-export function SearchField({ label, value, onChange, wide = false, fold = false, width, inputMode }: Props) {
+export function SearchField({ label, value, onChange, wide = false, fold = false, width, inputMode, maxLength }: Props) {
   const cls = [wide ? styles.wide : styles.field, fold && styles.fold].filter(Boolean).join(" ");
   return (
     <label className={cls} style={width ? ({ "--search-width": `${width}px` } as CSSProperties) : undefined}>
       <Icon icon={Search} size={15} />
-      <input className={styles.input} type="search" inputMode={inputMode} placeholder={label} aria-label={label} value={value}
+      <input className={styles.input} type="search" inputMode={inputMode} maxLength={maxLength} placeholder={label} aria-label={label} value={value}
         onChange={(e) => onChange(e.target.value)} />
     </label>
   );

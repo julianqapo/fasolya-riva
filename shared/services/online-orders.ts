@@ -78,4 +78,6 @@ export interface OnlineOrdersDb {
   conflicts(): Promise<OrderConflict[] | null>;
   /** Calls onChange when a waiting order arrives, is cancelled or expires (Realtime); returns the way to stop. */
   watch(onChange: () => void): () => void;
+  /** Calls onChange when an approved order's tracking step or bill changes (Realtime); returns the way to stop. */
+  watchApproved(onChange: () => void): () => void;
 }

@@ -104,7 +104,12 @@ async function removeOrphans() {
          AND NOT EXISTS (SELECT 1 FROM auth.webauthn_credentials w WHERE w.user_id = u.id)
          AND NOT EXISTS (SELECT 1 FROM public.customer c WHERE c.id = u.id)
        LIMIT 20`;
-    for (const r of rows) await admin.auth.admin.deleteUser(r.id);
+    const failed: string[] = [];
+    for (const r of rows) {
+      const { error } = await admin.auth.admin.deleteUser(r.id);
+      if (error) failed.push(`${r.id}: ${error.message}`);
+    }
+    if (failed.length) await log("SIGNUP_CLEANUP_FAILED", new Error(`deleteUser failed (${failed.length}): ${failed[0]}`));
   } catch (e) { await log("SIGNUP_CLEANUP_FAILED", e); }
 }
 

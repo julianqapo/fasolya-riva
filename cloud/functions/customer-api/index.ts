@@ -25,40 +25,46 @@ Deno.serve(async (req) => {
     new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-  if (req.method !== "POST") return reply(405, { message: "POST only", details: JSON.stringify({ code: "INVALID_VALUE" }) });
-  const tooLarge = () => reply(413, { message: "too large", details: JSON.stringify({ code: "INVALID_VALUE" }) });
-  if (Number(req.headers.get("content-length") ?? 0) > MOST_BYTES) return tooLarge();
-  const authorization = req.headers.get("authorization");
-  if (!authorization) return reply(401, { message: "no login", details: JSON.stringify({ code: "LOGIN_AGAIN" }) });
-  // a staff member's POS login or a shop PC's is no customer's: refused before the database is asked, nothing logged (api.ts)
-  if (!personLogin(authorization)) return reply(403, { message: "not a customer's login", details: JSON.stringify({ code: "NO_PERMISSION" }) });
+  try {
+    if (req.method !== "POST") return reply(405, { message: "POST only", details: JSON.stringify({ code: "INVALID_VALUE" }) });
+    const tooLarge = () => reply(413, { message: "too large", details: JSON.stringify({ code: "INVALID_VALUE" }) });
+    if (Number(req.headers.get("content-length") ?? 0) > MOST_BYTES) return tooLarge();
+    const authorization = req.headers.get("authorization");
+    if (!authorization) return reply(401, { message: "no login", details: JSON.stringify({ code: "LOGIN_AGAIN" }) });
+    // a staff member's POS login or a shop PC's is no customer's: refused before the database is asked, nothing logged (api.ts)
+    if (!personLogin(authorization)) return reply(403, { message: "not a customer's login", details: JSON.stringify({ code: "NO_PERMISSION" }) });
 
-  // read only up to the limit: a request sent in pieces names no size (api.ts: readText)
-  const text = await readText(req.body).catch(() => "");
-  if (text === null) return tooLarge();
-  let body: unknown = null;
-  try { body = JSON.parse(text); } catch { /* not JSON: refused just below */ }
-  const call = readCall(body);
-  if (!call) return reply(400, { message: "not a customer write", details: JSON.stringify({ code: "INVALID_VALUE" }) });
+    // read only up to the limit: a request sent in pieces names no size (api.ts: readText)
+    const text = await readText(req.body).catch(() => "");
+    if (text === null) return tooLarge();
+    let body: unknown = null;
+    try { body = JSON.parse(text); } catch { /* not JSON: refused just below */ }
+    const call = readCall(body);
+    if (!call) return reply(400, { message: "not a customer write", details: JSON.stringify({ code: "INVALID_VALUE" }) });
 
-  // the customer's own login is passed on: the database sees exactly who calls, as on a direct call
-  const db = createClient(URL, ANON, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
-  const { data, error } = await db.rpc(call.fn, call.args);
-  if (!error) {
-    if (call.fn === "delete_customer_account") await afterDeletion(customerOf(authorization), data as { delete_login?: boolean });
-    return reply(200, data);
+    // the customer's own login is passed on: the database sees exactly who calls, as on a direct call
+    const db = createClient(URL, ANON, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
+    const { data, error } = await db.rpc(call.fn, call.args);
+    if (!error) {
+      if (call.fn === "delete_customer_account") await afterDeletion(customerOf(authorization), data as { delete_login?: boolean });
+      return reply(200, data);
+    }
+
+    // a forged or expired login never reaches the database (PostgREST answers PGRST3xx): nothing to log
+    if (!error.code?.startsWith("PGRST")) {
+      try {
+        await sql`SELECT public.log_system_error(${businessOf(call.args)}, 'api', ${codeOf(error)}, ${loggableMessage(error.message)},
+          ${sql.json({ function: call.fn, inputs: loggableInputs(call.args) })}, ${severityOf(error.code)}::public.error_severity,
+          NULL, NULL, NULL, ${customerOf(authorization)}::uuid)`;
+      } catch (e) { console.error("customer-api: could not log", e instanceof Error ? e.message : e); }
+    }
+    // the same shape as the database's own answer, so the app reads the code the same way (ERROR LAYERS RULE)
+    return reply(400, { message: error.message, details: error.details ?? null, code: error.code ?? null });
+  } catch (e) {
+    // NOTHING STOPS THE PROGRAM: keep CORS headers on unexpected failures so the browser doesn't report OFFLINE
+    console.error("customer-api: unexpected error", e instanceof Error ? e.message : e);
+    return reply(500, { message: "internal error", details: JSON.stringify({ code: "UNKNOWN" }) });
   }
-
-  // a forged or expired login never reaches the database (PostgREST answers PGRST3xx): nothing to log
-  if (!error.code?.startsWith("PGRST")) {
-    try {
-      await sql`SELECT public.log_system_error(${businessOf(call.args)}, 'api', ${codeOf(error)}, ${loggableMessage(error.message)},
-        ${sql.json({ function: call.fn, inputs: loggableInputs(call.args) })}, ${severityOf(error.code)}::public.error_severity,
-        NULL, NULL, NULL, ${customerOf(authorization)}::uuid)`;
-    } catch (e) { console.error("customer-api: could not log", e instanceof Error ? e.message : e); }
-  }
-  // the same shape as the database's own answer, so the app reads the code the same way (ERROR LAYERS RULE)
-  return reply(400, { message: error.message, details: error.details ?? null, code: error.code ?? null });
 });
 
 /** After an account is deleted: the files in its photo folder go (CUSTOMER PHOTO RULE), and its login too when the
@@ -67,9 +73,16 @@ Deno.serve(async (req) => {
 async function afterDeletion(id: string | null, answer: { delete_login?: boolean } | null) {
   if (!id) return;
   try {
-    const { data: files } = await admin.storage.from("customer-photos").list(id, { limit: 1000 });
-    if (files?.length) await admin.storage.from("customer-photos").remove(files.map((f) => `${id}/${f.name}`));
-    if (answer?.delete_login) await admin.auth.admin.deleteUser(id);
+    const { data: files, error: listErr } = await admin.storage.from("customer-photos").list(id, { limit: 1000 });
+    if (listErr) throw new Error(`storage.list: ${listErr.message}`);
+    if (files?.length) {
+      const { error: remErr } = await admin.storage.from("customer-photos").remove(files.map((f) => `${id}/${f.name}`));
+      if (remErr) throw new Error(`storage.remove: ${remErr.message}`);
+    }
+    if (answer?.delete_login) {
+      const { error: delErr } = await admin.auth.admin.deleteUser(id);
+      if (delErr) throw new Error(`deleteUser: ${delErr.message}`);
+    }
   } catch (e) {
     console.error("customer-api: after deletion", e instanceof Error ? e.message : e);
     try { await sql`SELECT public.log_system_error(0, 'api', 'DELETION_CLEANUP_FAILED', ${e instanceof Error ? e.message : String(e)},

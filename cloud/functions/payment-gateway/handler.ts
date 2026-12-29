@@ -73,7 +73,7 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
 
     // the caller's own login, passed on: the database checks who it is, as on a direct call; its refusal's code is passed back
     const asCaller = async <T,>(fn: string, args: object): Promise<{ ok: true; body: T } | { ok: false; status: number; code: string }> => {
-      const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: "POST",
+      const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: "POST", signal: AbortSignal.timeout(10_000),
         headers: { apikey: anon, authorization, "content-type": "application/json" }, body: JSON.stringify(args) });
       if (r.ok) return { ok: true, body: await r.json() as T };
       let body: { details?: string; code?: string } | null = null;

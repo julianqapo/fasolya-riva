@@ -35,7 +35,7 @@ test("Customer signOut and deleteAccount clear cross-account order storage and r
 
 test("Customer passkey check propagates network errors instead of dropping a valid Face ID signup", () => {
   const svc = readFileSync(join(import.meta.dirname, "../../../shared/services/supabase/customer.ts"), "utf8");
-  assert.match(svc, /async hasPasskey\(\) \{ return \(await listPasskeys\(client\)\)\.length > 0; \}/);
+  assert.match(svc, /async hasPasskey\(\) \{ try \{ return \(await listPasskeys\(client\)\)\.length > 0; \} catch \(e\) \{ throw gone\(e\); \} \}/);
   assert.match(read("login/login.logic.ts"), /auth\.hasPasskey\(\)\.then\([\s\S]*?\(err\) => \{ if \(live\) setError/);
 });
 

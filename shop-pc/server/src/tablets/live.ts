@@ -196,6 +196,8 @@ export function createLive(opts: { key: string; now?: () => number; mode?: () =>
       for (const c of clients) for (const ch of c.channels.values()) if (ch.claims) ids.add(ch.claims.id_business);
       for (const id of ids) deliver({ id_business: id, table: null, op: "UPDATE" });
     },
+    /** Drops every currently connected tablet (e.g. on "Sign out this PC") while keeping wss alive so a re-paired business works. */
+    disconnectAll() { for (const c of clients) c.ws.terminate(); },
     close() { clearInterval(asking); clearInterval(looking); for (const c of clients) c.ws.terminate(); wss.close(); },
   };
 }

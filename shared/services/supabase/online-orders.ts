@@ -39,6 +39,7 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
     if (!r.ok) {
       let code = out?.code ?? "UNKNOWN";
       try { code = (JSON.parse(out?.details ?? "{}") as { code?: string }).code ?? code; } catch { /* keep */ }
+      if (code === "LOGIN_AGAIN" || code === "STAFF_INACTIVE") onLoginGone(code);
       throw new DbError(code);
     }
     return out as T;
@@ -144,5 +145,7 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
     },
     // any insert or change of this business's waiting orders (RLS limits what Realtime sends)
     watch: (onChange) => watchTables(client, "online-orders", ["reservation_order_pending"], onChange),
+    // any change of an approved order's tracking status or bill (set_order_status writes order_status & customer_order_tracking)
+    watchApproved: (onChange) => watchTables(client, "approved-orders", ["customer_order_tracking", "order_status", "reservation"], onChange),
   };
 }

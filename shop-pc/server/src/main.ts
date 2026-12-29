@@ -199,7 +199,8 @@ if (pairing && cloud && syncCloud) {
       const em = emergency; emergency = null; void em?.stop().catch((e) => failed("stopping emergency mode", e));
       setTimeout(() => {
         const h = https;
-        live.close();
+        // Drop active tablet sockets without permanently closing wss so re-pairing the same business keeps live updates working.
+        live.disconnectAll();
         if (h) void h.stop().catch((e) => failed("stopping the secure address", e)).finally(() => { removeTls(); if (https === h) https = null; });
         else removeTls();
       }, 500).unref();

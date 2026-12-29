@@ -23,7 +23,7 @@ export async function sendEmailCode(client: SupabaseClient, email: string, back:
   if (error.status === 429 || msg.includes("security purposes") || msg.includes("rate limit")) throw new DbError("CODE_TOO_SOON", error.message);
   // the project refuses new accounts (sign-ups switched off in Supabase)
   if (error.code === "otp_disabled" || msg.includes("signups not allowed")) throw new DbError("SIGNUPS_CLOSED", error.message);
-  if (msg.includes("invalid") && msg.includes("email")) throw new DbError("INVALID_VALUE", error.message);
+  if (error.code === "email_address_invalid" || (msg.includes("invalid") && msg.includes("email"))) throw new DbError("EMAIL_INVALID", error.message);
   throw toDbError(error);
 }
 

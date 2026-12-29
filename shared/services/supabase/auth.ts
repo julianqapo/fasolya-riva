@@ -67,8 +67,23 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
   return {
     async current() {
       const t = staffToken.get();
-      if (t) { watchExpiry(); return load(t.token, t.isOwner); }
-      return ownerSession(await deviceLogin(authClient));
+      if (t) {
+        watchExpiry();
+        try { return await load(t.token, t.isOwner); }
+        catch (e) {
+          if (e instanceof DbError && (e.code === "LOGIN_AGAIN" || e.code === "STAFF_INACTIVE")) {
+            clearTimeout(expiry); staffToken.clear();
+          }
+          throw e;
+        }
+      }
+      try { return await ownerSession(await deviceLogin(authClient)); }
+      catch (e) {
+        if (e instanceof DbError && (e.code === "LOGIN_AGAIN" || e.code === "STAFF_INACTIVE")) {
+          await leaveDevice(authClient);
+        }
+        throw e;
+      }
     },
 
     async sendOwnerCode(email, language) {
@@ -77,9 +92,11 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     },
 
     async verifyOwnerCode(email, code) {
-      clearTimeout(expiry);
-      staffToken.clear();   // clear any previous staff login BEFORE verifying so onAuthStateChange sees the owner's SIGNED_IN
       const session = await verifyEmailCode(authClient, email, code);
+      // Clear any previous staff token ONLY after OTP verification succeeds so a typo or network failure never logs out an
+      // active session, and BEFORE ownerSession() so dataClient uses the new owner token.
+      clearTimeout(expiry);
+      staffToken.clear();
       // null: signed in, but no business yet (a new owner, or a customer's account): the page asks for the business
       const s = await ownerSession(session);
       if (s) tell(s);

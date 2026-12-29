@@ -66,6 +66,8 @@ test("no network is OFFLINE, 5xx is not misclassified as OFFLINE, a code we alre
   assert.equal(passkeyError(new TypeError("fetch failed")).code, "OFFLINE");
   assert.equal(passkeyError(Object.assign(new Error("x"), { name: "AuthRetryableFetchError" })).code, "OFFLINE");
   assert.equal(passkeyError(Object.assign(new Error("Internal"), { name: "AuthRetryableFetchError", status: 500 })).code, "UNKNOWN");
+  assert.equal(passkeyError(Object.assign(new Error('{"code":"CLOUD_UNREACHABLE","message":"down"}'), { name: "AuthRetryableFetchError", status: 502 })).code,
+    "CLOUD_UNREACHABLE", "non-enumerable Error.message is preserved when normalizing AuthRetryableFetchError");
   assert.equal(passkeyError(new DbError("LAST_SIGN_IN")).code, "LAST_SIGN_IN");
 });
 

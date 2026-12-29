@@ -203,6 +203,8 @@ test("FastPay: logins checked, a payment started and read, as its documentation 
   const fake = answering(() => [200, { code: 200, data: { redirect_uri: "https://fast-pay.iq.evil.example/pay" } }]);
   assert.equal(await fastpayStart(FASTPAY_TEST_URL, "749347_291", "good-pass", { orderId: "fasolya1x7", amount: 5000, successUrl: "x", cancelUrl: "x" }, fake), null,
     "a page that is not FastPay's own is never given to the customer");
+  assert.equal(await fastpayStart(FASTPAY_TEST_URL, "749347_291", "bad-pass", { orderId: "fasolya1x7", amount: 5000, successUrl: "x", cancelUrl: "x" }, fp), "refused",
+    "bad FastPay credentials report refused, not unreachable");
   assert.equal(baseOf({ provider: "fastpay", testMode: false }, {}), FASTPAY_LIVE_URL);
 });
 

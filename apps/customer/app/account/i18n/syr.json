@@ -130,6 +130,7 @@
   "error.PASSKEY_UNAVAILABLE": "ܡܥܠܬܐ ܒ Face ID ܟܠܝܐ ܗܫܐ.",
   "error.PASSKEY_FAILED": "Face ID ܠܐ ܦܠܚ ܗܕܐ ܙܒܢܬܐ. ܢܣܝ ܬܘܒ.",
   "error.LAST_SIGN_IN": "ܗܕܐ ܐܘܪܚܟ ܝܚܝܕܝܬܐ ܠܡܥܠ. ܐܘܣܦ ܐܝܡܝܠ ܐܘ ܬܠܝܦܘܢ ܐܚܪܢܐ ܠܘܩܕܡ.",
+  "error.EMAIL_INVALID": "ܗܕܐ ܠܐ ܕܡܝܐ ܠܐܝܡܝܠ. ܒܨܝ ܠܗ.",
   "error.EMAIL_TAKEN": "ܚܘܫܒܢܐ ܐܚܪܢܐ ܦܠܚ ܒܗܢܐ ܐܝܡܝܠ. ܦܠܘܚ ܒܐܚܪܢܐ.",
   "error.CODE_TOO_SOON": "ܪܡܙܐ ܗܫܐ ܐܫܬܕܪ. ܣܟܝ ܩܛܝܢܬܐ، ܘܒܬܪܟܢ ܫܐܠ ܬܘܒ.",
   "error.EMAIL_LIMIT": "ܐܓܪ̈ܬܐ ܕܪ̈ܡܙܐ ܣܓܝ̈ܐܬܐ ܐܫܬܕܪ ܒܫܥܬܐ ܐܚܪܝܬܐ. ܢܣܝ ܒܬܪܟܢ.",

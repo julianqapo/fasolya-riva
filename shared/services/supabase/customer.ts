@@ -36,9 +36,17 @@ function customerApi(client: SupabaseClient, functionsUrl: string, publishableKe
     } catch (e) { if (!(e instanceof DbError)) heardNoAnswer(); throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     const body = await res.json().catch(() => null);
     if (!res.ok) {
-      const err = !body && res.status === 401 ? new DbError("LOGIN_AGAIN")
-        : res.status >= 500 && !body ? new DbError("UNKNOWN", `customer-api ${res.status}`)
-        : toDbError(body);
+      let err: DbError;
+      if (res.status === 401) {
+        const parsed = body ? toDbError(body) : null;
+        err = parsed && parsed.code !== "UNKNOWN" ? parsed : new DbError("LOGIN_AGAIN");
+      } else if (res.status >= 500) {
+        const parsed = body ? toDbError(body) : null;
+        // 5xx already reached customer-api; never misclassify a server message mentioning "fetch" as OFFLINE
+        err = parsed && parsed.code !== "UNKNOWN" && parsed.code !== "OFFLINE" ? parsed : new DbError("UNKNOWN", `customer-api ${res.status}`);
+      } else {
+        err = toDbError(body);
+      }
       if (err.code === "LOGIN_AGAIN") onGone();
       throw err;
     }
@@ -95,11 +103,18 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     return { me, pair, mine, theirs: ((asker ? c.receiver_key : c.requester_key) as string | null) ?? null };
   };
 
-  const read = async (session: Session | null): Promise<CustomerSession | null> => {
+  /** `allowDeleted`: true right after fresh login (verifyCode / continueWithPasskey) so an owner who deleted their customer
+   *  account while keeping their auth login (ONE LOGIN TWO APPS RULE) reaches the name step and reopens via register_customer. */
+  const read = async (session: Session | null, allowDeleted = false): Promise<CustomerSession | null> => {
     if (!session) return null;
+    const email = session.user.email ?? "";
     const { data, error } = await withTimeout(Promise.resolve(client.rpc("get_my_profile")));
-    if (error) throw gone(toDbError(error));
-    const email = session.user.email ?? "", profile = profileFrom(data as Record<string, unknown> | null);
+    if (error) {
+      const err = toDbError(error);
+      if (allowDeleted && err.code === "CUSTOMER_INACTIVE") return { email: isStandIn(email) ? "" : email, profile: null };
+      throw gone(err);
+    }
+    const profile = profileFrom(data as Record<string, unknown> | null);
     await keepEmailLanguage(client, session, profile?.language);   // the code emails follow the account's language
     return { email: isStandIn(email) ? "" : email, profile };   // a Face ID account's stand-in is never shown
   };
@@ -107,7 +122,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
   /** Signed in with a passkey: who it is, with the account when the name step was done (profileComplete); otherwise the
    *  login page asks the name and nickname (0291, owner 2026-12-12: never an account without them). */
   const accountOf = async (): Promise<CustomerSession> => {
-    const s = await auth.current();
+    const s = await read(await deviceLogin(client), true);
     if (!s) throw new DbError("PASSKEY_FAILED", "no session after the passkey");
     tell(s);
     return s;
@@ -119,7 +134,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       await sendEmailCode(client, email, typeof window === "undefined" ? undefined : `${window.location.origin}/login`, language);
     },
     async verifyCode(email, code) {
-      const s = await read(await verifyEmailCode(client, email, code));
+      const s = await read(await verifyEmailCode(client, email, code), true);
       if (!s) throw new DbError("WRONG_CODE");
       tell(s);
       return s;
@@ -156,7 +171,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       return accountOf();
     },
     async dropPasskeySignUp() { await dropPasskeySignUp(client, `${url}/functions/v1`, publishableKey); tell(null); },
-    async hasPasskey() { return (await listPasskeys(client)).length > 0; },
+    async hasPasskey() { try { return (await listPasskeys(client)).length > 0; } catch (e) { throw gone(e); } },
     async signOut() { await leaveDevice(client); tell(null); },   // this device only, also with no internet
     onChange(listener) {
       listeners.add(listener);
@@ -166,17 +181,17 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
   };
 
   const signIn: SignInService = {
-    passkeys: () => listPasskeys(client),
-    addPasskey: () => addPasskey(client),
-    removePasskey: (id, hasEmail) => removePasskey(client, id, hasEmail),
+    passkeys: () => listPasskeys(client).catch(gone),
+    addPasskey: () => addPasskey(client).catch(gone),
+    removePasskey: (id, hasEmail) => removePasskey(client, id, hasEmail).catch(gone),
     async sendEmailCode(email, language) {
       // a Face ID account that never chose a language: the code comes in the one on screen, not in Arabic
       const s = await deviceLogin(client);
       if (!s?.user.user_metadata?.language) await keepEmailLanguage(client, s, language);
-      await sendAddEmailCode(client, email);
+      await sendAddEmailCode(client, email).catch(gone);
     },
     async confirmEmailCode(email, code) {
-      await confirmAddEmailCode(client, email, code);
+      await confirmAddEmailCode(client, email, code).catch(gone);
       await api("set_my_customer_email");
       const s = await auth.current();
       if (!s?.profile) throw new DbError("NOT_FOUND", "no account after adding the email");
@@ -310,10 +325,10 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       let path: string | null = null;
       if (choice === "own" && file) {
         const me = (await deviceLogin(client))?.user.id;
-        if (!me) throw new DbError("LOGIN_AGAIN");
+        if (!me) throw gone(new DbError("LOGIN_AGAIN"));
         path = `${me}/${newRequestKey()}.webp`;
         const up = await withTimeout(client.storage.from("customer-photos").upload(path, file, { contentType: "image/webp", upsert: false }), 30_000);
-        if (up.error) { const err = toDbError(up.error); throw err.code === "UNKNOWN" ? new DbError("UPLOAD_FAILED", up.error.message) : err; }
+        if (up.error) { const err = toDbError(up.error); throw gone(err.code === "UNKNOWN" ? new DbError("UPLOAD_FAILED", up.error.message) : err); }
       }
       try { await api("set_my_photo", { p_choice: choice, p_path: path }); }
       catch (e) { if (path) void client.storage.from("customer-photos").remove([path]); throw e; }   // the file goes again if it was refused
@@ -407,7 +422,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     },
   };
 
-  return { auth, signIn, profile, places, place, orders, account, table, push: supabasePush(client, "customer", pushKey) };
+  return { auth, signIn, profile, places, place, orders, account, table, push: supabasePush(client, "customer", pushKey, onGone) };
 }
 
 const words = (v: unknown) => (v ?? null) as Line["product"];

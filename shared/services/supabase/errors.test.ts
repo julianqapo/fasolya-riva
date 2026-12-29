@@ -15,8 +15,17 @@ test("a code of ours with no detail is kept; a database's or a library's own cod
   assert.equal(toDbError({ code: "EMERGENCY_CLOSED", message: "x" }).code, "EMERGENCY_CLOSED");
   for (const code of ["P0001", "42501", "PGRST204", "otp_disabled"]) assert.equal(toDbError({ code, message: "x" }).code, "UNKNOWN", code);
   assert.equal(toDbError({ code: "PGRST116", message: "0 rows" }).code, "NOT_FOUND");
-  for (const e of [{ code: "PGRST301", message: "JWT expired" }, { code: "PGRST303", message: "JWT expired" }, { name: "AuthSessionMissingError", message: "missing" }])
-    assert.equal(toDbError(e).code, "LOGIN_AGAIN", JSON.stringify(e));
+  for (const e of [
+    { code: "PGRST301", message: "JWT expired" }, { code: "PGRST302", message: "no auth" }, { code: "PGRST303", message: "JWT expired" },
+    { name: "AuthSessionMissingError", message: "missing" },
+    { code: "session_not_found", message: "x" }, { code: "session_expired", message: "x" }, { code: "bad_jwt", message: "x" },
+    { code: "no_authorization", message: "x" }, { code: "refresh_token_not_found", message: "x" }, { code: "refresh_token_already_used", message: "x" },
+    { name: "StorageApiError", statusCode: "401", message: "jwt expired" },
+  ]) assert.equal(toDbError(e).code, "LOGIN_AGAIN", JSON.stringify(e));
+  assert.equal(toDbError({ code: "", message: "DbError: CLOUD_UNREACHABLE: down" }).code, "CLOUD_UNREACHABLE", "postgrest-js wrapped accessToken DbError");
+  assert.equal(toDbError({ code: "", message: "DbError: TIMEOUT" }).code, "TIMEOUT");
+  assert.equal(toDbError({ code: "", message: "DbError: OFFLINE: no network" }).code, "OFFLINE");
+  assert.equal(toDbError({ code: "", message: 'DbError: {"code":"CLOUD_UNREACHABLE"}' }).code, "CLOUD_UNREACHABLE");
   assert.equal(toDbError({ name: "AuthRetryableFetchError", message: "{}" }).code, "OFFLINE", "the email login while the server cannot be reached");
   assert.equal(toDbError({ name: "AuthRetryableFetchError", status: 0, message: "{}" }).code, "OFFLINE");
   assert.equal(toDbError({ name: "AuthRetryableFetchError", status: 502, message: '{"code":"CLOUD_UNREACHABLE","message":"down"}' }).code, "CLOUD_UNREACHABLE");

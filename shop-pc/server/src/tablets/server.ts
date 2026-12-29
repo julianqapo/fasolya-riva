@@ -510,9 +510,11 @@ export function createHandler(deps: Deps) {
     if (deps.identity().mode === "cloud" && deps.cloud) {
       return ownerOnCloud({ cloudUrl: deps.cloud.url, cloudKey: deps.cloud.key, authorization: req.headers.authorization ?? "", claims });
     }
-    return deps.db.asLogin("authenticated", claims, async (q) => (await q(
-      "SELECT s.is_admin AND public.fn_rls_staff_business() = s.id_business AS r FROM public.staff s WHERE s.id_business = $1 AND s.id = $2",
-      [claims.id_business, claims.id_staff])).rows[0]?.r === true);
+    const row = await deps.db.asLogin("authenticated", claims, async (q) => (await q(
+      "SELECT s.is_admin AS r, public.fn_rls_staff_business() AS active FROM public.staff s WHERE s.id_business = $1 AND s.id = $2",
+      [claims.id_business, claims.id_staff])).rows[0] as { r?: boolean; active?: unknown } | undefined);
+    if (!row || Number(row.active) !== claims.id_business) throw loginAgain();
+    return row.r === true;
   }
 
   /** The setup page's calls (pairing): what stage the PC is in, a staff member asking for it, and asking again after the

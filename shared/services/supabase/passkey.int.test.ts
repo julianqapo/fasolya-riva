@@ -100,7 +100,7 @@ test("a Face ID account has no email until added, never the stand-in address; it
   assert.equal(me.name, "Sara Face");
   assert.equal(me.email, null, "her account has no email");
   assert.equal((await api(sara, "set_my_customer_email")).code, "INVALID_VALUE", "no email to save before the code was typed");
-  assert.equal(await code(sendAddEmailCode(sara, `x@${"passkey.fasolya.com"}`)), "INVALID_VALUE", "the stand-in is never added as an email");
+  assert.equal(await code(sendAddEmailCode(sara, `x@${"passkey.fasolya.com"}`)), "EMAIL_INVALID", "the stand-in is never added as an email");
   const gone = await api(sara, "delete_customer_account");
   assert.deepEqual(gone.ok && gone.body, { deleted: true, delete_login: true }, "deleting the account deletes its login");
   assert.notEqual((await sara.auth.getUser()).error, null, "the login is gone");

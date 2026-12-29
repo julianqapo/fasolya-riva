@@ -104,13 +104,14 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
   useLayoutEffect(() => {
     const list = navRef.current;
     if (!list) return;
-    const kept = sessionStorage.getItem(MENU_SCROLL);
+    let kept: string | null = null;
+    try { kept = sessionStorage.getItem(MENU_SCROLL); } catch { /* restricted storage */ }
     if (kept !== null) list.scrollTop = Number(kept) || 0;
     else {
       const row = list.querySelector('[aria-current="page"]');
       if (row && row.getBoundingClientRect().bottom > list.getBoundingClientRect().bottom - 32) row.scrollIntoView({ block: "center" });
     }
-    const keep = () => sessionStorage.setItem(MENU_SCROLL, String(list.scrollTop));
+    const keep = () => { try { sessionStorage.setItem(MENU_SCROLL, String(list.scrollTop)); } catch { /* restricted storage */ } };
     keep();
     list.addEventListener("scroll", keep, { passive: true });
     return () => list.removeEventListener("scroll", keep);

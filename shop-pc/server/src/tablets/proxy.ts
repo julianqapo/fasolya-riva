@@ -117,6 +117,8 @@ export async function ownerOnCloud(opts: { cloudUrl: string; cloudKey: string; a
   } catch { /* no answer in time, or not JSON: refused below */ }
   if (status === 401) throw new CloudError("LOGIN_AGAIN", 401, "log in again");
   if (status !== 200 || !Array.isArray(rows)) throw new CloudError("CLOUD_UNREACHABLE", 502, "the cloud cannot be reached from the shop PC");
+  // Empty result means staff_read RLS rejected this login (inactive staff, changed password, or closed business).
+  if (rows.length === 0) throw new CloudError("LOGIN_AGAIN", 401, "log in again");
   return (rows[0] as { is_admin?: unknown } | null | undefined)?.is_admin === true;
 }
 

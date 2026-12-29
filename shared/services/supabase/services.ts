@@ -49,7 +49,7 @@ export function supabaseServices(url: string, publishableKey: string, pushKey?: 
   const mayHear = async () => {
     if (!(await withTimeout(staff.holds(Number(claimsOf(staffToken.get()?.token)?.id_staff), "online_orders")))) throw new DbError("NO_PERMISSION");
   };
-  const push = android ? androidPush(android, () => staffToken.get()?.token ?? null, mayHear) : supabasePush(dataClient, "staff", pushKey);
+  const push = android ? androidPush(android, () => staffToken.get()?.token ?? null, mayHear) : supabasePush(dataClient, "staff", pushKey, loginGone);
   return { auth, push, db: { onlineOrders: supabaseOnlineOrders(dataClient, loginGone, shopPc),
     menu: supabaseMenu(dataClient, loginGone, !!shopPc),
     bills: supabaseBills(dataClient, loginGone), customers: supabaseCustomers(dataClient, loginGone),

@@ -43,7 +43,7 @@ export interface CustomerAuth {
   /** The person signed in on this device, or null. Errors: OFFLINE, TIMEOUT (not known yet: never the same as signed out). */
   current(): Promise<CustomerSession | null>;
   /** Sends a 6-digit code; an email with no account gets one (sign-up and log-in are the same step). Errors:
-   *  CODE_TOO_SOON, EMAIL_LIMIT, SIGNUPS_CLOSED, INVALID_VALUE, OFFLINE, TIMEOUT. `language`: the screen's, so a new
+   *  CODE_TOO_SOON, EMAIL_LIMIT, SIGNUPS_CLOSED, EMAIL_INVALID, OFFLINE, TIMEOUT. `language`: the screen's, so a new
    *  account's first code email comes in it (cloud/email-templates/README.md). */
   sendCode(email: string, language: NonNullable<Profile["language"]>): Promise<void>;
   /** Checks the code and signs in. Errors: WRONG_CODE, LOGIN_BLOCKED, OFFLINE, TIMEOUT. */
@@ -67,7 +67,7 @@ export interface CustomerAuth {
    *  signed out; a passkey saved after all keeps it. Never fails. */
   dropPasskeySignUp(): Promise<void>;
   /** The signed-in login has a passkey saved (a Face ID login whose page closed at the name step: it stays signed in and is
-   *  asked again). false when it cannot be read. */
+   *  asked again). Throws on network/auth errors (OFFLINE, TIMEOUT, LOGIN_AGAIN). */
   hasPasskey(): Promise<boolean>;
   /** This device only; never fails, also with no internet. */
   signOut(): Promise<void>;
@@ -85,7 +85,7 @@ export interface SignInService {
   /** Never the last way in (LAST_SIGN_IN: no email and one passkey). Errors: LAST_SIGN_IN, NOT_FOUND, OFFLINE, TIMEOUT. */
   removePasskey(id: string, hasEmail: boolean): Promise<void>;
   /** "Add email", step 1: a code to the new address, in the account's language, else the screen's (`language`). Errors:
-   *  INVALID_VALUE, EMAIL_TAKEN, CODE_TOO_SOON, EMAIL_LIMIT, OFFLINE, TIMEOUT. */
+   *  EMAIL_INVALID, EMAIL_TAKEN, CODE_TOO_SOON, EMAIL_LIMIT, OFFLINE, TIMEOUT. */
   sendEmailCode(email: string, language: NonNullable<Profile["language"]>): Promise<void>;
   /** "Add email", step 2: the code, then the email is saved on the account (set_my_customer_email). Errors: WRONG_CODE,
    *  LOGIN_BLOCKED, EMAIL_NOT_CHANGED, EMAIL_TAKEN, OFFLINE, TIMEOUT. */

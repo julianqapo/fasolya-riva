@@ -4,7 +4,7 @@
 // through the payment-gateway cloud function, which alone touches the secret.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { testPaymentsAllowed, type City, type PaymentGateway, type SettingsDb } from "../settings.ts";
-import { DbError, heardNoAnswer, withTimeout } from "../errors.ts";
+import { DbError, errorCode, heardNoAnswer, withTimeout } from "../errors.ts";
 import { caller } from "./rpc.ts";
 import { allPages, PAGE } from "./pages.ts";
 
@@ -26,7 +26,7 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
   const payments = async <R>(body: Record<string, unknown>): Promise<R> => {
     if (!functions) throw new DbError("CLOUD_ONLY");
     const token = await functions.token();
-    if (!token) throw new DbError("LOGIN_AGAIN");
+    if (!token) { onLoginGone("LOGIN_AGAIN"); throw new DbError("LOGIN_AGAIN"); }
     let res: Response;
     try {
       res = await withTimeout(fetch(`${functions.url}/payment-gateway`, { method: "POST",
@@ -34,7 +34,8 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
     } catch (e) { if (!(e instanceof DbError)) heardNoAnswer(); throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     const answer = await res.json().catch(() => null) as ({ code?: string } & R) | null;
     if (!res.ok) {
-      const code = typeof answer?.code === "string" ? answer.code : res.status >= 500 ? "PAYMENTS_UNAVAILABLE" : "UNKNOWN";
+      const code = typeof answer?.code === "string" ? answer.code
+        : res.status === 401 ? "LOGIN_AGAIN" : res.status >= 500 ? "PAYMENTS_UNAVAILABLE" : "UNKNOWN";
       if (code === "LOGIN_AGAIN" || code === "STAFF_INACTIVE") onLoginGone(code);
       throw new DbError(code);
     }
@@ -59,22 +60,33 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
     async deleteCurrency(c) { await call("delete_currency", { p_id_currency: c.id }); },
     async setRate(idCurrency, rate, direction) { await call("set_exchange_rate", { p_id_currency: idCurrency, p_rate: rate, p_direction: direction }); },
     async business() {
+      // Only expected permission / cloud-only-table refusals degrade to null; network, timeout, database-away and auth
+      // failures always propagate so the page shows Retry instead of falsely displaying "Not set yet" or "cloud only".
+      const optional = <T>(p: Promise<T>, allowMissingOnShopPc = false): Promise<T | null> =>
+        p.catch((e) => {
+          const c = errorCode(e);
+          if (c === "NO_PERMISSION" || c === "CLOUD_ONLY" || (allowMissingOnShopPc && !functions && c === "UNKNOWN")) return null;
+          throw e;
+        });
       const [loc, owner, saved, listing, payments_, email] = await Promise.all([
-        rows<{ id_city: number; street: string; unit_number: string | null; directions: string | null; latitude: number | null;
-          city: CityRow | CityRow[] | null } | null>(client.from("business_location")
-          .select(`id_city, street, unit_number, directions, latitude, city:city!business_location_city_fkey(${CITY})`).maybeSingle()).catch(() => null),
+        optional(rows<{ id_city: number; street: string; unit_number: string | null; directions: string | null; latitude: number | null;
+          longitude: number | null; city: CityRow | CityRow[] | null } | null>(client.from("business_location")
+          .select(`id_city, street, unit_number, directions, latitude, longitude, city:city!business_location_city_fkey(${CITY})`).maybeSingle()), true),
         rows<{ username: string | null }[]>(client.from("staff").select("username").eq("is_admin", true).limit(1)),
         notes(),
         // cloud only: no row = never chosen = listed (0294); the shop PC of a hybrid business has no such table (null)
-        rows<{ is_listed: boolean } | null>(client.from("business_search_listing").select("is_listed").maybeSingle())
-          .then((r) => r?.is_listed ?? true, () => null),
+        optional(rows<{ is_listed: boolean } | null>(client.from("business_search_listing").select("is_listed").maybeSingle())
+          .then((r) => r?.is_listed ?? true), true),
         // cloud only and the owner's only (get_payment_gateways): anywhere else it is not shown (null)
-        functions ? call<GatewayRow[]>("get_payment_gateways", {}).then((g) => g.map(gateway), () => null) : Promise.resolve(null),
+        functions ? optional(call<GatewayRow[]>("get_payment_gateways", {}).then((g) => g.map(gateway))) : Promise.resolve(null),
         // the owner's login email: this login's own business row (business_staff_read); the page shows it to the owner only
-        rows<{ email: string } | null>(client.from("business").select("email").maybeSingle()).then((b) => b?.email ?? null, () => null),
+        optional(rows<{ email: string } | null>(client.from("business").select("email").maybeSingle()).then((b) => b?.email ?? null)),
       ]);
       const c = loc ? (Array.isArray(loc.city) ? loc.city[0] : loc.city) : null;
-      return { location: loc && c ? { city: city(c), street: loc.street, unit: loc.unit_number, directions: loc.directions, point: loc.latitude !== null } : null,
+      return { location: loc && c ? { city: city(c), street: loc.street, unit: loc.unit_number, directions: loc.directions,
+        point: loc.latitude !== null && loc.longitude !== null,
+        latitude: loc.latitude === null ? null : Number(loc.latitude),
+        longitude: loc.longitude === null ? null : Number(loc.longitude) } : null,
         posUsername: owner[0]?.username || null, notes: saved, inSearch: listing, payments: payments_,
         testPayments: !!functions && testPaymentsAllowed(functions.url), ownerEmail: email };
     },

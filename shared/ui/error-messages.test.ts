@@ -60,12 +60,13 @@ test("every staff page that explains a lost connection explains a shop PC that c
     assert.deepEqual(files.filter(([, k]) => k.includes('"OFFLINE"') && !k.includes(`"${code}"`)).map(([f]) => f), [], code);
 });
 
-// any staff save can be refused by fn_block_on_lockdown, the first step of every write: a closed business (BUSINESS_CLOSED),
-// a shop PC locked for its move to the cloud (SYNC_LOCKDOWN), or a replaced shop PC (SERVER_REPLACED). Every staff page's
-// errorKey knows them (EVERY_PAGE), with shared words. Example: business.closed_at set while a kitchen tablet was open; its Save said "Something went wrong"
+// any staff save can be refused by fn_block_on_lockdown (the first step of every write: BUSINESS_CLOSED, SYNC_LOCKDOWN,
+// SERVER_REPLACED) or fn_mirror_guard (writing on the cloud copy of a hybrid business: HYBRID_READ_ONLY). Every staff page's
+// errorKey knows all four (EVERY_PAGE), with shared words.
 test("every staff page knows the codes any staff save can answer, with shared words", () => {
-  const raised = readFileSync("sql/rpc/fn_block_on_lockdown.sql", "utf8").replace(/--.*$/gm, "");
-  for (const code of EVERY_PAGE) assert.match(raised, new RegExp(`fn_raise\\('${code}'`), `fn_block_on_lockdown still answers ${code}`);
+  const raised = (readFileSync("sql/rpc/fn_block_on_lockdown.sql", "utf8") + "\n"
+    + readFileSync("sql/triggers/fn_mirror_guard.sql", "utf8")).replace(/--.*$/gm, "");
+  for (const code of EVERY_PAGE) assert.match(raised, new RegExp(`fn_raise\\('${code}'`), `fn_block_on_lockdown/fn_mirror_guard still answers ${code}`);
   const maps = globSync("apps/staff/app/**/*.logic.ts").filter((f) => readFileSync(f, "utf8").includes("export const errorKey"));
   assert.ok(maps.length >= 20, "the staff pages are found");
   for (const f of maps) assert.match(readFileSync(f, "utf8"), /export const errorKey = \(code: string\) => \(KNOWN\.includes\(code\) \|\| EVERY_PAGE\.includes\(code\)/, `${f}: errorKey knows EVERY_PAGE`);

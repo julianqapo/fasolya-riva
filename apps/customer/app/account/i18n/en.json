@@ -130,6 +130,7 @@
   "error.PASSKEY_UNAVAILABLE": "Face ID sign-in is off right now.",
   "error.PASSKEY_FAILED": "Face ID didn't work this time. Try again.",
   "error.LAST_SIGN_IN": "This is your only way in. Add an email or another phone first.",
+  "error.EMAIL_INVALID": "This does not look like an email. Check it.",
   "error.EMAIL_TAKEN": "Another account uses this email. Use another one.",
   "error.CODE_TOO_SOON": "A code was just sent. Wait a minute, then ask again.",
   "error.EMAIL_LIMIT": "Too many code emails were sent in the last hour. Try again later.",

@@ -262,3 +262,20 @@ test("hybrid mode accepts only this PC's own logins on WebSockets; cloud logins 
   mode = "cloud";
   assert.equal((await join(cloudTok)).status, "ok", "cloud token accepted in cloud mode");
 });
+
+test("disconnectAll drops active tablets without permanently closing WebSocketServer so re-pairing still delivers live updates", async (t) => {
+  const pc = await shopPc();
+  t.after(() => pc.end());
+  const first = await tablet(pc.at("192.168.1.11"));
+  first.send(["1", "1", "realtime:b", "phx_join", { config: { postgres_changes: bills }, access_token: await token(1) }]);
+  await first.next();
+  const closed = new Promise<void>((r) => first.ws.once("close", () => r()));
+  pc.live.disconnectAll();
+  await closed;
+  const second = await tablet(pc.at("192.168.1.12"));
+  t.after(() => second.ws.terminate());
+  second.send(["1", "1", "realtime:b", "phx_join", { config: { postgres_changes: bills }, access_token: await token(1) }]);
+  assert.equal(((await second.next()) as [unknown, unknown, unknown, unknown, { status: string }])[4].status, "ok");
+  pc.live.deliver({ id_business: 1, table: "reservation", op: "UPDATE" });
+  assert.equal(((await second.next()) as unknown[])[3], "postgres_changes", "live updates still flow after disconnectAll");
+});

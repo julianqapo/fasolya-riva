@@ -47,7 +47,8 @@ export async function apply(a: DnsAction, slug: string, cf: { token: string; zon
   if (!n) throw new Error("not a link name");
   const base = `https://api.cloudflare.com/client/v4/zones/${encodeURIComponent(cf.zone)}/dns_records`;
   const call = async (path: string, init: RequestInit = {}) => {
-    const r = await doFetch(base + path, { ...init, headers: { authorization: `Bearer ${cf.token}`, "content-type": "application/json" } });
+    const r = await doFetch(base + path, { ...init, signal: init.signal ?? AbortSignal.timeout(10_000),
+      headers: { authorization: `Bearer ${cf.token}`, "content-type": "application/json" } });
     if (r.status === 404 && init.method === "DELETE") return null;   // gone already (a call at the same moment removed it): what we want
     const out = await r.json() as { success?: boolean; result?: unknown };
     if (!r.ok || !out.success) throw new Error(`Cloudflare answered ${r.status}`);

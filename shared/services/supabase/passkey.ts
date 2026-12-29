@@ -76,7 +76,8 @@ export function passkeyError(e: unknown): DbError {
   }
   if (typeof DOMException !== "undefined" && e instanceof DOMException) return new DbError(browserCode(e.name) ?? "PASSKEY_FAILED", e.message);
   const f = e as { code?: string; status?: number; name?: string; message?: string } | null;
-  if (f && (f.name === "AuthRetryableFetchError" || isAuthRetryableFetchError(e))) return toDbError({ ...f, name: "AuthRetryableFetchError" });
+  if (f && (f.name === "AuthRetryableFetchError" || isAuthRetryableFetchError(e)))
+    return toDbError({ name: "AuthRetryableFetchError", message: f.message, status: f.status, code: f.code });
   switch (f?.code) {
     case "passkey_disabled": return new DbError("PASSKEY_UNAVAILABLE", f.message);
     case "webauthn_credential_not_found": return new DbError("PASSKEY_NOT_FOUND", f.message);
@@ -190,14 +191,14 @@ export async function removePasskey(client: SupabaseClient, id: string, hasEmail
  *  email changes only once that code is typed. */
 export async function sendAddEmailCode(client: SupabaseClient, email: string): Promise<void> {
   const address = email.trim().toLowerCase();
-  if (!/^\S+@\S+\.\S+$/.test(address) || isStandIn(address)) throw new DbError("INVALID_VALUE");
+  if (!/^\S+@\S+\.\S+$/.test(address) || isStandIn(address)) throw new DbError("EMAIL_INVALID");
   const { error } = await withTimeout(client.auth.updateUser({ email: address }));
   if (!error) return;
   const msg = error.message.toLowerCase();
   if (error.code === "email_exists" || msg.includes("already been registered")) throw new DbError("EMAIL_TAKEN", error.message);
   if (error.code === "over_email_send_rate_limit" || msg.includes("email rate limit")) throw new DbError("EMAIL_LIMIT", error.message);
   if (error.status === 429 || msg.includes("security purposes")) throw new DbError("CODE_TOO_SOON", error.message);
-  if (error.code === "email_address_invalid" || (msg.includes("invalid") && msg.includes("email"))) throw new DbError("INVALID_VALUE", error.message);
+  if (error.code === "email_address_invalid" || (msg.includes("invalid") && msg.includes("email"))) throw new DbError("EMAIL_INVALID", error.message);
   throw toDbError(error);
 }
 

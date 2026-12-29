@@ -3,7 +3,12 @@
 // else is UNKNOWN, so the page always has a message and never shows raw text.
 import { DbError, heardNoAnswer } from "../errors.ts";
 
-type SupabaseFailure = { name?: string; message?: string; details?: string | null; code?: string; status?: number } | null | undefined;
+type SupabaseFailure = { name?: string; message?: string; details?: string | null; code?: string; status?: number; statusCode?: string | number } | null | undefined;
+
+const AUTH_LOGIN_AGAIN = new Set([
+  "session_not_found", "session_expired", "bad_jwt", "no_authorization",
+  "refresh_token_not_found", "refresh_token_already_used",
+]);
 
 export function toDbError(e: SupabaseFailure): DbError {
   if (!e) return new DbError("UNKNOWN");
@@ -16,10 +21,28 @@ export function toDbError(e: SupabaseFailure): DbError {
       });
     }
   } catch { /* a detail that is not ours */ }
+  // postgrest-js catches DbError thrown inside accessToken() (deviceLogin) and turns it into { message: "DbError: ...", code: "" }.
+  const wrapped = /^DbError:\s*(?:([A-Z]+(?:_[A-Z]+)*)(?=$|[\s:])|(\{.*\}))/.exec(e.message ?? "");
+  if (wrapped) {
+    if (wrapped[1] && (wrapped[1] === "OFFLINE" || wrapped[1] === "TIMEOUT" || /^[A-Z]+(_[A-Z]+)+$/.test(wrapped[1]))) {
+      return new DbError(wrapped[1], e.message);
+    }
+    if (wrapped[2]) {
+      try {
+        const parsed = JSON.parse(wrapped[2]) as { code?: unknown };
+        if (typeof parsed?.code === "string" && /^[A-Z]+(_[A-Z]+)+$/.test(parsed.code)) return new DbError(parsed.code, e.message);
+      } catch { /* plain text message */ }
+    }
+  }
   // our own code without a detail: the shop PC's answer when it has no internet, or at its closed emergency door
   if (/^[A-Z]+(_[A-Z]+)+$/.test(e.code ?? "")) return new DbError(e.code!, e.message);
-  // PostgREST / Auth expired or missing login: sign in again, never "Something went wrong"
-  if (e.code === "PGRST301" || e.code === "PGRST303" || e.name === "AuthSessionMissingError") return new DbError("LOGIN_AGAIN", e.message);
+  // PostgREST / Auth / Storage expired or missing login: sign in again, never "Something went wrong"
+  if (e.code === "PGRST301" || e.code === "PGRST302" || e.code === "PGRST303"
+      || e.name === "AuthSessionMissingError"
+      || (typeof e.code === "string" && AUTH_LOGIN_AGAIN.has(e.code))
+      || (e.name === "StorageApiError" && (e.status === 401 || String(e.statusCode) === "401"))) {
+    return new DbError("LOGIN_AGAIN", e.message);
+  }
   // PostgREST .single() found 0 rows: missing record, never "Something went wrong"
   if (e.code === "PGRST116") return new DbError("NOT_FOUND", e.message);
   // the database stopped the call because it ran too long (57014: its statement timeout), so nothing was saved: to the

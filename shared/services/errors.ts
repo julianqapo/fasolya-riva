@@ -11,10 +11,11 @@ export const NO_ANSWER = ["OFFLINE", "TIMEOUT", "UNKNOWN", "DATABASE_AWAY", "DAT
 
 /** Codes any staff save can answer, whatever the page: fn_block_on_lockdown, the first step of every write, refuses a closed
  *  business (BUSINESS_CLOSED) and, on the shop PC, one locked for its move to the cloud (SYNC_LOCKDOWN) or replaced by
- *  another server (SERVER_REPLACED). Every staff page's errorKey knows them, with the shared words. Why: each page listed
- *  its own codes and none had these, so a save on a tablet still open after the owner closed the business (business.closed_at),
- *  or on a replaced or moving shop PC, said "Something went wrong". */
-export const EVERY_PAGE = ["BUSINESS_CLOSED", "SYNC_LOCKDOWN", "SERVER_REPLACED"];
+ *  another server (SERVER_REPLACED); fn_mirror_guard refuses writes on the cloud copy of a hybrid business (HYBRID_READ_ONLY).
+ *  Every staff page's errorKey knows all four, with the shared words. Why: each page listed its own codes and most lacked
+ *  these, so a save on a tablet still open after the owner closed the business (business.closed_at), switched to hybrid, or
+ *  on a replaced or moving shop PC, said "Something went wrong". */
+export const EVERY_PAGE = ["BUSINESS_CLOSED", "SYNC_LOCKDOWN", "SERVER_REPLACED", "HYBRID_READ_ONLY"];
 
 export class DbError extends Error {
   readonly code: string;
@@ -65,4 +66,4 @@ export function withTimeout<T>(request: Promise<T>, ms = 10_000): Promise<T> {
  *  business, a replaced/wrong-mode server, or a missing record answers the same every time, so the page shows only its words.
  *  Example: a waiter opens Expenses, is told to ask the owner, and a Try again beside it only refused again (owner, 2026-12-06). */
 export const retryHelps = (key: string | null | undefined) =>
-  !/(^|\.)(NO_PERMISSION|STAFF_INACTIVE|CUSTOMER_INACTIVE|BUSINESS_CLOSED|SUBSCRIPTION_EXPIRED|SERVER_REPLACED|CLOUD_ONLY|EMERGENCY_CLOSED|EMAIL_LOGIN_NEEDED|BILL_MISSING|SUPPLIER_MISSING)$/.test(key ?? "");
+  !/(^|\.)(NO_PERMISSION|STAFF_INACTIVE|CUSTOMER_INACTIVE|BUSINESS_CLOSED|SUBSCRIPTION_EXPIRED|SERVER_REPLACED|CLOUD_ONLY|EMERGENCY_CLOSED|EMAIL_LOGIN_NEEDED|BILL_MISSING|SUPPLIER_MISSING|LOGIN_AGAIN|OTHER_PAGE)$/.test(key ?? "");

@@ -39,13 +39,20 @@ export function watchTables(client: SupabaseClient, name: string, tables: string
     waiting = undefined;
     void client.realtime.setAuth().then(() => {
       if (stopped || mine !== gen) return;
-      if (channel) { void client.removeChannel(channel); channel = null; }
+      // Clear channel before removeChannel so the old channel's synchronous CLOSED event never schedules a rejoin loop.
+      const prev = channel;
+      channel = null;
+      if (prev) void client.removeChannel(prev);
       const next = client.channel(`${name}-${Math.random().toString(36).slice(2)}`);
       for (const table of tables) {
-        next.on("postgres_changes", { event: "*", schema: "public", table, ...(filter ? { filter } : {}) }, () => onChange());
+        next.on("postgres_changes", { event: "*", schema: "public", table, ...(filter ? { filter } : {}) }, () => {
+          if (!stopped && channel === next) onChange();
+        });
       }
       channel = next;
-      next.subscribe(status);
+      next.subscribe((st) => {
+        if (!stopped && channel === next) status(st);
+      });
     }, () => { if (!stopped && mine === gen) schedule(); });
   };
   join();
@@ -53,6 +60,8 @@ export function watchTables(client: SupabaseClient, name: string, tables: string
     stopped = true;
     gen++;
     clearTimeout(waiting);
-    if (channel) { void client.removeChannel(channel); channel = null; }
+    const prev = channel;
+    channel = null;
+    if (prev) void client.removeChannel(prev);
   };
 }

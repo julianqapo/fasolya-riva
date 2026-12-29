@@ -50,6 +50,8 @@
   "error.SERVER_REPLACED": "Another computer is now this business's server. Use that one.",
   "error.BUSINESS_CLOSED": "The business is closed; it no longer changes.",
   "error.SYNC_LOCKDOWN": "Moving to the cloud. Orders pause until the last changes reach the cloud.",
+  "error.HYBRID_READ_ONLY": "Changes are made on your business's own network. Open the app there.",
+  "error.LOGIN_AGAIN": "Your login ended. Log in again.",
   "error.SHOP_PC_NOT_READY": "This shop PC is not ready yet. Open its setup page to see what it waits for.",
   "error.OTHER_PAGE": "Only the shop PC's own setup page can do this. Open it at the shop PC's address and try again.",
   "error.DATABASE_AWAY": "The shop PC's database is not answering. Wait a few seconds and try again.",

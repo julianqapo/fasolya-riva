@@ -148,7 +148,12 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
   async function request(token: string, slug: string, username: string) {
     unsure = true;
     const asked = await post("/rest/v1/rpc/request_local_server", { p_secret: secret }, token);
-    if (asked.status !== 200) throw new PairingError(asked.status === 401 ? 401 : 400, dbCode(asked.body) ?? "UNKNOWN");
+    if (asked.status !== 200) {
+      const code = dbCode(asked.body)
+        ?? (asked.status === 401 || asked.body.code === "PGRST301" || asked.body.code === "PGRST303" ? "LOGIN_AGAIN"
+          : asked.body.code === "57014" ? "TIMEOUT" : "UNKNOWN");
+      throw new PairingError(asked.status === 401 ? 401 : 400, code);
+    }
     unsure = false;
     Object.assign(state, { slug, asked_by: username.trim().toLowerCase(), asked_at: new Date(now() * 1000).toISOString(), answer: "SERVER_NOT_APPROVED" });
   }

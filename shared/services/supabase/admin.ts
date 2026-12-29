@@ -96,6 +96,6 @@ export function supabaseAdmin(url: string, publishableKey: string, pushKey?: str
     removeAlertEmail: (idEmail, reason) => call("admin_remove_alert_email", { p_id_admin_alert_email: idEmail, p_reason: reason }),
     actions: (offset) => call("admin_list_actions", { p_offset: offset }),
   };
-  return { auth, db, push: supabasePush(client, "admin", pushKey) };
+  return { auth, db, push: supabasePush(client, "admin", pushKey, () => { void auth.signOut(); }) };
 }
 

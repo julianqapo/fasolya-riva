@@ -3,7 +3,9 @@
 // business and permissions), and the month-end table through list_month_ends (sorted and paged by the database). Profit is a cost column (COST READ RULE): this service never reads it.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Currency } from "../bills.ts";
+import { errorCode, withTimeout } from "../errors.ts";
 import type { ReportsDb } from "../reports.ts";
+import { toDbError } from "./errors.ts";
 import { allPages, PAGE } from "./pages.ts";
 import { caller } from "./rpc.ts";
 
@@ -26,13 +28,22 @@ export function supabaseReports(client: SupabaseClient, onLoginGone: (code: stri
         call<{ bills: number | string; total: number | string; discounts: number | string }>("report_period_sales", { p_from: from.toISOString() }),
         allPages((from) => rows<{ id_currency: number; balance: number | string; tips: number | string; debt: number | string; customer_debt: number | string }[]>(
           client.from("business_summary").select("id_currency, balance, tips, debt, customer_debt").order("id_currency").range(from, from + PAGE - 1))),
-        // how many suppliers are owed: their summaries with something due (a supplier has one per currency)
+        // how many suppliers are owed: their summaries with something due (a supplier has one per currency). Only NO_PERMISSION degrades to null.
         allPages((from) => rows<{ id_supplier: number }[]>(client.from("business_supplier_summary").select("id_supplier").gt("total_due", 0)
-          .order("id_supplier").order("id_currency").range(from, from + PAGE - 1))).catch(() => null),
-        // how many customers owe: counted by the database. shortcut: a login whose read policy hides the customer list
-        // (view_reports without take_payment, manage_customers or corrections) counts 0; upgrade with a count function
-        client.from("business_customer").select("id", { count: "exact", head: true }).eq("is_deleted", false).gt("debt", 0)
-          .then((r) => (r.error ? null : r.count ?? 0)),
+          .order("id_supplier").order("id_currency").range(from, from + PAGE - 1)))
+          .catch((e) => { if (errorCode(e) === "NO_PERMISSION") return null; throw e; }),
+        // how many customers owe: counted by the database, timed and checked like every other read. shortcut: a login whose read
+        // policy hides the customer list (view_reports without take_payment, manage_customers or corrections) counts 0.
+        withTimeout(Promise.resolve(client.from("business_customer").select("id", { count: "exact", head: true }).eq("is_deleted", false).gt("debt", 0)))
+          .then((r) => {
+            if (r.error) {
+              const err = toDbError(r.error);
+              if (err.code === "LOGIN_AGAIN" || err.code === "STAFF_INACTIVE") onLoginGone(err.code);
+              if (err.code === "NO_PERMISSION") return null;
+              throw err;
+            }
+            return r.count ?? 0;
+          }),
       ]);
       return {
         base,

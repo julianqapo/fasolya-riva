@@ -286,14 +286,17 @@ export async function fastpayCheck(base: string, storeId: string, password: stri
   return r.code === 200 || r.code === 404 ? "ok" : "unreachable";
 }
 
-/** Starts a FastPay payment; its reference is our own order id. The page must be FastPay's own. */
+/** Starts a FastPay payment; its reference is our own order id. The page must be FastPay's own. Returns "refused" when
+ *  FastPay rejected the merchant credentials so the caller shows PAYMENTS_UNAVAILABLE instead of GATEWAY_UNREACHABLE. */
 export async function fastpayStart(base: string, storeId: string, password: string, p: { orderId: string; amount: number; successUrl: string;
-  cancelUrl: string }, fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | null> {
+  cancelUrl: string }, fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | "refused" | null> {
   const r = await fastpayCall(base, "initiation", { store_id: storeId, store_password: password, order_id: p.orderId, bill_amount: p.amount,
     currency: "IQD", cart: JSON.stringify([{ name: "Fasolya bill", qty: 1, unit_price: p.amount, sub_total: p.amount }]),
     success_url: p.successUrl, cancel_url: p.cancelUrl }, fetcher);
-  const url = r?.data.redirect_uri;
-  return r && r.code === 200 && typeof url === "string" && PAGE.fastpay.test(url) ? { ref: p.orderId, redirectUrl: url } : null;
+  if (!r) return null;
+  if (r.code === 422 || r.code === 401 || r.code === 403) return "refused";
+  const url = r.data.redirect_uri;
+  return r.code === 200 && typeof url === "string" && PAGE.fastpay.test(url) ? { ref: p.orderId, redirectUrl: url } : null;
 }
 
 /** What FastPay says of an order now: Success is paid; Failed or Cancel(led) failed; "not found" or anything else still
@@ -336,14 +339,20 @@ export async function qicardCheck(base: string, terminalId: string, username: st
   } catch { return "unreachable"; }
 }
 
-/** Starts a Qi Card payment: its paymentId and the page the customer pays on (Qi Card's own). */
+/** Starts a Qi Card payment: its paymentId and the page the customer pays on (Qi Card's own). Returns "refused" when
+ *  Qi Card rejected the merchant credentials or terminal. */
 export async function qicardStart(base: string, terminalId: string, username: string, password: string, p: { requestId: string; amount: number;
-  language: string; finishUrl: string }, fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | null> {
+  language: string; finishUrl: string }, fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | "refused" | null> {
   try {
     const res = await fetcher(`${base}/payment`, { method: "POST", headers: qiHeaders(terminalId, username, password), signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({ requestId: p.requestId, amount: p.amount, currency: "IQD", locale: p.language === "ar" ? "ar_IQ" : "en_US",
         finishPaymentUrl: p.finishUrl }) });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const b = await res.json().catch(() => null) as { error?: { code?: unknown } } | null;
+      const errCode = Number(b?.error?.code);
+      if (res.status === 401 || res.status === 403 || errCode === 27 || errCode === 9) return "refused";
+      return null;
+    }
     const b = await res.json() as { paymentId?: unknown; formUrl?: unknown };
     return typeof b.paymentId === "string" && b.paymentId && typeof b.formUrl === "string" && PAGE.qicard.test(b.formUrl)
       ? { ref: b.paymentId, redirectUrl: b.formUrl } : null;
@@ -414,11 +423,11 @@ export async function startPayment(a: Account, base: string, p: { idBusiness: nu
   if (a.provider === "fastpay") {
     const f = await fastpayStart(base, a.settings.store_id, a.secret, { orderId: fastpayOrder(p.idBusiness, p.id), amount: p.amount,
       successUrl: p.backUrl, cancelUrl: p.backUrl }, fetcher);
-    return f ?? "FastPay did not start the payment";
+    return f === "refused" ? "refused" : f ?? "FastPay did not start the payment";
   }
   const q = await qicardStart(base, a.settings.terminal_id, a.settings.username, a.secret, { requestId: crypto.randomUUID(), amount: p.amount,
     language: p.language, finishUrl: p.backUrl }, fetcher);
-  return q ?? "Qi Card did not start the payment";
+  return q === "refused" ? "refused" : q ?? "Qi Card did not start the payment";
 }
 
 /** What the provider says of a payment now. */
