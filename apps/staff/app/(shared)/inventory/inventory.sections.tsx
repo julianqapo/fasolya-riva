@@ -106,7 +106,7 @@ export function StockTable({ t, language, s }: Omit<P, "touch">) {
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); s.pick(x.id); } }}>
               <td><b className={styles.cellName}>{pickText(x.name, language)}</b></td>
               <td className={styles.subCell}>{x.section ? pickText(x.section, language) : "—"}</td>
-              <td className={`numeric ${styles.r}`}>{t("qty_unit", { n: qty(x.left, language), unit: unit(x) })}
+              <td className={styles.r}><span className="numeric">{t("qty_unit", { n: qty(x.left, language), unit: unit(x) })}</span>
                 {x.lowLimit !== null && <span className={styles.limit}>{limitOf(t, x, language)}</span>}
                 {x.expired > 0 && <span className={styles.expired}>{expiredOf(t, x, language)}</span>}</td>
               <td><Bar share={x.share} out={x.left <= 0} low={isLow(x)} /></td>

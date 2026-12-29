@@ -46,11 +46,11 @@ export function TeamList({ t, language, s, rtl, chosen = true, touch = true }: O
   const noStaff = useTapKey("empty.all", "person-add");
   if (s.loadError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.loadError)}</p>
     {retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>;
+  if (!s.loading && s.shown.length === 0) return <div className={styles.empty}><Icon icon={Users} /><p>{t(noStaff)}</p></div>;
   const Next = rtl ? ChevronLeft : ChevronRight;
   return (
     <div className={styles.inset}>
       {s.loading && [0, 1, 2].map((i) => <div key={i} className={styles.insetRow}><Skeleton height={20} radius={6} /></div>)}
-      {!s.loading && s.shown.length === 0 && <div className={styles.empty}><Icon icon={Users} /><p>{t(noStaff)}</p></div>}
       <AnimatePresence mode="popLayout" initial={false}>
         {s.shown.map((x, i) => (
           <ListRow key={x.id} index={i}>

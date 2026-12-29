@@ -1,6 +1,6 @@
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
-.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
+.empty { flex: 1 0 auto; min-height: 0; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 
 /* the product form */
@@ -22,7 +22,8 @@
 .touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
 .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
 .tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
-.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 16px 16px; background: var(--bg-surface); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 4px 16px 16px; background: var(--bg-surface); }
+.listArea > * { flex-shrink: 0; }
 .level { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .level > .detail { border: 0; flex: 1; }
 .phoneArea { padding: 8px 16px 12px; }
@@ -41,7 +42,11 @@
 @media (hover: hover) { .chip:not([aria-pressed="true"]):hover { background: var(--border-subtle); } }
 .chip[aria-pressed="true"] { background: var(--accent-primary); color: var(--on-accent-primary); }
 .chip:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.touchPage .chip, .level .chip { min-height: 36px; padding: 0 16px; font-size: 14px; }
+.touchPage .chips, .level .chips { row-gap: 16px; }
+.touchPage .chip, .level .chip { position: relative; min-height: 36px; padding: 0 16px; font-size: 14px; }
+@media (pointer: coarse) {
+  .touchPage .chip::after, .level .chip::after { content: ""; position: absolute; inset: -8px 0; }
+}
 /* the table's cells (the table itself is the shared Table) */
 .cellName { font-weight: 600; }
 .subCell { font-size: 12px; color: var(--text-secondary); }
@@ -124,8 +129,12 @@
 .noteChips { display: flex; flex-wrap: wrap; gap: 8px; }
 .noteChip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding-inline: 12px 4px; border-radius: 999px;
   border: 1px solid var(--border-hairline); background: var(--bg-card); font-size: 14px; overflow-wrap: anywhere; }
-.noteX { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: transparent;
+.noteX { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: transparent;
   color: var(--text-secondary); cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+@media (pointer: coarse) {
+  .noteChips { gap: 16px 12px; }
+  .noteX::after { content: ""; position: absolute; inset: -12px; }
+}
 @media (hover: hover) { .noteX:hover { background: var(--bg-canvas); color: var(--text-primary); } }
 .noteX:disabled { opacity: 0.4; cursor: default; }
 .noteX:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }

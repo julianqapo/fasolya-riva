@@ -23,9 +23,10 @@
 .heading { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; }
 .context { margin: 0; font-size: 12px; color: var(--text-secondary); overflow-wrap: break-word; }   /* wraps, never cut (STRICT SCREEN RULES 14) */
-.back { flex: 0 1 auto; min-width: 0; max-width: 40%; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding-block: 4px; padding-inline: 8px 12px; border-radius: 10px;
+.back { position: relative; flex: 0 1 auto; min-width: 0; max-width: 40%; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding-block: 4px; padding-inline: 8px 12px; border-radius: 10px;
   border: 0; background: transparent; color: var(--accent-primary-text); font-weight: 500; text-align: start; overflow-wrap: break-word; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+:global([data-layout="phone"]) .back::after, :global([data-layout="tablet"]) .back::after { content: ""; position: absolute; inset: -8px 0; }
 @media (max-width: 420px) { .header .back { order: -1; flex-basis: 100%; max-width: none; justify-content: flex-start; min-height: 32px; margin-bottom: -4px; } }
 @media (hover: hover) { .back:hover { background: var(--bg-canvas); } }
 .back:active { transform: scale(0.96); }

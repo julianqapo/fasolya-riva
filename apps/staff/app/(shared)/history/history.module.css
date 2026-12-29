@@ -5,7 +5,8 @@
 .touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
 .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
 .tableArea { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg-surface); }
-.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px 16px 16px; background: var(--bg-surface); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 4px 16px 16px; background: var(--bg-surface); }
+.listArea > * { flex-shrink: 0; }
 .phoneArea { padding: 8px 16px 12px; }
 .legend { flex: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 12px 16px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface);
   font-size: 12px; color: var(--text-secondary); }
@@ -45,7 +46,7 @@
 .line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 /* nothing to show, or it could not load: centred in the part it fills (STRICT SCREEN RULES 23, 28): centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
-.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
+.empty { flex: 1 0 auto; min-height: 0; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 /* the Filters window */
 .form { container-type: inline-size; display: grid; gap: clamp(12px, 1.4dvh, 16px); }
@@ -54,7 +55,7 @@
 @container (min-width: 420px) { .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
 /* the name search and Filters above the list on the tablet and the phone */
-.searchRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.searchRow { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 8px; margin-top: 8px; }
 .searchRow > :first-child { flex: 1 1 160px; min-width: 0; margin-bottom: 0; }
 /* the total and, under it, paid / open / what is owed */
 .totalCell { flex: none; display: grid; justify-items: end; gap: 2px; }

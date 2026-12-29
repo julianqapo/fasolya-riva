@@ -1,12 +1,14 @@
 /* apps/staff/app/error.module.css — the message in place of a page that crashed (error.tsx, global-error.tsx) or whose
    sign-in could not be checked (not-checked.tsx): centred in the page's space, its icon in a tinted square, the title, one
    line and its buttons. Tokens only. */
-.box { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; place-content: center; justify-items: center; gap: 12px;
+.box { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: center; gap: 12px;
   padding: 24px; text-align: center; }
+.box > :first-child { margin-block-start: auto; }
+.box > :last-child { margin-block-end: auto; }
 .full { height: 100dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--bg-surface); }
-.icon { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center;
+.icon { flex: none; width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center;
   background: var(--accent-primary-tint); color: var(--accent-primary-text); }
 .title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
 .line { margin: 0; max-width: 40ch; font-size: 14px; color: var(--text-secondary); }
 .box > button, .actions { margin-block-start: 4px; }
-.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 12px; }

@@ -46,6 +46,7 @@
 /* inside More (a sheet that scrolls as one piece) the list is shown whole and passes every swipe on to the sheet: its
    own "contain" kept the swipe and the sheet never moved, so the switches under it were out of reach (owner, 2026-11-29) */
 .navSheet { overflow: visible; overscroll-behavior: auto; min-height: 0; }
+.navSheet .link { min-height: 48px; }
 .link { position: relative; display: flex; align-items: center; min-height: 38px; padding: 4px 8px; border-radius: 11px;
   color: var(--text-secondary); text-decoration: none; font-size: 13px; font-weight: 500;
   transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
@@ -114,12 +115,14 @@
 .subtitle { margin: 0; font-size: 12px; line-height: 1.35; color: var(--text-secondary); overflow-wrap: break-word; }
 /* the page's own tools (a filter, sections, search) sit in the bar; on a narrow window they wrap under the title */
 .tools { min-width: 0; max-width: 100%; display: flex; align-items: center; gap: 8px; }
+@media (pointer: coarse) { .tools { gap: 16px 8px; } }
 /* too wide for one line: the tools take a row of their own under the title, the "?" stays at the title line's end */
 .toolsRow { order: 2; flex-basis: 100%; flex-wrap: wrap; }
 .spacer { flex: 1; }
-.iconButton { flex: none; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent;
+.iconButton { position: relative; flex: none; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent;
   color: var(--text-secondary); display: grid; place-items: center; cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-instant) var(--ease-out); }
+:global([data-layout="tablet"]) .iconButton::after, :global([data-layout="phone"]) .iconButton::after { content: ""; position: absolute; inset: -8px; }
 @media (hover: hover) { .iconButton:hover { background: var(--bg-canvas); color: var(--text-primary); } }
 .iconButton:active { transform: scale(0.94); }
 .iconButton:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
@@ -131,7 +134,9 @@
 .phone { flex-direction: column; background: var(--bg-surface); }
 .phoneHead { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px 16px 8px; padding-top: max(8px, env(safe-area-inset-top));
   background: var(--bg-surface); border-bottom: 1px solid var(--border-hairline); }
-.phoneRow { display: flex; align-items: center; gap: 8px; min-height: 40px; min-width: 0; }
+.phoneRow { display: flex; align-items: center; gap: 12px; min-height: 40px; min-width: 0; }
+@media (pointer: coarse) { .phoneRow { gap: 16px; } }
+@media (max-width: 360px) { .phoneRow { gap: 12px; } }
 .largeTitle { margin: 0; font-size: clamp(26px, 4dvh, 32px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.15;
   color: var(--text-primary); overflow-wrap: anywhere; flex: 1; min-width: 0; }
 .phoneHead .subtitle { font-size: 13px; }

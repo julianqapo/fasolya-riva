@@ -24,7 +24,10 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
   }, [error]);
   return (
     <html lang="ar" dir="rtl" data-theme={themes[APP_TYPE].defaultLight.id} suppressHydrationWarning>
-      <head><style dangerouslySetInnerHTML={{ __html: css }} /></head>
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <style dangerouslySetInnerHTML={{ __html: css }} />
+      </head>
       <body><LanguageProvider businessType={APP_TYPE}><Crashed /></LanguageProvider></body>
     </html>
   );

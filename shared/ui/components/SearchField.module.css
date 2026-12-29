@@ -15,6 +15,7 @@
    while it holds text (owner, 2026-12-06). Why: at full width Floor's bar was 10px too wide and the "?" fell under the title */
 @container topbar (max-width: 1120px) {
   .field.fold { width: 28px; padding: 0; justify-content: center; cursor: pointer; }
+  @media (pointer: coarse) { .field.fold::after { inset-inline: -12px; } }
   .fold .input { position: absolute; inset-block-start: calc(100% + 8px); inset-inline-end: 0; z-index: 2; width: min(240px, calc(100cqi - 24px)); height: 36px; padding: 0 12px;
     border: 1px solid var(--border-hairline); border-radius: 10px; background: var(--bg-card); box-shadow: var(--elev-3); font-size: 14px;
     opacity: 0; transform: translateY(-4px); pointer-events: none;

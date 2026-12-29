@@ -110,7 +110,7 @@ div.dishTap { cursor: default; }
 .touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
 .touchPage .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
 .touchPage .row { min-height: 50px; font-size: 15px; }
-.touchPage .chip { padding: 8px 16px; font-size: 14px; }
+.touchPage .chip { position: relative; padding: 8px 16px; font-size: 14px; }
 .touchPage .dishName { font-size: 15px; }
 .touchPage .dishPrice { font-size: 14px; }
 /* phone: list rows take the full width, photo cards sit two to a row when they fit; the floating bar shows the total */
@@ -121,7 +121,10 @@ div.dishTap { cursor: default; }
 .phoneMenu .dishPrice { font-size: 13px; }
 /* the phone's chips: the full width of the tool row, scrolling sideways, with no strip of their own and 48px touch areas */
 .chipsPhone { flex: 1 1 100%; min-width: 0; padding: 4px; margin-inline: -4px; border: 0; background: transparent; }   /* 4px so the focus ring is not cut */
-.chipsPhone .chip { min-height: 36px; padding: 8px 16px; font-size: 14px; }
+.chipsPhone .chip { position: relative; min-height: 36px; padding: 8px 16px; font-size: 14px; }
+@media (pointer: coarse) {
+  .touchPage .chip::after, .chipsPhone .chip::after { content: ""; position: absolute; inset: -8px 0; }
+}
 /* the bill's bar shows the total, so it is a card of its own (the shared bar has none: AppShell.module.css) */
 .phoneBar { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px; border-radius: 16px;
   background: var(--bg-card); border: 1px solid var(--border-hairline); box-shadow: var(--elev-3); }
@@ -209,9 +212,10 @@ div.dishTap { cursor: default; }
 @container (min-width: 640px) { .payGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .payGrid > * { min-width: 0; }
 /* "Exactly …" at the end of the amount's label line */
-.exact { min-height: 32px; padding-inline: 12px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
+.exact { position: relative; min-height: 32px; padding-inline: 12px; border-radius: 10px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--accent-primary-text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+@media (pointer: coarse) { .exact::after { content: ""; position: absolute; inset: -8px 0; } }
 @media (hover: hover) { .exact:hover { border-color: var(--accent-primary); background: var(--accent-primary-tint); } }
 .exact:active { transform: scale(0.96); }
 .exact:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
@@ -241,6 +245,10 @@ div.dishTap { cursor: default; }
    wraps before them instead of running under them (STRICT SCREEN RULES 14) */
 .head { position: relative; padding-inline-end: 96px; }
 .headQr { position: absolute; inset-block-start: 12px; inset-inline-end: 12px; display: flex; gap: 8px; }
+@media (pointer: coarse) {
+  .head { padding-inline-end: 108px; }
+  .headQr { gap: 16px; }
+}
 /* Print and the table's QR: round, frameless icon buttons drawn like the "?" beside them on the phone (STRICT SCREEN RULES
    21 and 28: one row, one look). Why: this style was removed with the old back button (2026-12-11) and the two fell back to
    the browser's own grey squares, which looked broken and disabled. */
@@ -256,4 +264,6 @@ div.dishTap { cursor: default; }
 @media (max-height: 500px) {
   .bill { overflow-y: auto; overscroll-behavior: contain; }
   .bill .lines { flex: 1 0 auto; overflow: visible; }
+  .sheet { margin: -12px -16px; }
+  .sheetTot { position: static; }
 }

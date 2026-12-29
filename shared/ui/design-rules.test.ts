@@ -281,11 +281,21 @@ test("TileStrip and Choice reset segmented layoutId on direction flip and resize
 });
 
 // Round 3 responsive cliff & portal guards (2026-12-28):
-// 4. Portaled overlays (Modal, Notifications) must stamp data-layout so phone/tablet touch CSS matches inside document.body portals.
-test("Modal and Notifications pass data-layout onto their portaled roots", () => {
-  for (const file of ["shared/ui/components/Modal.tsx", "shared/ui/components/Notifications.tsx"]) {
+// 4. Shells and portaled overlays must stamp data-layout so phone/tablet touch CSS matches across every view and portal.
+test("AppShell, HelpPanel, Modal and Notifications pass data-layout onto their roots", () => {
+  for (const file of ["shared/ui/components/AppShell.tsx", "shared/ui/components/HelpPanel.tsx", "shared/ui/components/Modal.tsx", "shared/ui/components/Notifications.tsx"]) {
     const src = readFileSync(file, "utf8");
-    assert.match(src, /data-layout=\{layout\}/, `${file} must set data-layout={layout} on its portaled container`);
+    assert.match(src, /data-layout=\{layout\}/, `${file} must set data-layout={layout} on its container`);
+  }
+});
+
+test("Shop-PC blocking recovery veils sit above Modal and HelpPanel", () => {
+  const z = (f: string) => Number(readFileSync(f, "utf8").match(/z-index:\s*(\d+)/)?.[1]);
+  const helpZ = z("shared/ui/components/HelpPanel.module.css");
+  const offZ = z("shared/ui/components/AppStatus.module.css");
+  for (const veil of ["apps/staff/app/shop-pc-emergency.module.css", "apps/staff/app/shop-pc-unsent.module.css", "apps/staff/app/shop-pc-move.module.css"]) {
+    const vz = z(veil);
+    assert.ok(vz > helpZ && vz < offZ, `${veil} z-index (${vz}) must sit between HelpPanel (${helpZ}) and OfflineScreen (${offZ})`);
   }
 });
 

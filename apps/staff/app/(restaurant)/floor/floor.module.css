@@ -47,7 +47,7 @@
 /* the two actions in the top bar: small, like Apple's toolbar buttons */
 .actions { display: flex; gap: 8px; }
 .small { min-height: 30px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
-.actionsTouch { width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; align-items: center; }
+.actionsTouch { width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px 12px; align-items: center; }
 /* tablet: touch-sized */
 .touchPage { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); }
 .touchPage .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; }

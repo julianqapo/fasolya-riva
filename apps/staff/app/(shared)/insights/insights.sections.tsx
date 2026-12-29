@@ -153,9 +153,9 @@ function Confidence({ t, r }: { t: T; r: ForecastRow }) {
   return r.confidence === "good" ? null : <div className={r.confidence === "none" ? styles.subMuted : styles.sub}>{t(`confidence.${r.confidence}`)}</div>;
 }
 const priceCell = (p: SupplierRow["last"], s: InsightsState, language: Language, t: T) =>
-  (p ? <><span>{money(p.price, s, language)}</span><div className={styles.sub}>{p.supplier}</div></> : t("none"));
+  (p ? <><span className="numeric">{money(p.price, s, language)}</span><div className={styles.sub}>{p.supplier}</div></> : t("none"));
 const riseCell = (r: SupplierRow["rise"], s: InsightsState, language: Language, t: T) =>
-  (r ? <><b className={styles.rise}><bdi dir="ltr">+{pct(r.percent, language)}</bdi></b>
+  (r ? <><b className={`numeric ${styles.rise}`}><bdi dir="ltr">+{pct(r.percent, language)}</bdi></b>
     <div className={styles.sub}>{t("rise.line", { supplier: r.supplier, before: money(r.before, s, language), now: money(r.price, s, language) })}</div></> : <span className={styles.subMuted}>{t("rise.none")}</span>);
 
 function Cells({ t, language, s, tab, r }: { t: T; language: Language; s: InsightsState; tab: "forecast" | "suppliers" | "waste" | "profit"; r: ForecastRow | SupplierRow | WasteRow | ProfitRow }): ReactNode {
@@ -168,16 +168,16 @@ function Cells({ t, language, s, tab, r }: { t: T; language: Language; s: Insigh
     <td className={`numeric ${R}`}>{x.buyWeek ? <b className={styles.buy}>{qty(x.buyWeek, x.unit, t, language)}</b> : x.buyWeek === 0 ? t("enough") : t("none")}</td>
     <td className={`numeric ${R}`}>{x.buyMonth ? qty(x.buyMonth, x.unit, t, language) : x.buyMonth === 0 ? t("enough") : t("none")}</td>
     <td className={`numeric ${R}`}>{x.daysLeft === null ? t("none") : t("days", { n: formatNumber(x.daysLeft, language) })}</td>
-    <td className={`numeric ${R}`}>{x.expiring ? <><b className={styles.rise}>{qty(x.expiring, x.unit, t, language)}</b>
+    <td className={R}>{x.expiring ? <><b className={`numeric ${styles.rise}`}>{qty(x.expiring, x.unit, t, language)}</b>
       {x.nextExpiry && <div className={styles.sub}>{t("expires", { day: day(x.nextExpiry, language) })}</div>}</> : t("none")}</td>
   </>; }
   if (tab === "suppliers") { const x = r as SupplierRow; return <>
     <td><b className={styles.cellName}>{name(x, language)}</b><div className={styles.subMuted}>{t("per_unit", { unit: t(`unit.${x.unit}`) })}</div></td>
-    <td className={`numeric ${R}`}>{priceCell(x.last, s, language, t)}</td>
-    <td className={`numeric ${R}`}>{priceCell(x.cheapest, s, language, t)}</td>
+    <td className={R}>{priceCell(x.last, s, language, t)}</td>
+    <td className={R}>{priceCell(x.cheapest, s, language, t)}</td>
     <td className={`numeric ${R}`}>{x.saving > 0 ? <b className={styles.buy}>{money(x.saving, s, language)}</b> : t("best_already")}</td>
     <td className={`numeric ${R}`}>{x.savingMonth > 0 ? money(x.savingMonth, s, language) : t("none")}</td>
-    <td className={`numeric ${R}`}>{riseCell(x.rise, s, language, t)}</td>
+    <td className={R}>{riseCell(x.rise, s, language, t)}</td>
   </>; }
   if (tab === "waste") { const x = r as WasteRow; return <>
     <td><b className={styles.cellName}>{name(x, language)}</b></td>

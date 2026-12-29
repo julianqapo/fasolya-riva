@@ -24,7 +24,7 @@ const minutes = (from: number, now: number) => Math.max(0, Math.floor((now - fro
  *  the cards could be tapped), then what it holds; loading and a refusal look the same on every card. */
 function Card<D>({ t, part, icon, title, href, s, wide, index, children }: Pick<P, "t" | "s"> & { part: Part<D>; icon: LucideIcon; title: string;
   href: string; wide?: boolean; index: number; children: (d: D) => ReactNode }) {
-  const head = <><Icon icon={icon} size={14} />{title}<span className={styles.go}><Icon icon={ChevronRight} size={14} /></span></>;
+  const head = <><Icon icon={icon} size={14} /><span className={styles.titleText}>{title}</span><span className={styles.go}><Icon icon={ChevronRight} size={14} /></span></>;
   const body = part.error ? <span className={styles.refused}>{t(part.error)}</span>
     : part.data === undefined ? <Skeleton height={84} radius={8} /> : children(part.data);
   if (wide) {

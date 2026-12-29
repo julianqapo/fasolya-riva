@@ -62,7 +62,8 @@ export function HelpPanel(props: Props) {
 }
 
 function Panel({ onClose, help: h, t, rtl }: Props) {
-  const phone = useLayoutClass() === "phone";
+  const layout = useLayoutClass();
+  const phone = layout === "phone";
   const { w: vw, h: vh } = useViewport();
   const reduce = useReduceMotion();
   const viewOnly = useViewOnly();
@@ -93,7 +94,7 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
   // own sheet ends under it: one above the other, the phone's side by side; always clamped to the live height
   const phoneDocked = phone && !!full;
   const maxSheet = Math.max(96, Math.round(vh * 0.85));
-  const sheetH = phoneDocked ? Math.min(sheet, Math.max(84, Math.round(vh * (vh < 420 ? 0.3 : 0.45)))) : clamp(sheet, Math.min(120, maxSheet), maxSheet);
+  const sheetH = phoneDocked ? Math.min(sheet, Math.max(112, Math.round(vh * (vh < 420 ? 0.36 : 0.45)))) : clamp(sheet, Math.min(120, maxSheet), maxSheet);
 
   useLayoutEffect(() => { panel.current?.focus(); }, []);
 
@@ -212,7 +213,7 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
   const Next = rtl ? ChevronLeft : ChevronRight;
 
   return (
-    <div className={styles.bounds}>
+    <div className={styles.bounds} data-layout={layout}>
       <m.div ref={panel} role="dialog" aria-modal="false" aria-label={t(h.title)} tabIndex={-1} data-help-panel data-rests-moved onKeyDown={onKey}
         className={[styles.panel, phone && styles.sheet, phoneDocked && styles.sheetTop].filter(Boolean).join(" ")}
         style={phone ? { height: sheetH } : { width: size.w, height: size.h, x, y, originX: rtl ? 0 : 1, originY: 0 }}
@@ -223,7 +224,7 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
           <span className={win.badge}><Icon icon={BookOpen} size={18} /></span>
           <div className={win.heading}>
             <h2 className={win.title}>{t(h.title)}</h2>
-            <p className={win.context}>{t(phone ? "help.panel_context_phone" : "help.panel_context")}</p>
+            {!(phoneDocked && vh <= 500) && <p className={win.context}>{t(phone ? "help.panel_context_phone" : "help.panel_context")}</p>}
           </div>
           <button type="button" className={win.close} onClick={onClose} aria-label={t("close")}><Icon icon={X} size={17} /></button>
         </div>

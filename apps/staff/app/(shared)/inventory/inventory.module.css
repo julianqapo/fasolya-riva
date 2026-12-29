@@ -31,7 +31,8 @@
 tr.low.low:not([aria-selected="true"]) > td { background: var(--accent-highlight-tint); }
 tr.low > td:first-child { border-inline-start: 3px solid var(--accent-highlight); }
 /* the tablet's and the phone's rounded list on the page's grey */
-.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 20px 20px; background: var(--bg-surface); }
+.listArea { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 12px 20px 20px; background: var(--bg-surface); }
+.listArea > * { flex-shrink: 0; }
 .touchPage .main { background: var(--bg-surface); }
 /* edge to edge in the part's own colour, rows split by hairlines (owner, 2026-12-20: "same colour, the app should be consistent") */
 .inset { margin-inline: -20px; border-top: 1px solid var(--border-hairline); background: var(--bg-surface); }
@@ -93,7 +94,7 @@ tr.low > td:first-child { border-inline-start: 3px solid var(--accent-highlight)
 .form .hint { padding: 0 4px; }
 /* nothing to show, or it could not load: centred in the part it fills, the same on every page (STRICT SCREEN RULES 23, 28;
    owner, 2026-12-06: it sat at the top of its list with a padding of its own on each page) */
-.empty { flex: 1; min-height: 100%; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
+.empty { flex: 1 0 auto; min-height: 0; display: grid; align-content: center; justify-items: center; gap: clamp(4px, 1.5dvh, 12px); padding: clamp(8px, 3dvh, 32px) 16px; color: var(--text-muted); text-align: center; }
 .empty p { margin: 0; max-width: 34ch; }
 /* the large screen's table that could not load sits in the column above the count line, so it takes the room left, never the column's
    whole height: at 100% it pushed the count 44px under the screen (2026-12-07, 1440x900) */
@@ -117,6 +118,10 @@ tr.low > td:first-child { border-inline-start: 3px solid var(--accent-highlight)
 .factMeta { min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .factMeta b { color: var(--text-primary); font-size: 14px; font-weight: 600; }
 .factQty { flex: none; display: grid; justify-items: end; gap: 2px; white-space: nowrap; }
+@container (max-width: 720px) {
+  .limit, .expired { white-space: normal; }
+  .bar { width: 44px; }
+}
 @media (max-height: 500px) {
   .legend { padding: 4px 16px; }
   .detail { overflow-y: auto; overscroll-behavior: contain; }

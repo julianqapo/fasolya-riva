@@ -1,15 +1,15 @@
 /* apps/staff/app/shop-pc-unsent.module.css — the UNSENT CHANGES screen (shop-pc-unsent.tsx): over the whole app, a header
    (icon, title, where to enter them, Print list), the count, then the cards scrolling inside (the page never scrolls).
    Printed, only the list prints, on plain paper. Tokens only, logical sides only. */
-.veil { position: fixed; inset: 0; z-index: 58; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: var(--bg-canvas); }
+.veil { position: fixed; inset: 0; z-index: 171; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center; padding: 16px; background: var(--bg-canvas); }
 .sheet { inline-size: min(760px, 100%); block-size: min(100%, 900px); display: flex; flex-direction: column;
   min-block-size: 0; container-type: inline-size;
   border-radius: 16px; background: var(--bg-surface); border: 1px solid var(--border-hairline); box-shadow: var(--elev-1); overflow: hidden; }
 .head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px; border-block-end: 1px solid var(--border-hairline); }
 .icon { inline-size: 44px; block-size: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--danger-tint);
   color: var(--danger-text); }
-.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
-.headText { flex: 1 1 200px; min-inline-size: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.acts { display: flex; flex-wrap: wrap; gap: 16px 8px; margin-inline-start: auto; }
+.headText { flex: 1 1 160px; min-inline-size: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
 .sub { font-size: 13px; color: var(--text-secondary); }
 .count { flex: none; margin: 0; padding: 12px 20px; font-size: 14px; font-weight: 600; color: var(--accent-highlight-text); background: var(--accent-highlight-tint);
@@ -23,6 +23,14 @@
 .meta { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .none { margin: 0; padding: 24px 0; text-align: center; color: var(--text-secondary); }
 .error { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-radius: 12px; background: var(--danger-tint); color: var(--danger-text); }
+
+@media (max-height: 500px) {
+  .veil { padding: 8px; }
+  .head { padding: 8px 12px; gap: 8px; }
+  .icon { inline-size: 32px; block-size: 32px; }
+  .count { padding: 8px 12px; }
+  .list { padding: 8px 12px; gap: 8px; }
+}
 
 
 /* Print list: only this list, every card whole, on plain paper */

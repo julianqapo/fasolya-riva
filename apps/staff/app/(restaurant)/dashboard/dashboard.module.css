@@ -10,6 +10,7 @@
 .grid { flex: none; display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @container (max-width: 600px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid > :first-child, .grid > :last-child { grid-column: 1 / -1; } }
+@container (max-width: 340px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .card { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; padding: 16px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-card);
   color: var(--text-primary); font: inherit; text-align: start; cursor: pointer; box-shadow: var(--elev-1);
   transition: box-shadow var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
@@ -20,9 +21,11 @@
 .wide { flex: 1 0 160px; min-height: 160px; grid-template-rows: auto minmax(0, 1fr); cursor: default; }
 .wide .changes { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
 /* the small grey title with its icon */
-.title { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; display: flex; align-items: center; gap: 8px; }
-.wideHead { width: 100%; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; text-align: start;
+.title { composes: title from "../../../../../shared/ui/components/SectionTitle.module.css"; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.titleText { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wideHead { position: relative; width: 100%; min-height: 36px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; text-align: start;
   transition: color var(--dur-fast) var(--ease-out); }
+@media (pointer: coarse) { .wideHead::after { content: ""; position: absolute; inset: -8px 0; } }
 @media (hover: hover) { .wideHead:hover, .wideHead:hover .go { color: var(--text-primary); } }
 .wideHead:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 /* the › at the title's end: the card opens its page; it points the reading way (mirrored right to left) */

@@ -1,12 +1,12 @@
 // apps/staff/app/(shared)/insights/insights.view.tablet.tsx — Insights on a tablet: the tabs (and the period or the
-// suppliers' filter, before the tabs so they never move) at the end of the top bar; the tab's cards, then its table as the shared Table, 50 at a time, or the
-// busy-hours grid. Reads only. Props in; no data access.
+// suppliers' filter) at the end of the top bar; the tab's cards, then its rows as a touch list with sort, 50 at a time,
+// or the busy-hours grid. Reads only. Props in; no data access.
 import { m } from "motion/react";
 import { StaffShell } from "../../staff-shell.tsx";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { staffNav } from "../../../business-types/nav.ts";
 import { insightsHelp } from "./insights.help.ts";
-import { refused, Cards, Message, SubStrip, TableArea, TabStrip } from "./insights.sections.tsx";
+import { refused, Cards, ListArea, Message, SubStrip, TabStrip } from "./insights.sections.tsx";
 import type { ViewProps } from "./insights.view.shared.ts";
 import styles from "./insights.module.css";
 
@@ -24,7 +24,7 @@ export function InsightsTablet({ t, language, rtl, s }: ViewProps) {
             <Cards t={t} language={language} s={s} touch={true} />
             <section className={styles.main}>
               <div className={styles.sec}>{t(`sec.${s.tab}`)}</div>
-              <div className={styles.tableArea}><TableArea t={t} language={language} s={s} touch /></div>
+              <div className={styles.listArea}><ListArea t={t} language={language} s={s} /></div>
             </section>
           </m.div>
         </>}

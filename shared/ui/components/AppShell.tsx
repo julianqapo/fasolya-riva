@@ -277,7 +277,7 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
     const tabs = nav.slice(0, 4);
     const moreCount = nav.slice(4).reduce((sum, n) => sum + (n.count ?? 0), 0);
     return (
-      <div className={`${styles.shell} ${styles.phone} ${styles.fit}`}>
+      <div className={`${styles.shell} ${styles.phone} ${styles.fit}`} data-layout={layout}>
         <header className={styles.phoneHead}>
           {/* the large title on the badge's row, so no empty row sits above it (owner, 2026-12-08); a page opened from
               another keeps its Back on that row and the title under it, as the customer app does (the Bill's "Table 15"
@@ -321,7 +321,7 @@ export function AppShell({ businessName, businessDetail, badge, nav, title, subt
   </>;
   const move = { duration: duration.base / 1000, ease: easing.inOut };
   return (
-    <div className={`${styles.shell} ${styles.fit}`}>
+    <div className={`${styles.shell} ${styles.fit}`} data-layout={layout}>
       {!hidden && <m.aside layout transition={move} className={[styles.sidebar, rail && styles.rail, rail && !forced && styles.iconsOnly].filter(Boolean).join(" ")}>
         <m.div layout="position" transition={move} className={styles.sideInner}>
           {/* the business's initials collapse and open the menu (owner, 2026-12-20: a separate icon in the top bar was

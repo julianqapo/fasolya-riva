@@ -37,10 +37,10 @@
 }
 /* a narrow screen keeps the banner compact: the second line steps aside (FITS THE SCREEN) */
 @media (max-width: 600px) {
-  .banner { padding: 4px 12px; gap: 4px 8px; }
+  .banner { padding: 8px 12px; gap: 8px; }
   .bannerText span { display: none; }
 }
 @media (max-height: 500px) {
-  .banner { padding: 4px 16px; }
+  .banner { padding: 8px 16px; }
   .bannerText span { display: none; }
 }

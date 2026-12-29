@@ -17,6 +17,7 @@
 .sheet { top: auto; bottom: 0; inset-inline: 0; width: 100%; border-radius: 22px 22px 0 0; border-bottom: 0;
   padding-bottom: env(safe-area-inset-bottom); }
 .sheetTop { border-radius: 0 0 22px 22px; border-bottom: 1px solid var(--border-hairline); padding-top: env(safe-area-inset-top); padding-bottom: 0; }
+.sheetTop .body { padding: 8px 16px; }
 .grabber { flex: none; height: 24px; display: grid; place-items: center; touch-action: none; cursor: ns-resize; }
 .grabber::before { content: ""; width: 36px; height: 5px; border-radius: 3px; background: var(--border-input); }
 /* every edge and corner resizes it: 8px bands along the edges, 16px squares at the corners, unseen */

@@ -7,3 +7,7 @@
 .lines { flex: none; }
 /* a name that moves to the next line whole, and still wraps inside if even its own line is too narrow (STRICT SCREEN RULES 14) */
 .keep { display: inline-block; }
+@media (max-height: 500px) {
+  .lines { max-height: 24dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .viewOnly, .notice { padding: 4px 12px; font-size: 12px; }
+}
