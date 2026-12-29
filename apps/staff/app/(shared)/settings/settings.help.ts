@@ -24,6 +24,7 @@ const marks: HelpMark[] = [
   { id: "pos-change", needs: ["owner"] },
   { id: "pos-reset", needs: ["owner"] },
   { id: "pc-download" },
+  { id: "pc-retry" },
   { id: "pc-approve", needs: ["owner"] },
   { id: "pc-reject", needs: ["owner"] },
   { id: "pc-switch", needs: ["owner"] },

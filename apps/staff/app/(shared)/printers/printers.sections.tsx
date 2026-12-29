@@ -139,6 +139,12 @@ export function PrinterDetail({ t, language, s, touch, back }: P & { back?: { rt
           ? <ol className={styles.steps}><li>{t("name_step.1")}</li><li>{t("name_step.2")}</li><li>{t("name_step.3")}</li></ol>
           : <>
             <div className={styles.sec}>{t("prints_sections")}</div>
+            {s.sectionsError && s.sections.length === 0 && (
+              <div className={styles.line} role="alert">
+                <span className={styles.warnText}>{t(s.sectionsError)}</span>
+                {retryHelps(s.sectionsError) && <Button touch={touch} data-help="obvious" onClick={s.retrySections}>{t("retry")}</Button>}
+              </div>
+            )}
             {s.sections.map((x) => {
               const name = pickText(x.name, language);
               return (

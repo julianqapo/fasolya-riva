@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { activeChangeOf, billShown, canRevalue, exactChangeFor, fixNetDelta, parseChangeAmount, tabMoreThanBack } from "./corrections.pin.ts";
+import { activeChangeOf, billShown, canRevalue, checkChangeAmount, exactChangeFor, fixNetDelta, parseChangeAmount, tabMoreThanBack } from "./corrections.pin.ts";
 
 test("an open window's bill is the one read and saved on, whatever the page shows by then", () => {
   assert.equal(billShown({ bill: 412 }, 413), 412, "bill 413 became the first row under the window opened for 412");
@@ -74,4 +74,11 @@ test("fixNetDelta and exactChangeFor handle cross-currency cash payment + change
   assert.equal(parseChangeAmount("11,200"), 11200);
   assert.equal(parseChangeAmount("-5"), null);
   assert.equal(parseChangeAmount("abc"), null);
+  // checkChangeAmount preserves specific error codes for too many decimals, overflow, and negatives
+  assert.deepEqual(checkChangeAmount(""), { ok: true, value: 0 });
+  assert.deepEqual(checkChangeAmount("0"), { ok: true, value: 0 });
+  assert.deepEqual(checkChangeAmount("1.2345"), { ok: false, code: "AMOUNT_DECIMALS" });
+  assert.deepEqual(checkChangeAmount("-5"), { ok: false, code: "NEGATIVE_VALUE" });
+  assert.deepEqual(checkChangeAmount("9999999999999999"), { ok: false, code: "NUMBER_TOO_BIG" });
+  assert.deepEqual(checkChangeAmount("abc"), { ok: false, code: "INVALID_VALUE" });
 });

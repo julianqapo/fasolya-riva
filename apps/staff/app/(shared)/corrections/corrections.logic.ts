@@ -13,13 +13,13 @@ import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { BillDetail, BillMoney, Currency, Handed, PaymentMethod } from "@fasolya/services/bills";
 import type { ClosedPage, ClosedPeriod, ClosedSort, OverpaidBill, TabPart } from "@fasolya/services/corrections";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { amountText, checkAmount, formatMoney, roundMoney, type Language } from "@fasolya/ui/i18n";
+import { amountText, checkAmount, formatMoney, latinDigits, roundMoney, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage, keepJoined, readKeeping } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { correctionsHelp } from "./corrections.help.ts";
-import { activeChangeOf, activeChangesOf, billShown, canRevalue, fixNetDelta, parseChangeAmount, tabMoreThanBack } from "./corrections.pin.ts";
+import { activeChangeOf, activeChangesOf, billShown, canRevalue, checkChangeAmount, fixNetDelta, tabMoreThanBack } from "./corrections.pin.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
 import { countsChanged } from "../../nav-counts.logic.ts";
@@ -70,11 +70,14 @@ export function useCorrections(t: T, language: Language) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "closed", descending: true });   // newest first, its arrow from the first load
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const base = currencies.find((c) => c.isBase) ?? null;   // every bill total is in it
   // reservations with an unreturned overpayment on reservation_transaction (0424); null until read.
   const [overpaid, setOverpaid] = useState<OverpaidBill[] | null>(null);
+  const [overpaidError, setOverpaidError] = useState<string | null>(null);
+  const hasOverpaid = useRef(false);
   const [win, setWin] = useState<Win | null>(null);
   const [origin, setOrigin] = useState<DOMRect | null>(null);
   const [busy, setBusy] = useState(false);
@@ -100,13 +103,14 @@ export function useCorrections(t: T, language: Language) {
 
   // a bill number typed finds that bill (a pause first, so each digit is not a request)
   useEffect(() => {
-    const id = setTimeout(() => { const n = Number(search.trim().replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))); setNumber(search.trim() && Number.isInteger(n) && n > 0 ? n : null); }, 300);
+    const id = setTimeout(() => { const s = latinDigits(search.trim()); const n = Number(s); setNumber(s && Number.isInteger(n) && n > 0 ? n : null); }, 300);
     return () => clearTimeout(id);
   }, [search]);
   const ask = useCallback((offset: number) => withTimeout(db.corrections.page({ period, number, sort: sort.by as ClosedSort, descending: sort.descending, offset })),
     [db, period, number, sort]);
   const load = useCallback(async () => {
     const n = ++asked.current;
+    moreSeq.current++;
     setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); setPicked(null);
     try { const p = await ask(0); if (n === asked.current) setPage(p); }
     catch (e) { if (n === asked.current) setLoadError(errorKey(errorCode(e))); }
@@ -125,19 +129,25 @@ export function useCorrections(t: T, language: Language) {
   }, [db]);
   useEffect(() => { loadCurrencies(); }, [loadCurrencies]);
   const overpaidAsked = useRef(0);
-  const readOverpaid = useCallback(async () => {
+  const readOverpaid = useCallback(async (quiet = false) => {
     const n = ++overpaidAsked.current;
-    try { const o = await withTimeout(db.corrections.overpaidBills()); if (n === overpaidAsked.current) setOverpaid(o); }
-    catch { /* left as it was */ }
+    if (!quiet) setOverpaidError(null);
+    try {
+      const o = await withTimeout(db.corrections.overpaidBills());
+      if (n === overpaidAsked.current) { hasOverpaid.current = true; setOverpaid(o); setOverpaidError(null); }
+    } catch (e) {
+      if (n === overpaidAsked.current && (!quiet || !hasOverpaid.current)) setOverpaidError(errorKey(errorCode(e)));
+    }
   }, [db]);
   useEffect(() => { void readOverpaid(); }, [readOverpaid]);
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;   // a filter, period or sort changed meanwhile: these 50 belong to the old list
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try { const next = await ask(page.rows.length); if (n === asked.current) setPage((p) => p && joinPage(p.rows, next)); }
     catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
 
   const rows = useMemo(() => page?.rows ?? [], [page]);
@@ -211,11 +221,11 @@ export function useCorrections(t: T, language: Language) {
       const code = handed && detail?.currencies.find((c) => c.id === handed.idCurrency)?.code;
       if (again) setProblem("SAVED_WITH_EARLIER");
       else { toast(handed && code ? `${message}. ${t("toast.hand_over", { n: formatMoney(handed.amount, code, language) })}` : message); setWin(null); }
-      keys.current.delete(what); setFrozen(keys.current.frozen()); await reloadDetail(); await reloadRow(); void readOverpaid(); countsChanged();   // saved: the fields unlock
+      keys.current.delete(what); setFrozen(keys.current.frozen()); await reloadDetail(); await reloadRow(); void readOverpaid(true); countsChanged();   // saved: the fields unlock
     }
     catch (e) {
       // a lost reply may have been saved, or someone paid part of their tab (BILL_CHANGED): show the bill as it is now
-      const c = errorCode(e); setProblem(c); void reloadDetail(); void reloadRow(); void readOverpaid();
+      const c = errorCode(e); setProblem(c); void reloadDetail(); void reloadRow(); void readOverpaid(true);
       if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.failed(what, c); setFrozen(keys.current.frozen());   // REQUEST KEY RULE: the first try was saved; the next tap a new key
     }
     finally { setBusyNow(false); }
@@ -278,8 +288,12 @@ export function useCorrections(t: T, language: Language) {
     const todaysRate = form.todaysRate && canRevalue(m, detail?.money ?? []);
     const oldChanges = activeChangesOf(m, detail?.money ?? []);
     const payCurId = todaysRate ? m.currency.id : (form.payCurrency ?? m.currency.id);
-    const changeAmt = todaysRate ? 0 : form.method === "cash" ? parseChangeAmount(form.changeAmount) : 0;
-    if (changeAmt === null) return setProblem("INVALID_VALUE");
+    let changeAmt = 0;
+    if (!todaysRate && form.method === "cash") {
+      const cr = checkChangeAmount(form.changeAmount);
+      if (!cr.ok) return setProblem(cr.code);
+      changeAmt = cr.value;
+    }
     const changeCurId = changeAmt > 0 ? form.changeCurrency : null;
     const net = !todaysRate && detail
       ? fixNetDelta(m, oldChanges, { idCurrency: payCurId, amount, changeAmount: changeAmt, changeIdCurrency: changeCurId }, detail)
@@ -312,7 +326,7 @@ export function useCorrections(t: T, language: Language) {
   const offFirst = (detail?.money ?? []).filter((m) => m.type === "write_off" || m.type === "debt_write_off").reduce((sum, m) => sum + m.base, 0);
   const detailOverpaid = Math.max(0, roundMoney((detail?.money ?? []).filter((m) => m.type === "overpayment").reduce((sum, m) => sum + m.base, 0)));
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void refresh(); void reloadDetail(); void readOverpaid(); if (currencies.length === 0) loadCurrencies(); });
+  useOnReturn(() => { void refresh(); void reloadDetail(); void readOverpaid(true); if (currencies.length === 0) loadCurrencies(); });
   return {
     offFirst: Math.max(0, roundMoney(offFirst)), detailOverpaid, tab,
     setTab: (id: number, v: { off?: boolean; amount?: string }) => { setForm((f) => ({ ...f, tab: { ...f.tab, [id]: { ...f.tab[id], ...v } } })); setProblem(null); },
@@ -324,7 +338,7 @@ export function useCorrections(t: T, language: Language) {
     setFixCurrency, setTodaysRate,
     setBack: (idLine: number, n: number) => { setForm((f) => ({ ...f, back: { ...f.back, [idLine]: n } })); setProblem(null); },
     saveMoneyBack, saveItemsBack, saveFix, saveOverpaymentBack,
-    overpaid: overpaid ?? [], currencyOf: (id: number) => currencies.find((c) => c.id === id) ?? null,
+    overpaid: overpaid ?? [], overpaidError, retryOverpaid: () => void readOverpaid(false), currencyOf: (id: number) => currencies.find((c) => c.id === id) ?? null,
   };
 }
 export type CorrectionsState = ReturnType<typeof useCorrections>;

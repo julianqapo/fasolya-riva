@@ -57,6 +57,7 @@ export function useMenu(t: T, language: Language) {
   const [search, setSearch] = useState("");   // the search once typing pauses
   const [picked, setPicked] = useState<number | null>(null);   // the product in the detail column
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const hasPage = useRef(false);
   const sectionsAsked = useRef(0);
   const hasSections = useRef(false);
@@ -99,27 +100,33 @@ export function useMenu(t: T, language: Language) {
   const [notes, setNotes] = useState<SavedNote[] | null>(null);
   const [noteText, setNoteText] = useState("");
   const [noteBusy, setNoteBusy] = useState<number | "add" | null>(null);   // the note being removed, or "add": one tap = one request
+  const noteBusyRef = useRef<number | "add" | null>(null);
+  const setNoteBusyNow = useCallback((v: number | "add" | null) => { noteBusyRef.current = v; setNoteBusy(v); }, []);
+  const notesAsked = useRef(0);
   const [noteError, setNoteError] = useState<string | null>(null);
   const loadNotes = useCallback(async () => {
-    try { setNotes(await withTimeout(db.settings.notes())); setNoteError(null); }
-    catch (e) { setNoteError(errorKey(errorCode(e))); }
+    const n = ++notesAsked.current;
+    try {
+      const next = await withTimeout(db.settings.notes());
+      if (n === notesAsked.current) { setNotes(next); setNoteError(null); }
+    } catch (e) { if (n === notesAsked.current) setNoteError(errorKey(errorCode(e))); }
   }, [db]);
   const addNote = useCallback(async () => {
     const text = noteText.trim();
     if (!text) { setNoteError("error.NOTE_REQUIRED"); return; }
-    if (noteBusy !== null) return;
-    setNoteBusy("add"); setNoteError(null);
+    if (noteBusyRef.current !== null) return;
+    setNoteBusyNow("add"); setNoteError(null);
     try { await withTimeout(db.settings.addNote(text)); setNoteText(""); toast(t("toast.note_added", { note: text })); await loadNotes(); }
     catch (e) { setNoteError(errorKey(errorCode(e))); }   // the note stays in the field
-    finally { setNoteBusy(null); }
-  }, [noteText, noteBusy, db, toast, t, loadNotes]);
+    finally { setNoteBusyNow(null); }
+  }, [noteText, db, toast, t, loadNotes, setNoteBusyNow]);
   const removeNote = useCallback(async (n: SavedNote) => {
-    if (noteBusy !== null) return;
-    setNoteBusy(n.id); setNoteError(null);
+    if (noteBusyRef.current !== null) return;
+    setNoteBusyNow(n.id); setNoteError(null);
     try { await withTimeout(db.settings.removeNote(n.id)); toast(t("toast.note_removed", { note: n.text })); await loadNotes(); }
-    catch (e) { setNoteError(errorKey(errorCode(e))); }
-    finally { setNoteBusy(null); }
-  }, [noteBusy, db, toast, t, loadNotes]);
+    catch (e) { const c = errorCode(e); setNoteError(errorKey(c)); if (c === "NOT_FOUND") void loadNotes(); }
+    finally { setNoteBusyNow(null); }
+  }, [db, toast, t, loadNotes, setNoteBusyNow]);
   const copyMenuLink = useCallback(async () => {
     if (!menuLink) return;
     try { await navigator.clipboard.writeText(menuLink); toast(t("toast.copied")); }
@@ -158,7 +165,7 @@ export function useMenu(t: T, language: Language) {
   const loadPage = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another section, search or sort: its placeholders until its own dishes come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setPageError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    if (!quiet) { moreSeq.current++; setPageError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
     const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
@@ -177,13 +184,14 @@ export function useMenu(t: T, language: Language) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try {
       const next = await ask(page.rows.length);
       if (n !== asked.current) return;
       setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
   const products = useMemo(() => page?.rows ?? [], [page]);
   // the detail column: the product tapped, else the first one (large screen, tablet)
@@ -213,7 +221,7 @@ export function useMenu(t: T, language: Language) {
     setForm((f) => ({ ...f, [key]: value }));
     setProblem(null);
   }, []);
-  const setName = useCallback((lang: keyof LocalText, value: string) => setForm((f) => ({ ...f, name: { ...f.name, [lang]: value } })), []);
+  const setName = useCallback((lang: keyof LocalText, value: string) => { setForm((f) => ({ ...f, name: { ...f.name, [lang]: value } })); setProblem(null); }, []);
   const setDescription = useCallback((lang: keyof LocalText, value: string) => { setForm((f) => ({ ...f, description: { ...f.description, [lang]: value } })); setProblem(null); }, []);
 
   // saves the form: the product, then its price, then its cost; a step that fails keeps everything typed, and "Save"
@@ -260,7 +268,10 @@ export function useMenu(t: T, language: Language) {
         const was = current;
         const changed = !was || was.idMenu !== f.idMenu || was.unit !== f.unit || was.isPrepared !== f.isPrepared || was.isActive !== f.isActive
           || JSON.stringify(was.name) !== JSON.stringify(f.name);
-        if (changed) await withTimeout(db.menu.updateProduct(id, { ...input, isActive: f.isActive }));
+        if (changed) {
+          await withTimeout(db.menu.updateProduct(id, { ...input, isActive: f.isActive }));
+          setEditingSnap((s) => s && { ...s, ...input, isActive: f.isActive });
+        }
       }
       if (price !== null && price !== base?.price) {
         await withTimeout(db.menu.setPrice(id, price));
@@ -284,6 +295,7 @@ export function useMenu(t: T, language: Language) {
       }
       toast(t(editing === "new" ? "toast.added" : "toast.saved", { name: name(f.name) }));
       // the form now shows what was saved, as the database holds it ("٦٠٠٠" typed reads back as 6000)
+      void load(true);
       const saved = (await loadPage(true))?.rows.find((p) => p.id === id);
       if (saved) openProduct(saved); else setEditing(id);
       setPicked(id);
@@ -345,6 +357,7 @@ export function useMenu(t: T, language: Language) {
       toast(t(f.id === null ? "toast.section_added" : "toast.saved", { name: name(f.name) }));
       setSectionForm(null);
       await load(true);
+      if (f.id !== null) void loadPage(true);
       setSectionId(id);
       setQuery("");
     } catch (e) {
@@ -385,7 +398,7 @@ export function useMenu(t: T, language: Language) {
       }
       toast(t("toast.removed", { name: removingName }));
       setRemoving(null);
-      if (r.kind === "section") { setSectionId(null); await load(true); } else await loadPage(true);
+      if (r.kind === "section") { setSectionId(null); await load(true); } else { void load(true); await loadPage(true); }
     } catch (e) {
       const code = errorCode(e);
       setRemoveProblem(code);
@@ -411,7 +424,8 @@ export function useMenu(t: T, language: Language) {
     removing, removingName, askRemove, confirmRemove, cancelRemove: () => { if (!busyRef.current) setRemoving(null); }, removeProblem, name, photos,
     notesOpen: notesFrom !== false, notesFrom: notesFrom || null, notes, noteText, noteBusy, noteError,
     openNotes: (from: DOMRect | null) => { setNotesFrom(from); setNoteText(""); setNoteError(null); setNotes(null); void loadNotes(); },
-    closeNotes: () => { if (noteBusy === null) setNotesFrom(false); }, setNoteText: (v: string) => { setNoteText(v); setNoteError(null); }, addNote, removeNote,
+    closeNotes: () => { if (noteBusyRef.current === null) setNotesFrom(false); }, retryNotes: () => { setNoteError(null); void loadNotes(); },
+    setNoteText: (v: string) => { setNoteText(v); setNoteError(null); }, addNote, removeNote,
     menuLink, qrOpen: qrFrom !== false, qrFrom: qrFrom || null, openQr: (from: DOMRect | null) => setQrFrom(from), closeQr: () => setQrFrom(false),
     copyMenuLink, downloadQr,
   };

@@ -128,21 +128,29 @@ const overpaidLine = (t: T, language: Language, o: OverpaidBill) =>
 
 /** Overpaid reservations on reservation_transaction (type = 'overpayment', 0424). */
 export function OverpaidBills({ t, language, s, touch }: P) {
+  const showError = s.overpaid.length === 0 && !!s.overpaidError && s.overpaidError !== s.loadError;
   return (
-    <Reveal show={s.overpaid.length > 0}>
+    <Reveal show={s.overpaid.length > 0 || showError}>
       <section className={styles.late} aria-label={t("overpayment.title")}>
         <div className={styles.sec}>{t("overpayment.title")}</div>
-        <div className={styles.lateList}>
-          {s.overpaid.map((o) => (
-            <div key={o.idBill} className={styles.lateRow}>
-              <span className={styles.rowText}><b className={`numeric ${styles.cellName}`}>{overpaidMoney(s, o, language)}</b>
-                <span className={styles.subCell}>{overpaidLine(t, language, o)}</span></span>
-              <Button touch={touch} data-help="overpayment-back"
-                onClick={(e) => s.open({ kind: "overpayment_back", bill: o.idBill, overpaid: o.overpaid }, e.currentTarget.getBoundingClientRect())}>
-                {t("overpayment.button")}</Button>
-            </div>
-          ))}
-        </div>
+        {showError ? (
+          <div className={styles.lateRow} role="alert">
+            <span className={styles.subCell}>{t(s.overpaidError!)}</span>
+            {retryHelps(s.overpaidError) && <Button touch={touch} data-help="obvious" onClick={s.retryOverpaid}>{t("retry")}</Button>}
+          </div>
+        ) : (
+          <div className={styles.lateList}>
+            {s.overpaid.map((o) => (
+              <div key={o.idBill} className={styles.lateRow}>
+                <span className={styles.rowText}><b className={`numeric ${styles.cellName}`}>{overpaidMoney(s, o, language)}</b>
+                  <span className={styles.subCell}>{overpaidLine(t, language, o)}</span></span>
+                <Button touch={touch} data-help="overpayment-back"
+                  onClick={(e) => s.open({ kind: "overpayment_back", bill: o.idBill, overpaid: o.overpaid }, e.currentTarget.getBoundingClientRect())}>
+                  {t("overpayment.button")}</Button>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </Reveal>
   );

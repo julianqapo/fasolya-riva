@@ -9,7 +9,7 @@ import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import { periodStart, type Period } from "@fasolya/services/period";
 import type { BusyHours, ForecastPage, Language, ProfitPage, ShoppingList, SupplierFilter, SupplierPage, WastePage } from "@fasolya/services/insights";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
+import { joinPage, keepJoined, readKeeping } from "@fasolya/ui/table-pages";
 import { insightsHelp } from "./insights.help.ts";
 import { usePageAllowed } from "../../allowed.tsx";
 import { useOnReturn } from "../../on-return.ts";
@@ -58,6 +58,7 @@ export function useInsights(t: T, language: Language) {
   const [moreError, setMoreError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const loadedTab = useRef<Tab | null>(null);
 
   const loadCurrency = useCallback(() => {
@@ -79,7 +80,8 @@ export function useInsights(t: T, language: Language) {
   // quiet: read again with the rows kept on screen until the new ones come (on-return.ts); a failed quiet read keeps them
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); setBusy(null); setShopping(null); loadedTab.current = null; }
+    if (!quiet) { moreSeq.current++; setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); setBusy(null); setShopping(null); loadedTab.current = null; }
+    const had = page?.rows.length ?? 0;
     try {
       if (tab === "busy") {
         const b = await withTimeout(db.insights.busyHours(periodStart(period)));
@@ -92,8 +94,12 @@ export function useInsights(t: T, language: Language) {
         return;
       }
       // as many rows as the screen held, read again in place, each row once (readKeeping); the first read starts at 0
-      const p = quiet ? await readKeeping(ask, page?.rows.length ?? 0) : await ask(0);
-      if (n === asked.current) { loadedTab.current = tab; setPage({ tab, p }); setLoadError(null); }
+      const p = quiet ? await readKeeping(ask, had) : await ask(0);
+      if (n === asked.current) {
+        loadedTab.current = tab;
+        setPage((h) => ({ tab, p: quiet && h?.tab === tab ? keepJoined<{ id: number }, typeof p>(p, h.p.rows, had) : p }));
+        setLoadError(null);
+      }
     } catch (e) { if (n === asked.current && (!quiet || loadedTab.current !== tab)) setLoadError(errorKey(errorCode(e))); }
   }, [db, tab, period, days, ask, page?.rows.length]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new tab, period, filter or sort starts again from the top
@@ -102,13 +108,14 @@ export function useInsights(t: T, language: Language) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try {
       const next = await ask(page.rows.length);
       // a row that moved between two page reads shows once (joinPage)
       if (n === asked.current) setPage((h) => (h && h.tab === tab ? { tab, p: joinPage<{ id: number }, typeof h.p>(h.p.rows, next) } : h));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask, tab]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)

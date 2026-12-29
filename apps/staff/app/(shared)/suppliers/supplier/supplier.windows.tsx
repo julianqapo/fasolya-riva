@@ -17,6 +17,7 @@ import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { SmoothHeight } from "@fasolya/ui/components/Reveal";
 import { amountText, formatNumber } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
+import { retryHelps } from "@fasolya/services/errors";
 import { errorKey } from "./supplier.logic.ts";
 import { PaperLines, ScanCode } from "./supplier.lines.tsx";
 import { dayOf, money, type P, type T } from "./supplier.sections.tsx";
@@ -38,7 +39,7 @@ export function SupplierWindows(p: P & { compact?: boolean }) {
   const w = s.win;
   const inv = s.inv;
   const lineProps = { t, language, touch, paper: s.paper, products: s.products, productsFailed: s.productsFailed,
-    retryProducts: () => s.loadProducts(), sections: s.sections };
+    retryProducts: () => s.loadProducts(), sections: s.sections, sectionsError: s.sectionsError };
   const where = s.current ? (inv ? `${s.current.name} · ${t("invoice", { n: formatNumber(inv.number, language) })}` : s.current.name) : t("title");
   // the line a line window was opened for, as the invoice shows it now (winLine), with its unit and how many: 2, 2.5, 0.125
   const L = useLast(s.winLine);
@@ -64,18 +65,20 @@ export function SupplierWindows(p: P & { compact?: boolean }) {
       {/* a new invoice: its currency, due day and every line of the supplier's paper, saved in one go (INVOICE LINES RULE) */}
       <Modal frozen={s.frozen} help={null} open={w?.kind === "invoice"} onClose={s.close} title={t("new_invoice")} icon={FilePlus2} context={s.current?.name ?? t("title")}
         closeLabel={t("close")} origin={s.origin} wide
-        footer={<Button variant="primary" touch={touch} loading={s.busy} data-help="invoice-save" onClick={() => void s.saveInvoice()}>
+        footer={<Button variant="primary" touch={touch} loading={s.busy} disabled={!s.base} data-help="invoice-save" onClick={() => void s.saveInvoice()}>
           <Icon icon={FilePlus2} />{t("save_invoice")}</Button>}>
         <div className={styles.form}>
           <div className={styles.paperTop}>
             {/* one currency: nothing to choose, so it is only said (owner, 2026-12-07) */}
             {s.currencies.length > 1
-              ? <Choice label={t("invoice_currency")} value={s.idCurrency} data-help="invoice-currency" touch={touch}
+              ? <Choice label={t("invoice_currency")} value={s.idCurrency || s.base?.id || 0} data-help="invoice-currency" touch={touch}
                   options={s.currencies.map((c) => ({ id: c.id, label: c.code }))} onPick={s.setIdCurrency} />
-              : <p className={styles.hint}>{t("invoice_in", { code: s.currencies[0]?.code ?? "" })}</p>}
+              : s.currenciesError && !s.base
+                ? <p className={styles.hint} role="alert">{t(s.currenciesError)} {retryHelps(s.currenciesError) && <Button touch={touch} data-help="obvious" onClick={s.retryCurrencies}>{t("retry")}</Button>}</p>
+                : <p className={styles.hint}>{t("invoice_in", { code: s.currencies[0]?.code ?? s.base?.code ?? "" })}</p>}
             <Input label={t("due_field")} touch={touch} type="date" dir="ltr" value={s.newDue} onChange={(e) => s.setNewDue(e.target.value)} />
           </div>
-          <PaperLines {...lineProps} currency={s.currencies.find((c) => c.id === s.idCurrency)?.code ?? ""} />
+          <PaperLines {...lineProps} currency={s.currencies.find((c) => c.id === (s.idCurrency || s.base?.id))?.code ?? s.base?.code ?? ""} />
           <Problem t={t} code={s.problem} />
         </div>
       </Modal>

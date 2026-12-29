@@ -22,7 +22,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 const KNOWN = ["PRODUCT_REMOVED", "NUMBER_TOO_BIG", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "QUANTITY_WHOLE", "COST_MISSING", "PRICE_MISSING", "NEGATIVE_VALUE", "INVALID_VALUE", "ORDER_NOT_PENDING", "PRICE_CHANGED", "NOTE_REQUIRED", "CANCEL_NOTE_REQUIRED", "PRODUCT_UNAVAILABLE", "INSUFFICIENT_STOCK",
   "CUSTOMER_CANCELLED", "ORDER_EXPIRED", "BILL_CLOSED", "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "CLOUD_UNREACHABLE",
   "SERVER_REPLACED",
-  "STATUS_ALREADY_CHANGED", "STATUS_NOT_ALLOWED", "REFUND_FIRST", "NOT_FOUND", "ALREADY_CANCELLED", "REQUEST_KEY_REUSED",
+  "STATUS_ALREADY_CHANGED", "STATUS_NOT_ALLOWED", "REFUND_FIRST", "NOT_FOUND", "ALREADY_CANCELLED", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED"];
 /** Answers after which the order is no longer waiting for this staff member (sql/RULES.md, Approval order). */
 const LEFT_THE_LIST = ["ORDER_NOT_PENDING", "CUSTOMER_CANCELLED", "ORDER_EXPIRED", "BILL_CLOSED"];
@@ -56,7 +56,7 @@ export function useOnlineOrders(t: T) {
   const hasData = useRef(false);
   const [problem, setProblem] = useState<{ group: string; code: string } | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(new Set());          // arrived while the page was open: they glow
-  const [rejecting, setRejecting] = useState<{ group: string; from: DOMRect | null } | null>(null);
+  const [rejecting, setRejecting] = useState<{ order: WaitingOrder; from: DOMRect | null } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const known = useRef<Set<string> | null>(null);
@@ -113,13 +113,18 @@ export function useOnlineOrders(t: T) {
   const allUnticked = (o: WaitingOrder) => o.lines.every((l) => !isTicked(o, l.id));
   const missingReason = (o: WaitingOrder) => Object.values(linesOf(o)).some((r) => !r.trim());
 
-  const toggleLine = useCallback((group: string, id: number) => setUnticked((u) => {
-    const lines = { ...(u[group] ?? {}) };
-    if (id in lines) delete lines[id]; else lines[id] = "";
-    return { ...u, [group]: lines };
-  }), []);
-  const setLineReason = useCallback((group: string, id: number, reason: string) =>
-    setUnticked((u) => ({ ...u, [group]: { ...(u[group] ?? {}), [id]: reason } })), []);
+  const toggleLine = useCallback((group: string, id: number) => {
+    setUnticked((u) => {
+      const lines = { ...(u[group] ?? {}) };
+      if (id in lines) delete lines[id]; else lines[id] = "";
+      return { ...u, [group]: lines };
+    });
+    setProblem((p) => (p?.group === group ? null : p));
+  }, []);
+  const setLineReason = useCallback((group: string, id: number, reason: string) => {
+    setUnticked((u) => ({ ...u, [group]: { ...(u[group] ?? {}), [id]: reason } }));
+    setProblem((p) => (p?.group === group ? null : p));
+  }, []);
 
   // sends the answer; on success the order leaves the list, on failure everything typed stays
   const approvedReload = approvedPart.reload;
@@ -161,13 +166,13 @@ export function useOnlineOrders(t: T) {
     void answer(o, Object.entries(linesOf(o)).map(([id, reason]) => ({ id: Number(id), reason: reason.trim() })));
   }, [answer, unticked]);   // linesOf reads unticked
 
-  const openReject = useCallback((group: string, from: DOMRect | null) => { setRejecting({ group, from }); setRejectReason(""); setProblem(null); }, []);
+  const openReject = useCallback((order: WaitingOrder, from: DOMRect | null) => { setRejecting({ order, from }); setRejectReason(""); setProblem(null); }, []);
   const closeReject = useCallback(() => { if (!busyRef.current) { setRejecting(null); setRejectReason(""); } }, []);
   const rejectAll = useCallback(() => {
-    const o = orders.find((x) => x.orderGroup === rejecting?.group);
+    const o = rejecting?.order;
     if (!o || !rejectReason.trim()) return;
     void answer(o, o.lines.map((l) => ({ id: l.id, reason: rejectReason.trim() })));
-  }, [orders, rejecting, rejectReason, answer]);
+  }, [rejecting, rejectReason, answer]);
 
   /** Open bill: the table's bill the dish was meant for, so staff can add it there by hand. */
   const openBill = useCallback((id: number) => router.push(`/bill/?id=${id}`), [router]);
@@ -183,7 +188,8 @@ export function useOnlineOrders(t: T) {
     loading: data === null && loadError === null, loadError, retry: () => void load(),
     currency: data?.currency ?? { code: "IQD" }, orders, shown, counts, filter, setFilter, selected, selectedOrder, pick, fresh,
     minutesWaiting, minutesLeft, usedShare, isTicked, totalOf, countOf, allUnticked, linesOf, toggleLine, setLineReason,
-    busy, problem, approve, openReject, closeReject, rejecting, rejectReason, setRejectReason, rejectAll,
+    busy, problem, approve, openReject, closeReject, rejecting, rejectReason,
+    setRejectReason: (v: string) => { setRejectReason(v); setProblem((p) => (p?.group === rejecting?.order.orderGroup ? null : p)); }, rejectAll,
     view, setView, approved: approvedPart, conflicts, openBill,
   };
 }

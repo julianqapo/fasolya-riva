@@ -62,6 +62,7 @@
   "error.INSUFFICIENT_FUNDS": "Not enough cash in the drawer for this change. Put cash in first, or take the exact amount.",
   "error.NEGATIVE_VALUE": "The amount must be more than zero.",
   "error.RATE_MISSING": "This currency has no exchange rate. The owner sets it in Settings.",
+  "error.CURRENCY_INACTIVE": "This currency is turned off. Turn it on again in Settings, or pick another currency.",
   "error.NOTE_REQUIRED": "Write why it is written off.",
   "error.NAME_REQUIRED": "Write the customer's name.",
   "error.CUSTOMER_NAME_TAKEN": "Another customer already has this name. Write the full name, e.g. Omar Saleh.",

@@ -42,6 +42,7 @@ export function usePrinters(t: T) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "name", descending: false });   // its arrow from the first load
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const hasPage = useRef(false);
   const lookAsked = useRef(0);
   const [found, setFound] = useState<FoundPrinter[] | null>(null);
@@ -49,6 +50,9 @@ export function usePrinters(t: T) {
   const [looking, setLooking] = useState(true);
   const [lookFailed, setLookFailed] = useState<string | null>(null);
   const [sections, setSections] = useState<MenuSection[]>([]);
+  const [sectionsError, setSectionsError] = useState<string | null>(null);
+  const sectionsAsked = useRef(0);
+  const hasSections = useRef(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -67,7 +71,7 @@ export function usePrinters(t: T) {
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    if (!quiet) { moreSeq.current++; setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
     const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
@@ -85,10 +89,11 @@ export function usePrinters(t: T) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;   // a filter, period or sort changed meanwhile: these 50 belong to the old list
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try { const next = await ask(page.rows.length); if (n === asked.current) setPage((p) => p && joinPage(p.rows, next)); }
     catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
   // what the shop computer finds: it takes a few seconds, and a failure leaves the printers as they were
   const look = useCallback(async () => {
@@ -109,8 +114,13 @@ export function usePrinters(t: T) {
     }
     finally { if (n === lookAsked.current) setLooking(false); }
   }, [db]);
-  const loadSections = useCallback(() => {
-    void withTimeout(db.menu.sections()).then((r) => setSections(r.sections), () => undefined);
+  const loadSections = useCallback((quiet = false) => {
+    const n = ++sectionsAsked.current;
+    if (!quiet) setSectionsError(null);
+    void withTimeout(db.menu.sections()).then(
+      (r) => { if (n === sectionsAsked.current) { hasSections.current = true; setSections(r.sections); setSectionsError(null); } },
+      (e) => { if (n === sectionsAsked.current && (!quiet || !hasSections.current)) setSectionsError(errorKey(errorCode(e))); },
+    );
   }, [db]);
   useEffect(() => {
     loadSections();
@@ -140,7 +150,7 @@ export function usePrinters(t: T) {
     try {
       await db.printers.test({ hardwareId: p.hardwareId, name: p.name, text: t(p.id === null ? "test_text_unnamed" : "test_text"), paperMm: p.paperMm });
       toast(t("toast.tested", { printer: p.name }));
-    } catch (e) { toast(t(errorKey(errorCode(e)))); }
+    } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { testingRef.current = false; setTesting(false); }
   }, [db, toast, t]);
 
@@ -152,7 +162,7 @@ export function usePrinters(t: T) {
       await withTimeout(db.printers.save(naming.row.hardwareId, naming.name, naming.paperMm));
       setPicked(naming.row.hardwareId); await load(true);
       toast(t("toast.named", { printer: naming.name.trim() })); setNaming(null);
-    } catch (e) { setProblem(errorCode(e)); }
+    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "NOT_FOUND") void load(true); }
     finally { setBusyNow(false); }
   }, [naming, db, toast, t, load, setBusyNow]);
 
@@ -165,7 +175,7 @@ export function usePrinters(t: T) {
       if (on) await withTimeout(db.printers.addSection(p.id, s.id));
       else if (row) await withTimeout(db.printers.removeSection(row));
       toast(t(on ? "toast.on" : "toast.off", { section: name, printer: p.name }));
-    } catch (e) { toast(t(errorKey(errorCode(e)))); }
+    } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { await load(true); savingRef.current = false; setSaving(false); }
   }, [db, toast, t, load]);
 
@@ -176,7 +186,7 @@ export function usePrinters(t: T) {
     try {
       await withTimeout(db.printers.save(p.hardwareId, p.name, p.paperMm, on));
       toast(t(on ? "toast.bills_on" : "toast.bills_off", { printer: p.name }));
-    } catch (e) { toast(t(errorKey(errorCode(e)))); }
+    } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { await load(true); savingRef.current = false; setSaving(false); }
   }, [db, toast, t, load]);
 
@@ -187,7 +197,7 @@ export function usePrinters(t: T) {
     try {
       await withTimeout(db.printers.setPrintCancelled(on));
       toast(t(on ? "toast.cancelled_on" : "toast.cancelled_off"));
-    } catch (e) { toast(t(errorKey(errorCode(e)))); }
+    } catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { await load(true); savingRef.current = false; setSaving(false); }
   }, [db, toast, t, load]);
 
@@ -207,10 +217,10 @@ export function usePrinters(t: T) {
   // the printers found with no name yet are in the list, so they are in its count too
   const unnamed = rows.length - (page?.rows.length ?? 0);
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
-  useOnReturn(() => { void load(true); loadSections(); if (lookFailed || found !== null) void look(); });
+  useOnReturn(() => { void load(true); loadSections(true); if (lookFailed || found !== null) void look(); });
   return {
     loading: page === null && loadError === null, loadError, retry: () => { void load(); loadSections(); if (lookFailed) void look(); }, rows, current, picked, pick: setPicked,
-    sections, unprinted: page?.unprinted ?? [],
+    sections, sectionsError, retrySections: () => loadSections(false), unprinted: page?.unprinted ?? [],
     cloud: found === null && !looking && !lookFailed, looking, lookFailed, look: () => void look(),
     sort, setSort, paging: { loaded: rows.length, total: (page?.total ?? 0) + unnamed, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     saving, toggle, toggleBills, printCancelled: page?.printCancelled ?? true, togglePrintCancelled: (on: boolean) => void togglePrintCancelled(on),

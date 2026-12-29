@@ -14,7 +14,7 @@ import { ListRow } from "@fasolya/ui/components/ListRow";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatDateTime, formatMoney, isolate, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
 import type { Currency } from "@fasolya/services/bills";
 import type { ExpenseRow } from "@fasolya/services/expenses";
 import type { ExpensesState } from "./expenses.logic.ts";
@@ -23,7 +23,7 @@ import { retryHelps } from "@fasolya/services/errors";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: ExpensesState; touch: boolean };
-export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "");
+export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : formatNumber(n, language));
 // dates in the business's own time zone (zone.ts), wherever the device is
 const zone = () => businessZone();
 const day = (d: Date, language: Language) => formatDateTime(d, language, zone(), { day: "numeric", month: "short" });

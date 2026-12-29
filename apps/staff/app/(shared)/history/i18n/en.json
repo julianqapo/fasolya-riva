@@ -61,6 +61,7 @@
   "dish": "Dish",
   "any_dish": "Any dish",
   "error.INVALID_VALUE": "Something typed is not allowed. Check the filters.",
+  "error.NEGATIVE_VALUE": "Total amounts must be zero or more.",
   "error.NOT_FOUND": "This bill was not found. The page has been refreshed.",
   "error.DAYS_ORDER": "The first day is after the last day. Swap them.",
   "error.AMOUNTS_ORDER": "The lowest total is above the highest. Swap them.",

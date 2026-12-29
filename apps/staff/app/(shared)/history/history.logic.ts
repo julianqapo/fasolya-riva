@@ -12,7 +12,7 @@ import type { BillDetail, Currency } from "@fasolya/services/bills";
 import type { HistoryPage, HistorySort, HistoryStatus } from "@fasolya/services/history";
 import type { MenuProduct } from "@fasolya/services/menu";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { parseAmount } from "@fasolya/ui/i18n";
+import { checkAmount, parseAmount } from "@fasolya/ui/i18n";
 import { joinPage, keepJoined, readKeeping } from "@fasolya/ui/table-pages";
 import { useRecord } from "@fasolya/ui/record";
 import { historyHelp } from "./history.help.ts";
@@ -23,7 +23,7 @@ import { billFromQr } from "@fasolya/services/bill-qr";
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. DAYS_ORDER and AMOUNTS_ORDER
  *  are the page's own: a range typed the wrong way round, caught before asking. */
-const KNOWN = ["INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "CLOUD_LOGIN_REFUSED", "SERVER_REPLACED",
+const KNOWN = ["AMOUNT_DECIMALS", "NUMBER_TOO_BIG", "NEGATIVE_VALUE", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "CLOUD_LOGIN_REFUSED", "SERVER_REPLACED",
   "EMERGENCY_CLOSED", "DAYS_ORDER", "AMOUNTS_ORDER"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 /** Who joined could not be read because the cloud could not be reached (a hybrid shop PC with no internet): its own line. */
@@ -47,6 +47,7 @@ export function useHistory() {
   const [moreError, setMoreError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const base = currencies.find((c) => c.isBase) ?? null;   // every total is in it
@@ -59,6 +60,8 @@ export function useHistory() {
   const [draft, setDraft] = useState<Filters>(NONE);
   const [problem, setProblem] = useState<string | null>(null);
   const [dishes, setDishes] = useState<MenuProduct[]>([]);
+  const [dishesError, setDishesError] = useState<string | null>(null);
+  const dishesAsked = useRef(0);
   // Scan: one bill only, the one a customer's QR code names (null = every bill); its window and what went wrong in it
   const [bill, setBill] = useState<number | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -83,7 +86,7 @@ export function useHistory() {
     sort: sort.by as HistorySort, descending: sort.descending, offset, bill })), [db, filters, status, name, sort, bill]);
   // the guests of the rows just shown, added to those already known
   const readGuests = useCallback(async (ids: number[], n: number) => {
-    if (ids.length === 0) return;
+    if (ids.length === 0) { if (n === asked.current) setGuestsProblem(null); return; }
     try {
       const g = await withTimeout(db.history.guests(null, ids));
       if (n === asked.current) { setGuests((m) => new Map([...m, ...g.guests, ...ids.filter((id) => !g.guests.has(id)).map((id): [number, (string | null)[]] => [id, []])])); setGuestsProblem(null); }
@@ -92,6 +95,7 @@ export function useHistory() {
   const billsOf = useRef<number[] | null>(null);   // the name's bills, kept for the next 50
   const load = useCallback(async () => {
     const n = ++asked.current;
+    moreSeq.current++;
     // keep `bill` picked when a phone QR scan filtered to that one bill, so the phone opens it instead of staying on the list
     setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); setPicked(bill); setGuests(new Map()); setGuestsProblem(null);
     try {
@@ -121,12 +125,13 @@ export function useHistory() {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;   // a filter or sort changed meanwhile: these 50 belong to the old list
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try {
       const next = await ask(page.rows.length, billsOf.current);
       if (n === asked.current) { setPage((p) => p && joinPage(p.rows, next)); void readGuests(next.rows.map((b) => b.id), n); }
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask, readGuests]);
   const loadCurrencies = useCallback(() => {
     void withTimeout(db.customers.currencies()).then(setCurrencies, () => undefined);
@@ -140,14 +145,32 @@ export function useHistory() {
   const detail: BillDetail | null = detailRecord.data;
 
   // the Filters window: opened with what is chosen now; Show checks the ranges, then filters
+  const loadDishes = useCallback(() => {
+    const n = ++dishesAsked.current;
+    setDishesError(null);
+    void withTimeout(db.menu.load()).then(
+      (m) => { if (n === dishesAsked.current) { setDishes(m.products); setDishesError(null); } },
+      (e) => { if (n === dishesAsked.current) setDishesError(errorKey(errorCode(e))); },
+    );
+  }, [db]);
   const openFilters = useCallback((from: DOMRect | null) => {
     setDraft(filters); setProblem(null); setOrigin(from); setWin(true);
-    if (dishes.length === 0) void withTimeout(db.menu.load()).then((m) => setDishes(m.products), () => setDishes([]));
-  }, [filters, dishes.length, db]);
+    if (dishes.length === 0) loadDishes();
+  }, [filters, dishes.length, loadDishes]);
   const apply = useCallback(() => {
     if (draft.from && draft.to && draft.from > draft.to) return setProblem("DAYS_ORDER");
-    const lo = parseAmount(draft.amountFrom), hi = parseAmount(draft.amountTo);
-    if ((draft.amountFrom.trim() && lo === null) || (draft.amountTo.trim() && hi === null)) return setProblem("INVALID_VALUE");
+    let lo: number | null = null;
+    if (draft.amountFrom.trim()) {
+      const r = checkAmount(draft.amountFrom);
+      if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "INVALID_VALUE" : r.code);
+      lo = r.value;
+    }
+    let hi: number | null = null;
+    if (draft.amountTo.trim()) {
+      const r = checkAmount(draft.amountTo);
+      if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "INVALID_VALUE" : r.code);
+      hi = r.value;
+    }
     if (lo !== null && hi !== null && lo > hi) return setProblem("AMOUNTS_ORDER");
     setFilters(draft); setWin(false);
   }, [draft]);
@@ -171,7 +194,7 @@ export function useHistory() {
     guestsLine: guestsProblem ? (NO_INTERNET.includes(guestsProblem) ? "guests.no_internet" : errorKey(guestsProblem)) : null,
     sort, setSort, paging: { loaded: rows.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError },
     win, origin, openFilters, closeFilters: () => setWin(false), draft, setDraft: <K extends keyof Filters>(k: K, v: Filters[K]) => { setDraft((d) => ({ ...d, [k]: v })); setProblem(null); },
-    resetDraft: () => { setDraft(NONE); setProblem(null); }, apply, problem, dishes,
+    resetDraft: () => { setDraft(NONE); setProblem(null); }, apply, problem, dishes, dishesError, retryDishes: loadDishes,
     bill, showAll: () => setBill(null), scanning, openScan: () => { setScanProblem(null); setScanning(true); }, closeScan: () => setScanning(false),
     scanned, scanProblem, cameraOff: () => setScanProblem("scan.blocked"),
   };

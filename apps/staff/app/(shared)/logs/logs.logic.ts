@@ -29,6 +29,7 @@ export function useLogs(t: T) {
   const [moreError, setMoreError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const [people, setPeople] = useState<LogPerson[]>([]);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
@@ -38,6 +39,7 @@ export function useLogs(t: T) {
   // a new period, person or sort starts again from the top
   const load = useCallback(async () => {
     const n = ++asked.current;
+    moreSeq.current++;
     setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); setPicked(null);
     try { const p = await ask(0); if (n === asked.current) setPage(p); }
     catch (e) { if (n === asked.current) setLoadError(errorKey(errorCode(e))); }
@@ -54,13 +56,14 @@ export function useLogs(t: T) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try {
       const next = await ask(page.rows.length);
       if (n !== asked.current) return;
       setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
   // the names for the person chip and the currencies for amounts; a login that may not read them still sees the history
   const loadMeta = useCallback(() => {

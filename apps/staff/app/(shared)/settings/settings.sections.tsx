@@ -388,7 +388,10 @@ function ShopPcCard({ t, language, s, touch }: P) {
     return (
       <section className={styles.card}>
         <h2 className={styles.cardTitle}><Icon icon={Server} size={14} />{t("shoppc.title")}</h2>
-        {s.pcError ? <p className={styles.hint} role="alert">{t(s.pcError)}</p> : <Skeleton height={60} radius={8} />}
+        {s.pcError
+          ? <><p className={styles.hint} role="alert">{t(s.pcError)}</p>
+              {retryHelps(s.pcError) && <span className={styles.cardActs}><Button touch={touch} viewOnlyOk data-help="pc-retry" onClick={s.retryPc}>{t("retry")}</Button></span>}</>
+          : <Skeleton height={60} radius={8} />}
       </section>
     );
   }
@@ -508,6 +511,9 @@ export function BusinessWindows({ t, language, s, touch }: P) {
                       <b>{cityName(c, language)}</b>{c.province && <span className={styles.subCell}>{c.province}</span>}</button>
                   ))}
                 </div>
+              </Reveal>
+              <Reveal show={!!s.citiesError}>
+                <p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.citiesError ? t(s.citiesError) : ""}</p>
               </Reveal>
             </>
           )}

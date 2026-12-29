@@ -42,6 +42,7 @@ export function useSuppliers(t: T) {
   const [search, setSearch] = useState("");   // what is typed
   const [query, setQuery] = useState("");     // the search once typing pauses
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const hasPage = useRef(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [open_, setOpen] = useState(false);
@@ -68,7 +69,7 @@ export function useSuppliers(t: T) {
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    if (!quiet) { moreSeq.current++; setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
     const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
@@ -86,13 +87,14 @@ export function useSuppliers(t: T) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try {
       const next = await ask(page.rows.length);
       if (n !== asked.current) return;
       setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
 
   // a tap opens the supplier's own page: their summary, every invoice and the one tapped beside them (owner, 2026-12-14)

@@ -70,15 +70,31 @@ export function useSupplier(t: T, language: Language) {
   useEffect(() => {
     const n = Number(rawId);
     if (Number.isInteger(n) && n > 0) {
-      if (prevId.current !== null && prevId.current !== n) { setPickedInvoice(null); setWin(null); setProblem(null); }
+      if (prevId.current !== null && prevId.current !== n) {
+        asked.current++; moreSeq.current++; setLoadingMore(false);
+        setPage(null); hasPage.current = false; setLoadError(null); setMoreError(null);
+        setPickedInvoice(null); setWin(null); setProblem(null);
+        keys.current = new RequestKeys(); setFrozen(false);
+      }
       prevId.current = n; setId(n); setMissing(false);
     } else {
+      asked.current++; moreSeq.current++; setLoadingMore(false);
+      setPage(null); hasPage.current = false; setLoadError(null); setMoreError(null);
+      setPickedInvoice(null); setWin(null); setProblem(null);
+      keys.current = new RequestKeys(); setFrozen(false);
       prevId.current = null; setId(null); setMissing(true);
     }
   }, [rawId]);
   const [data, setData] = useState<Pick<SuppliersData, "base" | "currencies"> | null>(null);
+  const [currenciesError, setCurrenciesError] = useState<string | null>(null);
+  const currenciesAsked = useRef(0);
   const loadCurrencies = useCallback(() => {
-    void withTimeout(db.suppliers.currencies()).then(setData, () => undefined);
+    const n = ++currenciesAsked.current;
+    setCurrenciesError(null);
+    void withTimeout(db.suppliers.currencies()).then(
+      (next) => { if (n === currenciesAsked.current) { setData(next); setCurrenciesError(null); } },
+      (e) => { if (n === currenciesAsked.current) setCurrenciesError(errorKey(errorCode(e))); },
+    );
   }, [db]);
   useEffect(() => { loadCurrencies(); }, [loadCurrencies]);
   // the page's one supplier (useRecord: the answer is kept with the id it was read for)
@@ -94,6 +110,7 @@ export function useSupplier(t: T, language: Language) {
   const [moreError, setMoreError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const hasPage = useRef(false);
   const ask = useCallback((offset: number) => withTimeout(db.suppliers.invoicePage({ idSupplier: id ?? 0, filter, sort: sort.by as InvoiceSort,
     descending: sort.descending, offset })), [db, id, filter, sort]);
@@ -102,7 +119,7 @@ export function useSupplier(t: T, language: Language) {
     if (id === null) return;
     const n = ++asked.current;
     // another filter or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    if (!quiet) { moreSeq.current++; setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
     const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
@@ -120,13 +137,14 @@ export function useSupplier(t: T, language: Language) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try {
       const next = await ask(page.rows.length);
       if (n !== asked.current) return;
       setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
   const shown = useMemo(() => page?.rows ?? [], [page]);
 
@@ -170,6 +188,7 @@ export function useSupplier(t: T, language: Language) {
   const [productsFailed, setProductsFailed] = useState(false);
   // the menu's sections, where a new product on the paper goes (null: not read yet, or not readable)
   const [sections, setSections] = useState<MenuSection[] | null>(null);
+  const [sectionsError, setSectionsError] = useState<string | null>(null);
   const [supplierForm, setSupplierForm] = useState({ name: "", email: "", isActive: true });
   const [idCurrency, setIdCurrency] = useState(0);
   const [newDue, setNewDue] = useState("");   // the new invoice's due day, "YYYY-MM-DD" or empty
@@ -195,14 +214,17 @@ export function useSupplier(t: T, language: Language) {
   // it without a word. Why: it was read once, so "Saffron" added in Inventory meanwhile could not be received (owner, 2026-12-09)
   const loadProducts = useCallback((quiet = false) => {
     const n = ++productsAsked.current;
-    setProductsFailed(false); setProblem(null);
+    setProductsFailed(false); setSectionsError(null); setProblem(null);
     void withTimeout(db.suppliers.stockProducts()).then(
       (list) => { if (n === productsAsked.current) setProducts(list); },
       (e) => { if (n === productsAsked.current && !quiet && paperOpen.current) { setProductsFailed(true); setProblem(errorCode(e)); } },
     );
-    // a section the owner added meanwhile is offered too; unreadable, a new product cannot be added (its button says why)
-    void withTimeout(db.menu.sections()).then((x) => { if (n === productsAsked.current) setSections(x.sections); }, () => undefined);
-  }, [db]);
+    // a section the owner added meanwhile is offered too; unreadable, New product stays disabled and says why
+    void withTimeout(db.menu.sections()).then(
+      (x) => { if (n === productsAsked.current) { setSections(x.sections); setSectionsError(null); } },
+      (e) => { if (n === productsAsked.current && !sections && paperOpen.current) setSectionsError(errorKey(errorCode(e))); },
+    );
+  }, [db, sections]);
   const open = useCallback((w: Win, from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin(w);
     // a window of the invoice keeps that invoice picked, as a tap on it does (pinsInvoice). Why (2026-12-23): shown only as
@@ -210,7 +232,7 @@ export function useSupplier(t: T, language: Language) {
     // full, the answer lost; the re-read list dropped it and "Try again" recorded the same payment on invoice 15
     if (pinsInvoice(w.kind) && shownInvoice !== null) setPickedInvoice(shownInvoice);
     if (w.kind === "supplier") setSupplierForm({ name: current?.name ?? "", email: current?.email ?? "", isActive: current?.isActive ?? true });
-    if (w.kind === "invoice") { setIdCurrency(data?.base.id ?? 0); setNewDue(""); }
+    if (w.kind === "invoice") { setIdCurrency(data?.base.id ?? 0); setNewDue(""); if (!data) loadCurrencies(); }
     // the paper: a fresh one each time (what was typed into a window closed without saving is not kept)
     if (w.kind === "invoice" || w.kind === "receive") { paperOpen.current = true; paper.reset(); loadProducts(!!products); }
     if (w.kind === "due") setDue(inv?.dueDate ?? "");
@@ -285,7 +307,8 @@ export function useSupplier(t: T, language: Language) {
 
   // ── a new invoice for this supplier: the whole paper in one go, with its due day if it gives one (all or nothing) ──
   const saveInvoice = useCallback(async () => {
-    if (!current || busyRef.current) return;
+    const curId = idCurrency || data?.base.id || 0;
+    if (!current || !curId || busyRef.current) return;
     if (newDue && !goodDay(newDue)) return setProblem("DUE_DATE_INVALID");
     const lines = paperLines();
     if (!lines) return;
@@ -293,12 +316,12 @@ export function useSupplier(t: T, language: Language) {
     const what = `invoice:${current.id}`, again = keys.current.left(what);
     setBusyNow(true); setProblem(null);
     try {
-      const k = await withTimeout(db.suppliers.addInvoiceWithStock(keyFor(what), current.id, idCurrency, newDue || null, lines));
+      const k = await withTimeout(db.suppliers.addInvoiceWithStock(keyFor(what), current.id, curId, newDue || null, lines));
       if (again) setProblem("SAVED_WITH_EARLIER"); else { toast(t("toast.invoice")); setWin(null); }
       keys.current.delete(what); setFrozen(keys.current.frozen());   // saved: the fields unlock
       await Promise.all([load(true), reloadSupplier()]); pickInvoice(k);
     } catch (e) { const c = paperCode(e); setProblem(c); void load(true); void reloadSupplier(); if (c === "REQUEST_KEY_REUSED") keys.current.delete(what); else keys.current.failed(what, c); setFrozen(keys.current.frozen()); } finally { setBusyNow(false); }
-  }, [current, newDue, idCurrency, db, t, toast, load, reloadSupplier, pickInvoice, paperLines, setBusyNow]);
+  }, [current, data, newDue, idCurrency, db, t, toast, load, reloadSupplier, pickInvoice, paperLines, setBusyNow]);
 
   // ── the open invoice's due day: set, moved or cleared (the same day again saves nothing: set_invoice_due_date) ──
   const saveDue = useCallback(async (clear = false) => {
@@ -397,7 +420,7 @@ export function useSupplier(t: T, language: Language) {
   const moneySeen = page !== null;
   return {
     current, supplierError, retrySupplier: () => { void supplierRecord.retry(); if (!data) loadCurrencies(); }, base: data?.base ?? null, currencies: data?.currencies ?? [],
-    backToSuppliers,
+    currenciesError, retryCurrencies: loadCurrencies, backToSuppliers,
     // the invoices
     loading: page === null && loadError === null, loadError, retry: () => { void load(); if (!data) loadCurrencies(); }, shown, filter, setFilter, sort, setSort, page, today, moneySeen,
     counts: page?.counts ?? null,
@@ -416,7 +439,7 @@ export function useSupplier(t: T, language: Language) {
       errorKey },
     idCurrency, setIdCurrency, newDue, setNewDue: (v: string) => { setNewDue(v); setProblem(null); }, saveInvoice,
     due, setDue: (v: string) => { setDue(v); setProblem(null); }, saveDue,
-    products, productsFailed, loadProducts, sections, paper, saveReceive,
+    products, productsFailed, loadProducts, sections, sectionsError, paper, saveReceive,
     pay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => {
       setPay((p) => ({ ...p, [k]: v, ...(k === "idCurrency" ? { amount: "" } : {}) })); setProblem(null);
     },

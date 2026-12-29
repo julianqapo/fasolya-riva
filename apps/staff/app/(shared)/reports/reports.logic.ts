@@ -22,6 +22,11 @@ export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.in
 
 export type { Period } from "./reports.period.ts";
 
+const joinMonths = (prev: MonthPage["rows"], next: MonthPage): MonthPage => {
+  const seen = new Set(prev.map((r) => r.month));
+  return { ...next, rows: [...prev, ...next.rows.filter((r) => !seen.has(r.month))] };
+};
+
 export function useReports(t: T) {
   // faded buttons and the line "Your login can't: …", the same on every staff page (allowed.tsx)
   usePageAllowed(reportsHelp);
@@ -36,6 +41,8 @@ export function useReports(t: T) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "month", descending: true });   // newest first, its arrow from the first load
   const asked = useRef(0);
+  const moreSeq = useRef(0);
+  const loadingMoreRef = useRef(false);
   const hasPage = useRef(false);
 
   // only the newest period tapped may answer: a slow Today, tapped just before 7 days, never shows under "7 days"
@@ -55,15 +62,17 @@ export function useReports(t: T) {
   // quiet: as many months as the screen holds, read again in place
   const loadMonths = useCallback(async (quiet = false) => {
     const n = ++asked.current;
-    if (!quiet) { setPageError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    if (!quiet) { moreSeq.current++; loadingMoreRef.current = false; setPageError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
     try {
-      // months have no id to join on (one row per month): the next pages are added as they come, as `more` does
+      // months have no id to join on (one row per month): deduplicated by month key
       let p = await ask(0);
       const want = quiet ? page?.rows.length ?? 0 : 0;
       while (p.rows.length < Math.min(want, p.total)) {
         const next = await ask(p.rows.length);
         if (next.rows.length === 0) break;
-        p = { ...next, rows: [...p.rows, ...next.rows] };
+        const merged = joinMonths(p.rows, next);
+        if (merged.rows.length === p.rows.length) break;
+        p = merged;
       }
       if (n === asked.current) { hasPage.current = true; setPage(p); setPageError(null); }
     }
@@ -72,15 +81,16 @@ export function useReports(t: T) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new sort starts again from the top
   useEffect(() => { void loadMonths(); }, [ask]);
   const more = useCallback(async () => {
-    if (!page || loadingMore || page.rows.length >= page.total) return;
+    if (!page || loadingMoreRef.current || page.rows.length >= page.total) return;
     const n = asked.current;
-    setLoadingMore(true); setMoreError(null);
+    const m = ++moreSeq.current;
+    loadingMoreRef.current = true; setLoadingMore(true); setMoreError(null);
     try {
       const next = await ask(page.rows.length);
-      if (n === asked.current) setPage((p) => p && { ...next, rows: [...p.rows, ...next.rows] });
+      if (n === asked.current) setPage((p) => p && joinMonths(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
-  }, [page, loadingMore, ask]);
+    finally { if (m === moreSeq.current) { loadingMoreRef.current = false; setLoadingMore(false); } }
+  }, [page, ask]);
   const months = useMemo(() => page?.rows ?? [], [page]);
 
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)

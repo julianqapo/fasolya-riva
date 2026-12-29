@@ -24,7 +24,7 @@ import { useOnReturn } from "../../on-return.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["AMOUNT_DECIMALS", "NUMBER_TOO_BIG", "CHANGE_NEEDS_CASH", "INSUFFICIENT_FUNDS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "CUSTOMER_HAS_DEBT", "DEBT_OVERPAY", "NEGATIVE_VALUE", "RATE_MISSING", "NOTE_REQUIRED",
+const KNOWN = ["CURRENCY_INACTIVE", "AMOUNT_DECIMALS", "NUMBER_TOO_BIG", "CHANGE_NEEDS_CASH", "INSUFFICIENT_FUNDS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "CUSTOMER_HAS_DEBT", "DEBT_OVERPAY", "NEGATIVE_VALUE", "RATE_MISSING", "NOTE_REQUIRED",
   "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -50,6 +50,7 @@ export function useCustomers(t: T) {
   // the bill Pay debt and Write off act on, with the customer it was chosen under (another customer's choice never counts)
   const [chosenDebt, setChosenDebt] = useState<{ customer: number; bill: number } | null>(null);
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const hasPage = useRef(false);
   const [currencies, setCurrencies] = useState<Currency[]>([]);
   const [rates, setRates] = useState<Record<number, string>>({});
@@ -100,7 +101,7 @@ export function useCustomers(t: T) {
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    if (!quiet) { moreSeq.current++; setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
     const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
@@ -118,13 +119,14 @@ export function useCustomers(t: T) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try {
       const next = await ask(page.rows.length);
       if (n !== asked.current) return;
       setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
 
   const pick = useCallback((id: number | null) => setPicked(id), []);
@@ -183,8 +185,8 @@ export function useCustomers(t: T) {
         await after(t("toast.added", { name: form.name.trim() }));
         pick(id);
       }
-    } catch (e) { setProblem(errorCode(e)); } finally { setBusyNow(false); }
-  }, [win, form, db, t, pick, after, setBusyNow]);
+    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "NOT_FOUND") { void load(true); void reloadDebts(); } } finally { setBusyNow(false); }
+  }, [win, form, db, t, pick, after, load, reloadDebts, setBusyNow]);
 
   // ── remove a customer: Remove in the edit window asks first; Back returns to the edit window with what was typed ──
   const askRemove = useCallback(() => {
@@ -202,8 +204,8 @@ export function useCustomers(t: T) {
       await withTimeout(db.customers.update(c, { name: c.name, phone: c.phone, note: c.note, isActive: c.isActive, removed: true }));
       setPicked(null);
       await after(t("toast.removed", { name: c.name }));
-    } catch (e) { setProblem(errorCode(e)); } finally { setBusyNow(false); }
-  }, [win, db, t, after, setBusyNow]);
+    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "NOT_FOUND") { void load(true); void reloadDebts(); } } finally { setBusyNow(false); }
+  }, [win, db, t, after, load, reloadDebts, setBusyNow]);
 
   // ── a debt payment or write-off, for one bill ──
   const payCurrency = currencies.find((c) => c.id === pay.idCurrency) ?? base;

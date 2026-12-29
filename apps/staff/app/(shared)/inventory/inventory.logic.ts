@@ -61,6 +61,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const [sort, setSort] = useState<Sort>({ by: "name", descending: false });
   // a newer request makes an older one's answer stale (a search typed fast, a sort tapped twice)
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const hasData = useRef(false);
   const [picked, setPicked] = useState<number | null>(null);
   // the batch Stock out acts on (as designed: it sits under the product's heading); by default the first live batch
@@ -92,7 +93,7 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setData(null); hasData.current = false; }
+    if (!quiet) { moreSeq.current++; setLoadError(null); setMoreError(null); setLoadingMore(false); setData(null); hasData.current = false; }
     const had = data?.rows.length ?? 0;
     try {
       let page = await ask(0);
@@ -114,13 +115,14 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const more = useCallback(async () => {
     if (!data || loadingMore || data.rows.length >= data.total) return;
     const n = asked.current;
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try {
       const next = await ask(data.rows.length);
       if (n !== asked.current) return;
       setData((d) => d && joinPage(d.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [data, loadingMore, ask]);
   // the chosen product's batches and losses, shown only under that product: until its own answer comes, its placeholders,
   // and Stock out waits (useRecord, the one way every page reads one record's part). Why: a slow answer
@@ -131,8 +133,8 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const wantFor = (id: number) => (want.current.id === id ? want.current : { id, batches: DETAIL_PAGE, outs: DETAIL_PAGE });
   const record = useRecord(picked, (id) => withTimeout(db.inventory.product(id, wantFor(id))));
   const reloadDetail = record.reload;
-  const pick = useCallback((id: number) => { setPicked(id); setChosen(null); }, []);
-  const back = useCallback(() => { setPicked(null); }, []);
+  const pick = useCallback((id: number) => { setPicked(id); setChosen(null); growingRef.current = null; setGrowing(null); }, []);
+  const back = useCallback(() => { setPicked(null); growingRef.current = null; setGrowing(null); }, []);
 
   const shown = useMemo(() => data?.rows ?? [], [data]);
   // the counts are the whole business's, the same under every filter: kept while another filter loads, never "All 0"
@@ -145,24 +147,25 @@ export function useInventory(t: T, language: Language, autoPick = false) {
   const batch = detail?.batches.find((b) => b.id === chosen) ?? detail?.batches.find((b) => b.left > 0) ?? detail?.batches[0] ?? null;
   // the next 50 batches or stock outs: the product read again holding 50 more of that part. Never past how many there are,
   // so a list whose count and rows disagree for a moment never asks again and again; a failure says why under that part
-  const [growing, setGrowing] = useState<keyof DetailWant | null>(null);
-  const growingRef = useRef(false);
+  const [growing, setGrowing] = useState<{ id: number; part: keyof DetailWant } | null>(null);
+  const growingRef = useRef<number | null>(null);
   const [growFailed, setGrowFailed] = useState<{ id: number; part: keyof DetailWant; code: string } | null>(null);
   const grow = useCallback(async (part: keyof DetailWant) => {
-    if (picked === null || growingRef.current || !detail) return;
-    const was = wantFor(picked);
+    if (picked === null || growingRef.current === picked || !detail) return;
+    const targetId = picked;
+    const was = wantFor(targetId);
     if (was[part] >= (part === "batches" ? detail.batchTotal : detail.movementTotal)) return;
     want.current = { ...was, [part]: was[part] + DETAIL_PAGE };
-    growingRef.current = true; setGrowing(part); setGrowFailed(null);
+    growingRef.current = targetId; setGrowing({ id: targetId, part }); setGrowFailed(null);
     const failure = await reloadDetail();
     if (failure !== null) {
       if (want.current.id === was.id) want.current = was;
       setGrowFailed({ id: was.id, part, code: errorKey(errorCode(failure)) });
     }
-    growingRef.current = false; setGrowing(null);
+    if (growingRef.current === targetId) { growingRef.current = null; setGrowing(null); }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- wantFor reads the ref, never state
   }, [picked, detail, reloadDetail]);
-  const partPaging = (part: keyof DetailWant, loaded: number, total: number) => ({ loaded, total, loadingMore: growing === part,
+  const partPaging = (part: keyof DetailWant, loaded: number, total: number) => ({ loaded, total, loadingMore: growing?.id === picked && growing.part === part,
     onMore: () => void grow(part), failed: growFailed?.id === picked && growFailed.part === part ? t(growFailed.code) : null });
   const detailPaging = detail && { batches: partPaging("batches", detail.batches.length, detail.batchTotal),
     outs: partPaging("outs", detail.movements.length, detail.movementTotal) };

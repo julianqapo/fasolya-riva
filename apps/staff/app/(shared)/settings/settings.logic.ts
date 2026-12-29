@@ -68,6 +68,7 @@ export function useSettings(t: T) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "code", descending: false });   // its arrow from the first load
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const hasPage = useRef(false);
   const [picked, setPicked] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -91,6 +92,7 @@ export function useSettings(t: T) {
   locOpen.current = win?.kind === "location";
   const locateSeq = useRef(0);
   const [cities, setCities] = useState<City[]>([]);
+  const [citiesError, setCitiesError] = useState<string | null>(null);
   const [pos, setPos] = useState({ username: "", password: "" });
   // the window's provider and what the owner types: the provider's fields (PAY_FIELDS) and its secret
   const [pay, setPay] = useState({ provider: "zaincash" as PaymentProvider, testMode: false, fields: {} as Record<string, string>, secret: "" });
@@ -99,6 +101,7 @@ export function useSettings(t: T) {
   const [pcError, setPcError] = useState<string | null>(null);
   const pcAsked = useRef(0);
   const hasPc = useRef(false);
+  const prevSyncType = useRef<string | null>(null);
   // on the shop PC's own address: its version and the next one (the cloud's card is not there: CLOUD_ONLY)
   const [pcVer, setPcVer] = useState<PcVersion | null>(null);
 
@@ -108,7 +111,7 @@ export function useSettings(t: T) {
   const load = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another filter, search or sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    if (!quiet) { moreSeq.current++; setLoadError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
     const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
@@ -126,10 +129,11 @@ export function useSettings(t: T) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;   // a filter, period or sort changed meanwhile: these 50 belong to the old list
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try { const next = await ask(page.rows.length); if (n === asked.current) setPage((p) => p && joinPage(p.rows, next)); }
     catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
   const list = useMemo(() => page?.rows ?? [], [page]);
   // shortcut: the base is found among the rows loaded; a business with more than 50 currencies could miss it, upgrade then
@@ -142,7 +146,7 @@ export function useSettings(t: T) {
     setForm({ code: c?.code ?? "", symbol: c?.symbol ?? "", isActive: c?.isActive ?? true, confirm: "",
       rate: w.kind === "rate" && c?.rate ? String(c.rate) : "", direction: "base_per_unit" });
   }, []);
-  const close = useCallback(() => { if (!busyRef.current) setWin(null); }, []);
+  const close = useCallback(() => { if (!busyRef.current) { locateSeq.current++; setWin(null); } }, []);
 
   // ── the General and Payments parts ──
   const loadPc = useCallback(async (quiet = false) => {
@@ -155,11 +159,13 @@ export function useSettings(t: T) {
     try {
       const next = await withTimeout(db.shopPc.status());
       if (n !== pcAsked.current) return;
+      if (prevSyncType.current !== null && prevSyncType.current !== next.syncType) void readSession();
+      prevSyncType.current = next.syncType;
       hasPc.current = true; setPc(next); setPcError(null);
     } catch (e) {
       if (n === pcAsked.current && (!quiet || !hasPc.current)) { setPc(null); setPcError(errorKey(errorCode(e))); }
     }
-  }, [db]);
+  }, [db, readSession]);
   // the card follows the shop PC by itself (no reload): every 3 seconds while it switches or copies, every 30 while the
   // business works on it (its changes waiting, a warning when it falls silent); a failed refresh keeps what is shown
   const pcEvery = !pc ? 0 : pc.switchRequestedTo || pc.copy ? 3_000 : pc.syncType === "hybrid" && pc.hasServer ? 30_000 : 0;
@@ -181,16 +187,26 @@ export function useSettings(t: T) {
   useEffect(() => { if ((part === "general" || part === "payments") && !biz) void loadBiz(); }, [part, biz, loadBiz]);
   // the cities matching what is typed (a pause first, so each letter is not a request; cancelled on newer typing or close)
   useEffect(() => {
-    if (win?.kind !== "location" || loc.city) return;
+    if (win?.kind !== "location" || loc.city) { setCitiesError(null); return; }
     let live = true;
-    const id = setTimeout(() => { void withTimeout(db.settings.cities(loc.search)).then((c) => { if (live) setCities(c); }, () => { if (live) setCities([]); }); }, 250);
+    setCitiesError(null);
+    const id = setTimeout(() => {
+      void withTimeout(db.settings.cities(loc.search)).then(
+        (c) => { if (live) { setCities(c); setCitiesError(null); } },
+        (e) => { if (live) { setCities([]); setCitiesError(errorKey(errorCode(e))); } },
+      );
+    }, 250);
     return () => { live = false; clearTimeout(id); };
   }, [db, win?.kind, loc.search, loc.city]);
   const openBiz = useCallback((kind: "location" | "pos" | "pos_reset" | "approve_pc" | "switch_pc" | "move_pc" | "back_pc" | "disconnect_pc" | "update_pc" | "payment", from: DOMRect | null) => {
     setProblem(null); setOrigin(from); setWin({ kind });
     const l = biz?.location;
-    if (kind === "location") { setLoc({ search: "", city: l?.city ?? null, street: l?.street ?? "", unit: l?.unit ?? "", directions: l?.directions ?? "",
-      latitude: null, longitude: null, locating: false }); setCities([]); }
+    if (kind === "location") {
+      locateSeq.current++;
+      setLoc({ search: "", city: l?.city ?? null, street: l?.street ?? "", unit: l?.unit ?? "", directions: l?.directions ?? "",
+        latitude: l?.latitude ?? null, longitude: l?.longitude ?? null, locating: false });
+      setCities([]); setCitiesError(null);
+    }
     if (kind === "pos" || kind === "pos_reset") setPos({ username: biz?.posUsername ?? "", password: "" });
   }, [biz]);
   // `ms`: how long to wait (a payment provider check takes up to 25 seconds, the rest 10); returns true only when saved
@@ -198,7 +214,7 @@ export function useSettings(t: T) {
     if (busyRef.current) return false;
     setBusyNow(true); setProblem(null);
     try { await withTimeout(work(), ms); toast(message); setWin(null); await loadBiz(true); return true; }
-    catch (e) { setProblem(errorCode(e)); return false; }
+    catch (e) { const c = errorCode(e); setProblem(c); if (c === "NOT_FOUND") void loadBiz(true); return false; }
     finally { setBusyNow(false); }
   }, [toast, loadBiz, setBusyNow]);
   // "Use my current location": the device's own point, asked of the browser (the owner stands at the business)
@@ -259,8 +275,8 @@ export function useSettings(t: T) {
   const testPayment = useCallback(async (provider: PaymentProvider) => {
     if (testingRef.current) return;
     testingRef.current = provider; setTesting(provider);
-    try { const r = await db.settings.testPaymentGateway(provider); toast(t(r.passed ? "toast.pay_test_ok" : "toast.pay_test_failed", { name: PAY_NAMES[provider] })); }
-    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    try { const r = await db.settings.testPaymentGateway(provider); toast(t(r.passed ? "toast.pay_test_ok" : "toast.pay_test_failed", { name: PAY_NAMES[provider] }), r.passed ? undefined : "danger"); }
+    catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { await loadBiz(true); testingRef.current = null; setTesting(null); }
   }, [db, toast, t, loadBiz]);
   // "Customers can pay online": one tap saves it; the switch shows what the cloud then holds (read again)
@@ -270,7 +286,7 @@ export function useSettings(t: T) {
     if (paySwitchingRef.current) return;
     paySwitchingRef.current = provider; setPaySwitching(provider);
     try { await withTimeout(db.settings.setPaymentGatewayEnabled(provider, on)); toast(t(on ? "toast.pay_on" : "toast.pay_off", { name: PAY_NAMES[provider] })); }
-    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { await loadBiz(true); paySwitchingRef.current = null; setPaySwitching(null); }
   }, [db, toast, t, loadBiz]);
   // the Shop PC: approve exactly the PC shown (another may have asked since: SERVER_NOT_PENDING, and the card is read again),
@@ -284,7 +300,7 @@ export function useSettings(t: T) {
     if (busyRef.current) return;
     setBusyNow(true);
     try { await withTimeout(db.shopPc.reject()); toast(t("toast.pc_rejected")); }
-    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { setBusyNow(false); void loadPc(true); }
   }, [db, toast, t, loadPc, setBusyNow]);
   const switchPc = useCallback(async () => {
@@ -305,7 +321,7 @@ export function useSettings(t: T) {
     if (busyRef.current) return;
     setBusyNow(true);
     try { await withTimeout(db.shopPc.cancelMove()); toast(t("toast.pc_cancel_move")); }
-    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { setBusyNow(false); void loadPc(true); }
   }, [db, toast, t, loadPc, setBusyNow]);
   // GO BACK TO CLOUD: the switch is stopped; who is signed in is read again, so this screen is not view only any more
@@ -322,12 +338,12 @@ export function useSettings(t: T) {
     if (busyRef.current) return false;
     setBusyNow(true); setProblem(null);
     try { await withTimeout(work()); toast(message); setWin(null); await load(true); return true; }
-    catch (e) { setProblem(errorCode(e)); return false; }
+    catch (e) { const c = errorCode(e); setProblem(c); if (c === "NOT_FOUND") void load(true); return false; }
     finally { setBusyNow(false); }
   }, [toast, load, setBusyNow]);
 
   const saveCurrency = useCallback(async () => {
-    if (win?.kind === "remove") { const c = win.currency; setPicked(null); return run(() => db.settings.deleteCurrency(c), t("toast.deleted", { code: c.code })); }
+    if (win?.kind === "remove") { const c = win.currency; if (await run(() => db.settings.deleteCurrency(c), t("toast.deleted", { code: c.code }))) setPicked(null); return; }
     if (win?.kind !== "currency") return;
     const code = form.code.trim().toUpperCase();
     if (!/^[A-Z]{3}$/.test(code) || !form.symbol.trim()) return setProblem("CODE_REQUIRED");
@@ -347,7 +363,7 @@ export function useSettings(t: T) {
     if (savingRef.current) return;
     savingRef.current = true; setSaving(true);
     try { await withTimeout(db.settings.updateCurrency(c, { code: c.code, symbol: c.symbol, isActive: on })); toast(t(on ? "toast.on" : "toast.off", { code: c.code })); }
-    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { await load(true); savingRef.current = false; setSaving(false); }
   }, [db, toast, t, load]);
   // "Show in search engines" (SEARCH LISTING RULE): one tap saves it; the switch is still while it saves, and shows what
@@ -358,7 +374,7 @@ export function useSettings(t: T) {
     if (listingRef.current) return;
     listingRef.current = true; setListing(true);
     try { await withTimeout(db.settings.setSearchListing(on)); toast(t(on ? "toast.search_on" : "toast.search_off")); }
-    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { await loadBiz(true); listingRef.current = false; setListing(false); }
   }, [db, toast, t, loadBiz]);
   /** The word typed: until then "Close it for good" is faded (owner, 2026-12-07: lit before typing, it looked like one tap closes). */
@@ -376,7 +392,7 @@ export function useSettings(t: T) {
   const copyLink = async () => {
     if (!slug) return;
     try { await navigator.clipboard.writeText(placeLink(slug)); toast(t("toast.copied")); }
-    catch { toast(t("toast.copy_failed")); }   // a plain http page (emergency mode) has no clipboard: the link stays on screen
+    catch { toast(t("toast.copy_failed"), "danger"); }   // a plain http page (emergency mode) has no clipboard: the link stays on screen
   };
   // read again quietly when the page may have missed changes (on-return.ts: back to the front, network back, shop PC back)
   useOnReturn(() => {
@@ -392,9 +408,9 @@ export function useSettings(t: T) {
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => { setForm((f) => ({ ...f, [k]: v })); setProblem(null); },
     saveCurrency, saveRate, closeBusiness, closeReady,
     part, setPart, biz, bizError, retryBiz: () => void loadBiz(), openBiz, listing, setInSearch,
-    loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, locate, saveLocation,
+    loc, setLoc: <K extends keyof typeof loc>(k: K, v: (typeof loc)[K]) => { setLoc((l) => ({ ...l, [k]: v })); setProblem(null); }, cities, citiesError, locate, saveLocation,
     pos, posChecks: passwordChecks(pos.password), setPos: <K extends keyof typeof pos>(k: K, v: (typeof pos)[K]) => { setPos((p) => ({ ...p, [k]: v })); setProblem(null); }, savePos, savePosReset,
-    pc, pcError, approvePc, rejectPc, switchPc, disconnectPc, movePc, cancelMove, backPc, pcVer, updatePc,
+    pc, pcError, retryPc: () => void loadPc(), approvePc, rejectPc, switchPc, disconnectPc, movePc, cancelMove, backPc, pcVer, updatePc,
     savedPay, pay, setPay: <K extends keyof typeof pay>(k: K, v: (typeof pay)[K]) => { setPay((p) => ({ ...p, [k]: v })); setProblem(null); },
     setPayField: (k: string, v: string) => { setPay((p) => ({ ...p, fields: { ...p.fields, [k]: latinDigits(v) } })); setProblem(null); },
     openPay: (provider: PaymentProvider, from: DOMRect | null) => { openBiz("payment", from); pickPay(provider); },

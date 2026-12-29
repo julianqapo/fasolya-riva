@@ -21,7 +21,7 @@ import { Select } from "@fasolya/ui/components/Select";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { loadedOf, PageEnd, SortPicker, Table, type Column } from "@fasolya/ui/components/Table";
-import { formatDateTime, formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
+import { formatDateTime, formatMoney, formatNumber, formatQuantity, isolate, type Language } from "@fasolya/ui/i18n";
 import { pickText } from "@fasolya/services/text";
 import type { HistoryBill, HistoryStatus } from "@fasolya/services/history";
 import { retryHelps } from "@fasolya/services/errors";
@@ -194,7 +194,7 @@ export function BillDetailPart({ t, language, s, touch, back }: P & { back?: { r
           <GroupHead icon={UtensilsCrossed} label={t("items")} tone="items" />
           {d.lines.length === 0 && <div className={styles.line}><span className={styles.subCell}>{t("no_items")}</span></div>}
           {d.lines.map((l) => (
-            <div key={l.id} className={`${styles.line} ${styles.items}`}><span>{formatNumber(l.quantity, language)} × {isolate(pickText(l.name, language))}</span>
+            <div key={l.id} className={`${styles.line} ${styles.items}`}><span>{formatQuantity(l.quantity, language)} × {isolate(pickText(l.name, language))}</span>
               <span className="numeric">{amount(l.total)}</span></div>
           ))}
           {d.discount && <div className={styles.line}><span className={styles.subCell}>{t("discount")}</span><span className="numeric"><bdi dir="ltr">{`−${amount(d.total - d.finalTotal)}`}</bdi></span></div>}
@@ -252,6 +252,10 @@ export function FiltersWindow({ t, language, s, touch }: P) {
         </div>
         <Select label={t("dish")} touch={touch} value={s.draft.idProduct} onChange={(e) => s.setDraft("idProduct", e.target.value)}
           options={[{ value: "", label: t("any_dish") }, ...dishes]} />
+        <Reveal show={!!s.dishesError && s.dishes.length === 0} gap={8}>
+          <div className={styles.note} role="alert"><span className={styles.noteText}>{s.dishesError ? t(s.dishesError) : ""}</span>
+            {retryHelps(s.dishesError) && <Button touch={touch} data-help="obvious" onClick={s.retryDishes}>{t("retry")}</Button>}</div>
+        </Reveal>
         <Reveal show={!!s.problem} gap={12}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{s.problem ? t(errorKey(s.problem)) : ""}</p></Reveal>
       </div>
     </Modal>

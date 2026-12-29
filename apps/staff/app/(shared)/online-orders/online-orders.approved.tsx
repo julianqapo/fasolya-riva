@@ -150,7 +150,7 @@ export function CancelOrderWindow({ t, language, s, touch }: P & { touch: boolea
   const c = a.cancelling;
   const shown = useLast(c);
   return (
-    <Modal help={null} open={!!c} onClose={a.closeCancel} tone="danger" icon={Ban} closeLabel={t("close")} origin={c?.from}
+    <Modal frozen={a.frozen} help={null} open={!!c} onClose={a.closeCancel} tone="danger" icon={Ban} closeLabel={t("close")} origin={c?.from}
       title={shown ? t("approved.cancel_title", { n: formatNumber(shown.order.idBill, language) }) : ""} context={t("title")}
       footer={<Button variant="danger" touch={touch} loading={a.busy} data-help="order-cancel-save" onClick={() => void a.cancel()}>{t("approved.cancel")}</Button>}>
       <div className={styles.form}>

@@ -27,7 +27,7 @@ test("only the business location, the shop PC's approval, stopping a switch to i
   const ok = [...all.matchAll(/viewOnlyOk (?:loading=\{s\.busy\} )?data-help="([^"]+)"/g)].map((m) => m[1]).sort();
   // link-copy changes nothing: it copies the customers' link, which a hybrid owner on the cloud address needs too (owner, 2026-12-06)
   assert.deepEqual(ok, ["city-change", "link-copy", "link-search", "locate", "location-change", "location-save", "pay-change", "pay-online", "pay-save", "pay-setup", "pay-test", "pc-approve", "pc-approve-confirm", "pc-back", "pc-back-confirm",
-    "pc-cancel-move", "pc-download", "pc-move", "pc-move-confirm", "pc-reject", "pos-reset", "pos-reset-save"]);
+    "pc-cancel-move", "pc-download", "pc-move", "pc-move-confirm", "pc-reject", "pc-retry", "pos-reset", "pos-reset-save"]);
 });
 
 test("a page's own plain buttons that write read the view-only screen", () => {

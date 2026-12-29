@@ -51,7 +51,7 @@ export function usePhotos(t: T, idProduct: number | null, productName: string) {
     setProblem(null); setAdding({ idProduct, productName, from, file: null, preview: null, size: null, edit: NO_EDIT });
   }, [idProduct, productName]);
   const pickFile = useCallback(async (file: File | null) => {
-    if (!file) return;
+    if (!file || busyRef.current) return;
     const seq = ++pickSeq.current;
     setProblem(null);
     try {

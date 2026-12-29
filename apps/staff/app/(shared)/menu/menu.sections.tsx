@@ -255,9 +255,10 @@ function PhotoStrip({ t, s, touch = false }: Pick<P, "t" | "s"> & { touch?: bool
 export function AddPhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const ph = s.photos;
   const a = ph.adding;
+  const shown = useLast(a);
   return (
     <Modal help={null} open={a !== null} onClose={ph.closeAdd} icon={ImagePlus} closeLabel={t("close")} origin={a?.from} context={t("title")}
-      title={t("photo.add_title", { name: s.shown ? isolate(s.name(s.shown.name)) : "" })} wide
+      title={t("photo.add_title", { name: shown ? isolate(shown.productName) : "" })} wide
       footer={<div className={styles.actions}><Button variant="primary" touch={touch} loading={ph.busy} disabled={!a?.file}
         data-help="photo-save" onClick={() => void ph.saveAdd()}>{t("photo.save")}</Button></div>}>
       <div className={styles.form}>
@@ -286,7 +287,7 @@ export function PhotoWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   const shown = useLast(v);
   return (
     <Modal help={null} open={v !== null} onClose={ph.closeView} icon={ImagePlus} closeLabel={t("close")} origin={v?.from} context={t("title")}
-      title={t("photo.title", { name: s.shown ? isolate(s.name(s.shown.name)) : "" })}
+      title={t("photo.title", { name: shown ? isolate(shown.productName) : "" })}
       footer={<div className={styles.actions}><Button variant="danger" touch={touch} loading={ph.busy} data-help="photo-remove"
         onClick={() => void ph.remove()}><Icon icon={Trash2} />{t("photo.remove")}</Button></div>}>
       <div className={styles.form}>
@@ -508,7 +509,7 @@ export function NotesWindow({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
     <Modal help={null} open={s.notesOpen} onClose={s.closeNotes} title={t("notes.title")} icon={MessageSquareText}
       context={t("title")} closeLabel={t("close")} origin={s.notesFrom}>
       <div className={styles.form}>
-        {s.notes === null ? (s.noteError ? null : <Skeleton height={40} radius={10} />)
+        {s.notes === null ? (s.noteError ? (retryHelps(s.noteError) && <div><Button touch={touch} data-help="obvious" onClick={s.retryNotes}>{t("retry")}</Button></div>) : <Skeleton height={40} radius={10} />)
           : s.notes.length === 0 ? <p className={styles.hint}>{t("notes.empty")}</p> : (
           <div className={styles.noteChips}>
             {s.notes.map((n) => (

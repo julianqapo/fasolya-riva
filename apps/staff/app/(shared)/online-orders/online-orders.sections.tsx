@@ -16,7 +16,7 @@ import { Modal, useLast } from "@fasolya/ui/components/Modal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { TileStrip } from "@fasolya/ui/components/TileStrip";
 import { AnimatedNumber } from "@fasolya/ui/components/AnimatedNumber";
-import { formatMoney, formatNumber, isolate, type Language } from "@fasolya/ui/i18n";
+import { formatMoney, formatNumber, formatQuantity, isolate, type Language } from "@fasolya/ui/i18n";
 import type { OrderType, WaitingOrder } from "@fasolya/services/online-orders";
 import { pickText } from "@fasolya/services/text";
 import { errorKey, type OnlineOrdersState } from "./online-orders.logic.ts";
@@ -59,7 +59,7 @@ export function ConflictCards({ t, language, s, touch }: P) {
               <div className={styles.conflictText}>
                 <b>{t("conflict.not_on_bill")}</b>
                 <span>{t("conflict.call")}</span>
-                <span>{t("conflict.dish", { n: formatNumber(c.quantity, language), dish: isolate(dish) })}{bill} · {place}</span>
+                <span>{t("conflict.dish", { n: formatQuantity(c.quantity, language), dish: isolate(dish) })}{bill} · {place}</span>
               </div>
               {c.idBill !== null && (
                 <div className={styles.conflictActions}>
@@ -160,7 +160,7 @@ export function OrderDetail({ t, language, s, touch, o, back }: P & { o: Waiting
               <button type="button" className={styles.dish} aria-pressed={on} data-help="line"
                 aria-label={t(on ? "untick" : "tick", { item: pickText(l.product, language) })} onClick={() => s.toggleLine(o.orderGroup, l.id)}>
                 <span className={styles.box}>{on && <Icon icon={Check} size={14} />}</span>
-                <span className={`numeric ${styles.qty}`}>{formatNumber(l.quantity, language)}</span>
+                <span className={`numeric ${styles.qty}`}>{formatQuantity(l.quantity, language)}</span>
                 <span className={styles.rowText}><span>{isolate(pickText(l.product, language))}</span>
                   {l.note && <span className={styles.subCell}>{isolate(l.note)}</span>}</span>
                 <span className={`numeric ${styles.amount}`}>{m(l.priceShown * l.quantity)}</span>
@@ -180,7 +180,7 @@ export function OrderDetail({ t, language, s, touch, o, back }: P & { o: Waiting
       <div className={styles.tot}><div className={styles.big}><span>{t("total")}</span><span className="numeric"><AnimatedNumber value={s.totalOf(o)} format={m} /></span></div></div>
       <div className={styles.acts}>
         <Button variant="quietDanger" touch={touch} disabled={busy} data-help="reject"
-          onClick={(e) => s.openReject(o.orderGroup, e.currentTarget.getBoundingClientRect())}>{t("reject")}</Button>
+          onClick={(e) => s.openReject(o, e.currentTarget.getBoundingClientRect())}>{t("reject")}</Button>
         <Button variant={ticked === 0 ? "danger" : "primary"} touch={touch} loading={busy} data-help="approve" onClick={() => s.approve(o)}>
           {ticked === 0 ? t("reject_unticked") : ticked < o.lines.length
             ? t("approve_n", { n: formatNumber(ticked, language), of: formatNumber(o.lines.length, language) }) : t("approve")}
@@ -194,14 +194,14 @@ const QUICK = ["quick.closed", "quick.busy", "quick.out", "quick.far"];
 
 /** Rejecting the whole order: the reason the customer will see, typed or picked from the common ones. */
 export function RejectModal({ t, s, touch }: Omit<P, "language">) {
-  const o = s.orders.find((x) => x.orderGroup === s.rejecting?.group) ?? null;
+  const o = s.rejecting?.order ?? null;
   const shown = useLast(o);
   return (
     <Modal help={null} open={s.rejecting !== null} onClose={s.closeReject} title={t("reject.title", { name: nameOf(t, shown?.customerName ?? "") })}
       icon={TriangleAlert} tone="danger" context={t("title")} closeLabel={t("close")} origin={s.rejecting?.from}
       footer={<>
         <Button touch={touch} onClick={s.closeReject} data-help="obvious">{t("cancel")}</Button>
-        <Button variant="danger" touch={touch} loading={s.busy === s.rejecting?.group} disabled={!s.rejectReason.trim()}
+        <Button variant="danger" touch={touch} loading={s.busy === s.rejecting?.order.orderGroup} disabled={!s.rejectReason.trim()}
           data-help="reject-confirm" onClick={s.rejectAll}>{t("reject")}</Button>
       </>}>
       <div className={styles.form}>
@@ -214,7 +214,7 @@ export function RejectModal({ t, s, touch }: Omit<P, "language">) {
         </div>
         <Input label={t("reject.reason")} touch={touch} value={s.rejectReason} maxLength={500}
           onChange={(e) => s.setRejectReason(e.target.value)} />
-        <Reveal show={!!s.problem && s.problem.group === s.rejecting?.group}>
+        <Reveal show={!!s.problem && s.problem.group === s.rejecting?.order.orderGroup}>
           <div className={styles.problem} role="alert"><Icon icon={TriangleAlert} size={18} /><span>{s.problem && t(errorKey(s.problem.code))}</span></div>
         </Reveal>
       </div>

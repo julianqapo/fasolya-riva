@@ -20,7 +20,7 @@ import { useTapKey } from "@fasolya/ui/allowed";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SuppliersState; touch: boolean };
-export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "");
+export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : formatNumber(n, language));
 
 function Failed({ t, text, retry, touch }: { t: T; text: string; retry: () => void; touch: boolean }) {
   return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(text)}</p>

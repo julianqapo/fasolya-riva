@@ -264,7 +264,7 @@ export function Windows({ t, language, s, touch }: P) {
             </div>
             <AmountPad value={s.pay.amount} onChange={(v) => s.setPay("amount", v)} label={t("amount")} currency={c.code}
               eraseLabel={t("erase")} touch={touch} currencyLabel={t("currency")}
-              {...(dwShow.kind === "pay" ? { currencies: s.currencies, currencyId: s.pay.idCurrency, onCurrency: (id: number) => s.setPay("idCurrency", id) } : {})} />
+              {...(dwShow.kind === "pay" ? { currencies: s.currencies, currencyId: c.id, onCurrency: (id: number) => s.setPay("idCurrency", id) } : {})} />
           </div></div>
         )}
       </Modal>

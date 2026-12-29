@@ -18,15 +18,16 @@ import { formatMoney, type Language } from "@fasolya/ui/i18n";
 import type { StockProduct } from "@fasolya/services/suppliers";
 import type { MenuSection } from "@fasolya/services/menu";
 import { pickText } from "@fasolya/services/text";
+import { retryHelps } from "@fasolya/services/errors";
 import { twoReads, UNITS, type Paper } from "./supplier.paper.ts";
 import type { T } from "./supplier.sections.tsx";
 import styles from "./supplier.module.css";
 
 type Props = { t: T; language: Language; touch: boolean; paper: Paper; products: StockProduct[] | null; productsFailed: boolean;
-  retryProducts: () => void; sections: MenuSection[] | null; currency: string };
+  retryProducts: () => void; sections: MenuSection[] | null; sectionsError: string | null; currency: string };
 
 /** The lines of the paper, with the field that adds them. */
-export function PaperLines({ t, language, touch, paper, products, productsFailed, retryProducts, sections, currency }: Props) {
+export function PaperLines({ t, language, touch, paper, products, productsFailed, retryProducts, sections, sectionsError, currency }: Props) {
   const name = (id: number | null) => pickText(products?.find((x) => x.id === id)?.name, language);
   const open = paper.search.trim() !== "" || paper.pending !== null;
   return (
@@ -53,6 +54,9 @@ export function PaperLines({ t, language, touch, paper, products, productsFailed
       </Reveal>
       <Reveal show={productsFailed}>
         <p className={styles.hint}>{t("products_failed")} <Button touch={touch} data-help="obvious" onClick={retryProducts}>{t("retry")}</Button></p>
+      </Reveal>
+      <Reveal show={!!sectionsError && !productsFailed}>
+        <p className={styles.hint} role="alert">{sectionsError ? t(sectionsError) : ""} {retryHelps(sectionsError) && <Button touch={touch} data-help="obvious" onClick={retryProducts}>{t("retry")}</Button>}</p>
       </Reveal>
 
       <div className={styles.paperLines}>
@@ -133,7 +137,7 @@ export function ScanCode({ t, touch, paper, context }: { t: T; touch: boolean; p
       for (const track of stream.getVideoTracks()) void track.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(() => {});
       video.current.srcObject = stream; await video.current.play().catch(() => {});
       const read = await detector().catch(() => null);
-      if (!read) { if (live) setBlocked(true); return; }
+      if (!read) { stream.getTracks().forEach((tr) => tr.stop()); if (live) setBlocked(true); return; }
       const agreed = twoReads();
       const look = async () => {
         const v = video.current;

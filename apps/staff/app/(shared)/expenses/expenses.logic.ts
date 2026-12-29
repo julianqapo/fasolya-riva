@@ -44,6 +44,7 @@ export function useExpenses(t: T) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [sort, setSort] = useState<Sort>({ by: "date", descending: true });   // newest first, its arrow from the first load
   const asked = useRef(0);
+  const moreSeq = useRef(0);
   const hasPage = useRef(false);
   const dataAsked = useRef(0);
   const hasData = useRef(false);
@@ -86,7 +87,7 @@ export function useExpenses(t: T) {
   const loadPage = useCallback(async (quiet = false) => {
     const n = ++asked.current;
     // another sort: its placeholders until its own rows come, never the old list (CLAUDE.md section 9)
-    if (!quiet) { setPageError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
+    if (!quiet) { moreSeq.current++; setPageError(null); setMoreError(null); setLoadingMore(false); setPage(null); hasPage.current = false; }
     const had = page?.rows.length ?? 0;
     try {
       let p = await ask(0);
@@ -104,13 +105,14 @@ export function useExpenses(t: T) {
   const more = useCallback(async () => {
     if (!page || loadingMore || page.rows.length >= page.total) return;
     const n = asked.current;
+    const m = ++moreSeq.current;
     setLoadingMore(true); setMoreError(null);
     try {
       const next = await ask(page.rows.length);
       if (n !== asked.current) return;
       setPage((p) => p && joinPage(p.rows, next));
     } catch (e) { if (n === asked.current) setMoreError(errorKey(errorCode(e))); }
-    finally { if (n === asked.current) setLoadingMore(false); }
+    finally { if (m === moreSeq.current) setLoadingMore(false); }
   }, [page, loadingMore, ask]);
   const load = useCallback(async (quiet = false) => { await Promise.all([loadData(quiet), loadPage(quiet)]); }, [loadData, loadPage]);
   const shown = useMemo(() => page?.rows ?? [], [page]);
@@ -162,16 +164,16 @@ export function useExpenses(t: T) {
   const saveExpense = useCallback(async () => {
     if (!form.idType) return setProblem("KIND_REQUIRED");
     const a = checkedAmount();
-    if (typeof a === "string") return setProblem(a);
+    if (typeof a === "string" || !currency) return setProblem(typeof a === "string" ? a : "AMOUNT_REQUIRED");
     if (!form.recipient.trim()) return setProblem("RECEIVER_REQUIRED");
-    await run(() => db.expenses.addExpense(keyFor("expense"), { idType: form.idType, amount: a, idCurrency: form.idCurrency, method: form.method,
+    await run(() => db.expenses.addExpense(keyFor("expense"), { idType: form.idType, amount: a, idCurrency: currency.id, method: form.method,
       recipient: form.recipient, note: form.note || null }), t("toast.expense"), "expense");
-  }, [form, run, db, t]);   // checkedAmount() reads the same form and currency
+  }, [form, currency, run, db, t]);
   const saveCash = useCallback(async () => {
     const a = checkedAmount();
-    if (typeof a === "string") return setProblem(a);
-    await run(() => db.expenses.moveCash(keyFor("cash"), form.way === "in" ? a : -a, form.idCurrency, form.way === "tips", form.note || null, form.way === "tips" ? form.method : "cash"), t(`toast.cash_${form.way}`), "cash");
-  }, [form, run, db, t]);
+    if (typeof a === "string" || !currency) return setProblem(typeof a === "string" ? a : "AMOUNT_REQUIRED");
+    await run(() => db.expenses.moveCash(keyFor("cash"), form.way === "in" ? a : -a, currency.id, form.way === "tips", form.note || null, form.way === "tips" ? form.method : "cash"), t(`toast.cash_${form.way}`), "cash");
+  }, [form, currency, run, db, t]);
   const cancel = useCallback(async () => {
     if (win?.kind === "cancel_expense") {
       const id = win.expense.id, what = `cancel-expense:${id}`;
@@ -202,7 +204,10 @@ export function useExpenses(t: T) {
     tableLoading: page === null && pageError === null, pageError, retryPage: () => void loadPage(), shown, month: page?.month ?? null,
     sort, setSort, paging: { loaded: shown.length, total: page?.total ?? 0, loadingMore, onMore: () => void more(), failed: moreError ? t(moreError) : null },
     part, setPart,
-    win, origin, open, close, kindsFromExpense, backToExpense, busy, problem, frozen,
+    win, origin, open, close, kindsFromExpense, backToExpense, busy, problem,
+    frozen: frozen && (win?.kind === "types" ? keys.current.frozen((k) => k === "kind")
+      : win?.kind === "expense" ? keys.current.frozen((k) => k === "expense")
+      : win?.kind === "cash" ? keys.current.frozen((k) => k === "cash") : true),
     form, setForm: <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => {
       setForm((f) => ({ ...f, [k]: v, ...(k === "idCurrency" ? { amount: "" } : {}), ...(k === "way" && v !== "tips" ? { method: "cash" as PaymentMethod } : {}) })); setProblem(null);
     },

@@ -29,7 +29,7 @@ import styles from "./supplier.module.css";
 
 export type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: SupplierState; touch: boolean };
-export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : "");
+export const money = (n: number, c: Currency | null, language: Language) => (c ? formatMoney(n, c.code, language) : formatNumber(n, language));
 // a moment in the business's own time zone (zone.ts), wherever the device is
 export const day = (d: Date, language: Language) => formatDateTime(d, language, businessZone(), { day: "numeric", month: "short", year: "numeric" });
 // a day ("YYYY-MM-DD", a due day) as it is written: read at noon UTC, so no time zone moves it to the day before or after
@@ -194,7 +194,7 @@ export function InvoiceList({ t, language, s, rtl, chosen = true }: Omit<P, "tou
 export function SupplierGone({ t, s, touch }: Pick<P, "t" | "s" | "touch">) {
   return (
     <div className={styles.empty} role="alert"><Icon icon={Truck} /><p>{t(s.supplierError ?? "error.UNKNOWN")}</p>
-      {s.supplierError && retryHelps(s.supplierError) && <Button touch={touch} data-help="obvious" onClick={s.retrySupplier}>{t("retry")}</Button>}
+      {s.supplierError && s.supplierError !== "error.NOT_FOUND" && retryHelps(s.supplierError) && <Button touch={touch} data-help="obvious" onClick={s.retrySupplier}>{t("retry")}</Button>}
       <Button touch={touch} data-help="obvious" onClick={s.backToSuppliers}>{t("to_suppliers")}</Button></div>
   );
 }

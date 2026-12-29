@@ -87,7 +87,7 @@ export function useStaff(t: T) {
       try {
         await withTimeout(db.staff.update(p, { username: p.username, password: null, isActive: p.isActive, removed: true }));
         toast(t("toast.removed", { name: p.username })); setPicked(null); finishClose(); await load(true);
-      } catch (e) { setProblem(errorCode(e)); } finally { setBusyNow(false); }
+      } catch (e) { const c = errorCode(e); setProblem(c); if (c === "NOT_FOUND") void load(true); } finally { setBusyNow(false); }
       return;
     }
     if (win?.kind !== "person") return;
@@ -103,7 +103,7 @@ export function useStaff(t: T) {
       toast(t(removed ? "toast.removed" : p ? "toast.saved" : "toast.added", { name: username }));
       if (removed) setPicked(null);
       finishClose(); await load(true);
-    } catch (e) { setProblem(errorCode(e)); } finally { setBusyNow(false); }
+    } catch (e) { const c = errorCode(e); setProblem(c); if (c === "NOT_FOUND") void load(true); } finally { setBusyNow(false); }
   }, [win, form, db, toast, t, finishClose, load, setBusyNow]);
 
   // a switch in the detail column is saved at once ("it works at once"); one at a time, so a double tap is one change.
@@ -112,7 +112,7 @@ export function useStaff(t: T) {
     if (savingRef.current) return;
     savingRef.current = which; setSaving(which);
     try { await withTimeout(work()); toast(message); }
-    catch (e) { toast(t(errorKey(errorCode(e)))); }
+    catch (e) { toast(t(errorKey(errorCode(e))), "danger"); }
     finally { await load(true); savingRef.current = null; setSaving(null); }
   }, [toast, t, load]);
   const setActive = useCallback((p: StaffMember, on: boolean) => void flip("active",

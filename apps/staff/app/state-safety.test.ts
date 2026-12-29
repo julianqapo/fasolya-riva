@@ -21,9 +21,9 @@ test("every Staff modal close handler guards against closing while busy", () => 
     ["(shared)/menu/menu.logic.ts", /const closeProduct = useCallback\(\(\) => \{ if \(busyRef\.current\) return;/],
     ["(shared)/menu/menu.photos.ts", /closeAdd: \(\) => \{ if \(!busyRef\.current\)/],
     ["(shared)/online-orders/online-orders.logic.ts", /const closeReject = useCallback\(\(\) => \{ if \(!busyRef\.current\)/],
-    ["(shared)/online-orders/online-orders.approved.ts", /closeCancel: \(\) => \{ if \(!busyRef\.current\) setCancelling\(null\); \}/],
+    ["(shared)/online-orders/online-orders.approved.ts", /closeCancel: \(\) => \{ if \(!busyRef\.current\) \{ keys\.current\.cancel\(\); setFrozen\(false\); setCancelling\(null\); \} \}/],
     ["(shared)/printers/printers.logic.ts", /closeName: \(\) => \{ if \(!busyRef\.current\) setNaming\(null\); \}/],
-    ["(shared)/settings/settings.logic.ts", /const close = useCallback\(\(\) => \{ if \(!busyRef\.current\) setWin\(null\); \}/],
+    ["(shared)/settings/settings.logic.ts", /const close = useCallback\(\(\) => \{ if \(!busyRef\.current\) \{ locateSeq\.current\+\+; setWin\(null\); \} \}, \[\]\);/],
     ["(shared)/staff/staff.logic.ts", /const close = useCallback\(\(\) => \{ if \(!busyRef\.current\) finishClose\(\); \}/],
     ["(shared)/suppliers/suppliers.logic.ts", /const close = useCallback\(\(\) => \{ if \(busyRef\.current\) return;/],
     ["(shared)/suppliers/supplier/supplier.logic.ts", /const close = useCallback\(\(\) => \{ if \(busyRef\.current\) return;/],
@@ -75,8 +75,8 @@ test("specific Staff race fixes remain intact", () => {
   assert.match(settings, /if \(await run((?!Biz)[\s\S]*?)db\.settings\.closeBusiness\(\)[\s\S]*?void readSession\(\)/);
   // History QR scan keeps scanned bill picked across load()
   assert.match(read("(shared)/history/history.logic.ts"), /setPicked\(bill\)/);
-  // Online orders Approved tab watches bills and reloads on return
-  assert.match(read("(shared)/online-orders/online-orders.approved.ts"), /db\.bills\.watch\(\(\) => \{ void loadRef\.current\(true\); \}\)/);
+  // Online orders Approved tab watches approved orders and reloads on return
+  assert.match(read("(shared)/online-orders/online-orders.approved.ts"), /db\.onlineOrders\.watchApproved\(\(\) => \{ void loadRef\.current\(true\); \}\)/);
   assert.match(read("(shared)/online-orders/online-orders.logic.ts"), /if \(view === "approved"\) approvedPart\.reload\(\)/);
   // Shop PC move wraps localStorage and resets told on new move
   assert.match(read("shop-pc-move.tsx"), /localStorage\.removeItem\(EMERGENCY_LINK\)/);

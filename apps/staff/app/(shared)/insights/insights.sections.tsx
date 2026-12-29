@@ -23,9 +23,13 @@ import styles from "./insights.module.css";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 export type P = { t: T; language: Language; s: InsightsState; touch: boolean };
 
+const oneDecimal = (v: number, language: Language) => {
+  const r = Math.round(v * 10) / 10;
+  return formatNumber(r, language, Number.isInteger(r) ? 0 : 1);
+};
 const money = (n: number, s: InsightsState, language: Language) => (s.currency ? formatMoney(n, s.currency, language) : formatNumber(n, language));
 const qty = (n: number | null, unit: string, t: T, language: Language) =>
-  (n === null ? t("none") : t("qty", { n: formatNumber(Math.round(n * 10) / 10, language), unit: t(`unit.${unit}`) }));
+  (n === null ? t("none") : t("qty", { n: oneDecimal(n, language), unit: t(`unit.${unit}`) }));
 const pct = (n: number, language: Language) => formatPercent(n, language);
 const day = (iso: string, language: Language) => formatDateTime(new Date(`${iso.slice(0, 10)}T00:00:00Z`), language, "UTC", { day: "numeric", month: "short" });
 
@@ -123,7 +127,7 @@ export function Cards({ t, language, s }: P) {
     const best = [...b.cells].sort((a, c) => c.bills / (b.weekdays[c.weekday] || 1) - a.bills / (b.weekdays[a.weekday] || 1))[0];
     return <div className={styles.cards}>
       <Card index={0} icon={Clock} title={t("card.busiest")} value={best ? `${t(`weekday.${best.weekday}`)} ${hourLabel(best.hour, language)}` : t("none")}
-        lines={best ? [[t("card.busiest.line"), formatNumber(Math.round((best.bills / (b.weekdays[best.weekday] || 1)) * 10) / 10, language)]] : []} />
+        lines={best ? [[t("card.busiest.line"), oneDecimal(best.bills / (b.weekdays[best.weekday] || 1), language)]] : []} />
       <Card index={1} icon={Wallet} title={t("col.sales")} value={money(b.sales, s, language)} lines={[[t("card.bills"), n(b.bills)]]} />
     </div>;
   }
@@ -273,7 +277,7 @@ export function BusyGrid({ t, language, s, touch = false }: Omit<P, "touch"> & {
         <span className={styles.weekday} role="rowheader">{t(`weekday.${w}`)}</span>
         {span.map((h) => { const v = avg(w, h); return (
           <span key={h} role="cell" className={styles.cell} style={{ opacity: v ? 0.18 + 0.82 * (v / top) : 1 }} data-empty={v ? undefined : ""}
-            title={t("busy.cell", { day: t(`weekday.${w}`), hour: hourLabel(h, language), n: formatNumber(Math.round(v * 10) / 10, language) })} />); })}
+            title={t("busy.cell", { day: t(`weekday.${w}`), hour: hourLabel(h, language), n: oneDecimal(v, language) })} />); })}
       </div>)}
     </div>
   );

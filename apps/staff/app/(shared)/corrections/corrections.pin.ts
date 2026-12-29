@@ -3,7 +3,7 @@
 // one read and saved on, whatever the list behind it shows by then (ONE RECORD, ITS OWN ANSWER, CLAUDE.md section 9).
 
 import { coverIn, toBase, type BillDetail, type BillMoney } from "@fasolya/services/bills";
-import { parseAmount, roundMoney } from "@fasolya/ui/i18n";
+import { checkAmount, parseAmount, roundMoney } from "@fasolya/ui/i18n";
 
 /** The bill to read and save on: the open window's own bill, else the one the page shows (the one tapped, or the first). */
 export const billShown = (win: object | null, onPage: number | null): number | null =>
@@ -26,6 +26,13 @@ export const activeChangeOf = <T extends Pick<BillMoney, "isChange" | "isReversa
 
 /** Parses an optional change-back input: blank or zero → 0, positive valid amount → number, negative/invalid → null. */
 export const parseChangeAmount = (text: string): number | null => (!text.trim() ? 0 : parseAmount(text));
+
+/** Checks an optional change-back input and preserves specific error codes (AMOUNT_DECIMALS, NUMBER_TOO_BIG, NEGATIVE_VALUE). */
+export const checkChangeAmount = (text: string): { ok: true; value: number } | { ok: false; code: string } => {
+  if (!text.trim()) return { ok: true, value: 0 };
+  const r = checkAmount(text);
+  return r.ok ? r : { ok: false, code: r.code === "EMPTY" || r.code === "INVALID" ? "INVALID_VALUE" : r.code };
+};
 
 /** WRONG RATE CORRECTION RULE: a payment can be revalued at today's rate when it is in a foreign currency, OR when any
  *  active change row linked to it (id_payment_transaction) is in a foreign currency (matching correct_transaction.sql). */
