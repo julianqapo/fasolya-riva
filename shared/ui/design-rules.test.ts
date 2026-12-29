@@ -11,7 +11,7 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
 const styles = globSync(["apps/*/app/**/*.css", "apps/*/*.css", "shared/ui/**/*.css"])
-  .filter((f) => !f.includes("node_modules") && !f.includes("/.next/"));
+  .filter((f) => !f.includes("node_modules") && !f.includes("/.next/") && !f.includes("/build/"));
 
 /** Each declaration of a style file with its line, comments removed (a comment may name a rule's bad example). */
 function declarations(file: string): { line: number; prop: string; value: string }[] {
