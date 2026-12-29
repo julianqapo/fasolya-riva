@@ -62,7 +62,7 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
     if (req.method !== "POST") return reply(405, { code: "INVALID_VALUE" });
     if (Number(req.headers.get("content-length") ?? 0) > 4096) return reply(413, { code: "INVALID_VALUE" });
     const authorization = req.headers.get("authorization");
-    if (!authorization) return reply(401, { code: "NO_PERMISSION" });
+    if (!authorization) return reply(401, { code: "LOGIN_AGAIN" });
     // read only up to the limit: a request sent in pieces names no size (customer-api/api.ts: readText)
     const text = await readText(req.body, 4096).catch(() => "");
     if (text === null) return reply(413, { code: "INVALID_VALUE" });
@@ -76,9 +76,18 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
       const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: "POST",
         headers: { apikey: anon, authorization, "content-type": "application/json" }, body: JSON.stringify(args) });
       if (r.ok) return { ok: true, body: await r.json() as T };
-      let code = "NO_PERMISSION";
-      try { code = (JSON.parse((await r.json() as { details?: string }).details ?? "{}") as { code?: string }).code ?? code; } catch { /* keep */ }
-      return { ok: false, status: r.status === 401 ? 401 : r.status === 403 ? 403 : 400, code };
+      let body: { details?: string; code?: string } | null = null;
+      try { body = await r.json() as { details?: string; code?: string }; } catch { /* not JSON */ }
+      let code: string | null = null;
+      try { code = (JSON.parse(body?.details ?? "{}") as { code?: string }).code ?? null; } catch { /* not JSON */ }
+      if (!code) {
+        if (r.status === 401 || body?.code === "PGRST301" || body?.code === "PGRST303") code = "LOGIN_AGAIN";
+        else if (body?.code === "57014" || r.status === 504) code = "TIMEOUT";
+        else if (r.status >= 500) code = "UNKNOWN";
+        else if (r.status === 403) code = "NO_PERMISSION";
+        else code = "UNKNOWN";
+      }
+      return { ok: false, status: r.status === 401 ? 401 : r.status === 403 ? 403 : r.status >= 500 ? 502 : 400, code };
     };
 
     if (ask.action === "start" || ask.action === "start_debt" || ask.action === "confirm") {
@@ -123,7 +132,8 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
           // next tap said it was already started
           if (typeof z === "string") {
             const after = taken(await tryNow());
-            return after ? reply(409, { code: after }) : reply(502, { code: "GATEWAY_UNREACHABLE" });
+            if (after) return reply(409, { code: after });
+            return reply(z === "refused" ? 503 : 502, { code: z === "refused" ? "PAYMENTS_UNAVAILABLE" : "GATEWAY_UNREACHABLE" });
           }
           // a try over a minute old without its page no longer holds the bill (0317): someone else at the table may be paying
           // the same money, so it gets no page, and the customer's next tap is a new try
@@ -177,7 +187,7 @@ export function paymentGateway({ db, url, anon, live, testPayments }: Project): 
     try {
       // the caller's own login, checked by the database: only the business's owner, with their email login (0310: at any time)
       const who = await asCaller<Owner>("payment_gateway_owner", { p_provider: ask.provider });
-      if (!who.ok) return reply(who.status === 401 ? 401 : 403, { code: who.code });
+      if (!who.ok) return reply(who.status, { code: who.code });
       const owner = who.body;
       idBusiness = owner.id_business;
 

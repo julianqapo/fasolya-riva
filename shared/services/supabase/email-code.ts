@@ -58,9 +58,11 @@ export async function verifyEmailCode(client: SupabaseClient, email: string, cod
   sent.set(client, now);
   const { data, error } = await withTimeout(client.auth.verifyOtp({ email: address, token, type: "email" }));
   if (error) {
-    if (!isAuthRetryableFetchError(error)) sent.set(client, before === now ? "" : before ?? "");   // refused: this code gave no login; an earlier one still did
+    if (isAuthRetryableFetchError(error)) throw toDbError(error);
+    sent.set(client, before === now ? "" : before ?? "");   // refused: this code gave no login; an earlier one still did
     if (error.status === 429) throw new DbError("LOGIN_BLOCKED", error.message);
-    if (/expired|invalid|token/i.test(error.message)) throw new DbError("WRONG_CODE", error.message);
+    if (error.code === "otp_expired" || /\b(otp|token)\b.*(expired|invalid)|(expired|invalid).*\b(otp|token)\b/i.test(error.message))
+      throw new DbError("WRONG_CODE", error.message);
     throw toDbError(error);
   }
   return data.session;

@@ -48,11 +48,11 @@ export function Chips({ t, s, near = true }: { t: T; s: PlacesState; near?: bool
 
 export function PlaceList({ t, lang, s }: { t: T; lang: Language; s: PlacesState }) {
   // nothing shown yet: loading, failed or none, each centred in the page's body as on every page
-  if (!s.list.length) return s.error ? <PageFailure text={t(s.error)} onRetry={s.retry} t={t} />
+  if (!s.list.length) return s.error ? <PageFailure text={t(s.error)} code={s.error} onRetry={s.retry} t={t} />
     : s.loading ? <Loading t={t} /> : <Empty icon={Search} title={t("none.title")} line={t("none.line")} />;
   return (
     <div className={ui.stack}>
-      <Reveal show={!!s.error}>{s.error && <Failure text={t(s.error)} onRetry={s.retry} t={t} />}</Reveal>
+      <Reveal show={!!s.error}>{s.error && <Failure text={t(s.error)} code={s.error} onRetry={s.retry} t={t} />}</Reveal>
       {s.list.length > 0 && <h2 className={ui.area}>{t(s.near ? "nearest" : "all_places")}</h2>}
       <div className={`${ui.list} ${ui.cards}`}>
       <div className={styles.list}>
@@ -69,7 +69,7 @@ export function PlaceList({ t, lang, s }: { t: T; lang: Language; s: PlacesState
         ))}
       </div>
       <Reveal show={s.loading}><p className={ui.note}>{t("loading")}</p></Reveal>
-      <Reveal show={!!s.moreError}>{s.moreError && <Failure text={t(s.moreError)} onRetry={s.more} t={t} />}</Reveal>
+      <Reveal show={!!s.moreError}>{s.moreError && <Failure text={t(s.moreError)} code={s.moreError} onRetry={s.more} t={t} />}</Reveal>
       {/* the next 30 load when the end of the list comes into view; once they failed, only Try again asks for them */}
       {s.hasMore && !s.moreError && <MoreWhenSeen onSeen={s.more} />}
       </div>

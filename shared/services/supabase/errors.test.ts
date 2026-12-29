@@ -13,8 +13,15 @@ test("fn_raise's code and optional row detail are read from the error's detail",
 test("a code of ours with no detail is kept; a database's or a library's own code is not one of ours", () => {
   assert.equal(toDbError({ code: "CLOUD_UNREACHABLE", message: "the cloud cannot be reached from the shop PC" }).code, "CLOUD_UNREACHABLE", "before: Something went wrong");
   assert.equal(toDbError({ code: "EMERGENCY_CLOSED", message: "x" }).code, "EMERGENCY_CLOSED");
-  for (const code of ["P0001", "42501", "PGRST116", "otp_disabled"]) assert.equal(toDbError({ code, message: "x" }).code, "UNKNOWN", code);
+  for (const code of ["P0001", "42501", "PGRST204", "otp_disabled"]) assert.equal(toDbError({ code, message: "x" }).code, "UNKNOWN", code);
+  assert.equal(toDbError({ code: "PGRST116", message: "0 rows" }).code, "NOT_FOUND");
+  for (const e of [{ code: "PGRST301", message: "JWT expired" }, { code: "PGRST303", message: "JWT expired" }, { name: "AuthSessionMissingError", message: "missing" }])
+    assert.equal(toDbError(e).code, "LOGIN_AGAIN", JSON.stringify(e));
   assert.equal(toDbError({ name: "AuthRetryableFetchError", message: "{}" }).code, "OFFLINE", "the email login while the server cannot be reached");
+  assert.equal(toDbError({ name: "AuthRetryableFetchError", status: 0, message: "{}" }).code, "OFFLINE");
+  assert.equal(toDbError({ name: "AuthRetryableFetchError", status: 502, message: '{"code":"CLOUD_UNREACHABLE","message":"down"}' }).code, "CLOUD_UNREACHABLE");
+  assert.equal(toDbError({ name: "AuthRetryableFetchError", status: 500, message: "Internal Server Error" }).code, "UNKNOWN");
+  assert.equal(toDbError({ name: "AuthRetryableFetchError", status: 504, message: "Gateway Timeout" }).code, "TIMEOUT");
 });
 test("a call the database stopped for running too long is TIMEOUT, never Something went wrong", () => {
   assert.equal(toDbError({ code: "57014", message: "canceling statement due to statement timeout" }).code, "TIMEOUT", "before: UNKNOWN");

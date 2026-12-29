@@ -93,10 +93,10 @@ test("push: a tablet's sign-up goes to the cloud for the staff member this PC ch
   assert.equal(await codeOf(await rpc("save_push_subscription", { ...sub, p_app: "customer" }, waiter)), "INVALID_VALUE", "the staff app only");
   assert.equal(await codeOf(await rpc("save_push_subscription", sub, adam)), "NO_PERMISSION", "this PC serves Riva only");
   assert.equal((await rpc("save_push_subscription", sub, "not-a-login")).status, 401, "no login");
-  // switched off since logging in: the login still verifies, the database says no
+  // switched off since logging in: the login still verifies, the database says log in again
   await admin.query("UPDATE public.staff SET is_active = false WHERE id_business = 1 AND id = 1000");
   try {
-    assert.equal(await codeOf(await rpc("save_push_subscription", sub, waiter)), "NO_PERMISSION", "a switched-off staff member");
+    assert.equal(await codeOf(await rpc("save_push_subscription", sub, waiter)), "LOGIN_AGAIN", "a switched-off staff member");
   } finally { await admin.query("UPDATE public.staff SET is_active = true WHERE id_business = 1 AND id = 1000"); }
   assert.deepEqual(calls, [], "nothing reached the cloud");
   cloudState.down = true;

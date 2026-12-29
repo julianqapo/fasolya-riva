@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { dateLocale, formatPercent, formatUnitCost, createTranslator, applyLanguage, parseAmount, parseQuantity, parseRate, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatQuantity, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
+import { dateLocale, formatPercent, formatUnitCost, createTranslator, applyLanguage, checkAmount, checkQuantity, parseAmount, parseQuantity, parseRate, amountText, groupAmount, ungroupAmount, formatMoney, roundMoney, formatNumber, formatQuantity, formatDateTime, isolate, LANGUAGES, DEFAULT_LANGUAGE } from "./i18n.ts";
 
 test("Arabic is the default; ar, syr and ku are right to left, en left to right", () => {
   assert.equal(DEFAULT_LANGUAGE, "ar");
@@ -109,6 +109,19 @@ test("an amount is read as people type it, in any language's digits, as a plain 
   assert.equal(parseAmount("abc"), null);
   assert.equal(parseAmount(""), null);
   assert.equal(parseAmount("1.2.3"), null);
+  assert.deepEqual(checkAmount(""), { ok: false, code: "EMPTY" });
+  assert.deepEqual(checkAmount("-50"), { ok: false, code: "NEGATIVE_VALUE" });
+  assert.deepEqual(checkAmount("15000.1234"), { ok: false, code: "AMOUNT_DECIMALS" });
+  assert.deepEqual(checkAmount("1000000000000001"), { ok: false, code: "NUMBER_TOO_BIG" });
+  assert.deepEqual(checkAmount("abc"), { ok: false, code: "INVALID" });
+  assert.deepEqual(checkAmount("15,000.5"), { ok: true, value: 15000.5 });
+  assert.deepEqual(checkQuantity(""), { ok: false, code: "EMPTY" });
+  assert.deepEqual(checkQuantity("-2"), { ok: false, code: "NEGATIVE_VALUE" });
+  assert.deepEqual(checkQuantity("0"), { ok: false, code: "NEGATIVE_VALUE" });
+  assert.deepEqual(checkQuantity("1.0005"), { ok: false, code: "QUANTITY_DECIMALS" });
+  assert.deepEqual(checkQuantity("100000000000"), { ok: false, code: "NUMBER_TOO_BIG" });
+  assert.deepEqual(checkQuantity("1,5"), { ok: false, code: "INVALID" });
+  assert.deepEqual(checkQuantity("1.005"), { ok: true, value: 1.005 });
   assert.equal(amountText(2.5), "2.5");
   assert.equal(amountText(15000), "15000");
   assert.equal(amountText(0.1 + 0.2), "0.3");

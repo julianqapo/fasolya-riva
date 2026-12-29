@@ -6,7 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OnlineOrdersDb, OrderType, WaitingOrder } from "../online-orders.ts";
 import type { LocalText } from "../text.ts";
-import { DbError, withTimeout } from "../errors.ts";
+import { DbError, heardNoAnswer, withTimeout } from "../errors.ts";
 import { watchTables } from "./live.ts";
 import { allPages, PAGE } from "./pages.ts";
 import { toDbError } from "./errors.ts";
@@ -33,7 +33,7 @@ export function supabaseOnlineOrders(client: SupabaseClient, onLoginGone: (code:
       r = await withTimeout(fetch(`${shopPc!.base}${path}`, { method: body ? "POST" : "GET",
         headers: { authorization: `Bearer ${await shopPc!.token() ?? ""}`, ...(body ? { "content-type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined }));
-    } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
+    } catch (e) { if (!(e instanceof DbError)) heardNoAnswer(); throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     if (r.status === 401) { onLoginGone("LOGIN_AGAIN"); throw new DbError("LOGIN_AGAIN"); }
     const out = await r.json().catch(() => null) as { details?: string; code?: string } | null;
     if (!r.ok) {

@@ -6,7 +6,7 @@
 // The phone talks to Supabase directly for all of it, like the email code; only the sign-up goes through the cloud.
 import { isAuthRetryableFetchError, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import type { Passkey } from "../customer.ts";
-import { DbError, withTimeout } from "../errors.ts";
+import { DbError, heardNoAnswer, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 import { deviceLogin, leaveDevice } from "./device-login.ts";
 
@@ -76,7 +76,7 @@ export function passkeyError(e: unknown): DbError {
   }
   if (typeof DOMException !== "undefined" && e instanceof DOMException) return new DbError(browserCode(e.name) ?? "PASSKEY_FAILED", e.message);
   const f = e as { code?: string; status?: number; name?: string; message?: string } | null;
-  if (f && (f.name === "AuthRetryableFetchError" || isAuthRetryableFetchError(e))) return new DbError("OFFLINE", f.message);
+  if (f && (f.name === "AuthRetryableFetchError" || isAuthRetryableFetchError(e))) return toDbError({ ...f, name: "AuthRetryableFetchError" });
   switch (f?.code) {
     case "passkey_disabled": return new DbError("PASSKEY_UNAVAILABLE", f.message);
     case "webauthn_credential_not_found": return new DbError("PASSKEY_NOT_FOUND", f.message);
@@ -98,7 +98,7 @@ export async function startPasskeySignUp(client: SupabaseClient, functionsUrl: s
   try {
     res = await withTimeout(fetch(`${functionsUrl}/customer-signup`, { method: "POST",
       headers: { "Content-Type": "application/json", apikey: publishableKey }, body: "{}" }));
-  } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
+  } catch (e) { if (!(e instanceof DbError)) heardNoAnswer(); throw e instanceof DbError ? e : new DbError("OFFLINE"); }
   const body = await res.json().catch(() => null) as { code?: string; access_token?: string; refresh_token?: string } | null;
   if (!res.ok || !body?.access_token || !body.refresh_token)
     throw new DbError(typeof body?.code === "string" ? body.code : "SIGNUP_UNAVAILABLE", `customer-signup ${res.status}`);
@@ -207,8 +207,10 @@ export async function confirmAddEmailCode(client: SupabaseClient, email: string,
   const address = email.trim().toLowerCase();
   const { data, error } = await withTimeout(client.auth.verifyOtp({ email: address, token: code.trim(), type: "email_change" }));
   if (error) {
+    if (isAuthRetryableFetchError(error)) throw toDbError(error);
     if (error.status === 429) throw new DbError("LOGIN_BLOCKED", error.message);
-    if (/expired|invalid|token/i.test(error.message)) throw new DbError("WRONG_CODE", error.message);
+    if (error.code === "otp_expired" || /\b(otp|token)\b.*(expired|invalid)|(expired|invalid).*\b(otp|token)\b/i.test(error.message))
+      throw new DbError("WRONG_CODE", error.message);
     throw toDbError(error);
   }
   // Supabase's "Secure email change" asks the old address too; a Face ID account's stand-in receives nothing, so the

@@ -3,6 +3,7 @@
 // shared Button, large for a main action and in proportion inside a row under a finger. Props in,
 // callbacks out; no data access.
 import { Search, Star, X, TriangleAlert, type LucideIcon } from "lucide-react";
+import { retryHelps } from "@fasolya/services/errors";
 import { Icon } from "@fasolya/ui/components/Icon";
 import type { ComponentProps } from "react";
 import { Button as SharedButton } from "@fasolya/ui/components/Button";
@@ -82,15 +83,15 @@ export function Loading({ t, shape = "rows", count = 4 }: { t: T; shape?: "rows"
 
 /** A page that could not read anything: Empty's centred layout with what happened and Try again. A failure while the
  *  page already shows rows stays the short line over them (Failure), so the rows stay in view. */
-export function PageFailure({ text, onRetry, t }: { text: string; onRetry: () => void; t: T }) {
+export function PageFailure({ text, onRetry, t, code }: { text: string; onRetry: () => void; t: T; code?: string | null }) {
   return <Empty icon={TriangleAlert} title={t("load_failed")} line={text}
-    action={<Button touch variant="primary" onClick={onRetry} data-help="retry">{t("try_again")}</Button>} />;
+    action={retryHelps(code) ? <Button touch variant="primary" onClick={onRetry} data-help="retry">{t("try_again")}</Button> : undefined} />;
 }
 
-/** A failure over rows that are already shown: one line with Try again. */
-export function Failure({ text, onRetry, t }: { text: string; onRetry: () => void; t: T }) {
+/** A failure over rows that are already shown: one line with Try again when retrying can help. */
+export function Failure({ text, onRetry, t, code }: { text: string; onRetry: () => void; t: T; code?: string | null }) {
   return (
     <p className={ui.err} role="alert"><span><Icon icon={TriangleAlert} size={15} /> {text}</span>
-      <Button onClick={onRetry} data-help="retry">{t("try_again")}</Button></p>
+      {retryHelps(code) && <Button onClick={onRetry} data-help="retry">{t("try_again")}</Button>}</p>
   );
 }

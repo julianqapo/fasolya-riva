@@ -11,16 +11,21 @@ test("a request that never answers fails with TIMEOUT; a code is read from its f
   assert.equal(errorCode(new DbError("NO_PERMISSION")), "NO_PERMISSION");
 });
 
-// "Try again" only where it can help (owner, 2026-12-06): a refusal for who the person is answers the same every time.
-test("retryHelps: no Try again for a refusal of the person, Try again for the rest", () => {
-  for (const k of ["error.NO_PERMISSION", "error.STAFF_INACTIVE", "NO_PERMISSION"]) assert.equal(retryHelps(k), false, k);
-  for (const k of ["error.TIMEOUT", "error.OFFLINE", "error.UNKNOWN", null, undefined]) assert.equal(retryHelps(k), true, String(k));
+// "Try again" only where it can help (owner, 2026-12-06): permanent refusals answer the same every time.
+test("retryHelps: no Try again for permanent refusals, Try again for the rest", () => {
+  for (const k of [
+    "error.NO_PERMISSION", "error.STAFF_INACTIVE", "NO_PERMISSION", "error.CUSTOMER_INACTIVE",
+    "error.BUSINESS_CLOSED", "error.SUBSCRIPTION_EXPIRED", "error.SERVER_REPLACED", "error.CLOUD_ONLY",
+    "error.EMERGENCY_CLOSED", "error.EMAIL_LOGIN_NEEDED", "error.BILL_MISSING", "error.SUPPLIER_MISSING",
+  ]) assert.equal(retryHelps(k), false, k);
+  for (const k of ["error.TIMEOUT", "error.OFFLINE", "error.UNKNOWN", "error.DATABASE_AWAY", null, undefined])
+    assert.equal(retryHelps(k), true, String(k));
 });
 test("every staff page's Try again after a failed load asks retryHelps first", () => {
   const bad: string[] = [];
   for (const f of globSync("apps/staff/app/**/*.sections.tsx").concat(globSync("apps/staff/app/**/online-orders.approved.tsx")))
     readFileSync(f, "utf8").split("\n").forEach((l, i) => {
-      if (l.includes('data-help="retry"') && !l.includes("retryHelps(") && !l.includes("ph.retry") && !f.includes("/setup/")) bad.push(`${f}:${i + 1}`);
+      if (l.includes('data-help="retry"') && !l.includes("retryHelps(") && !l.includes("ph.retry")) bad.push(`${f}:${i + 1}`);
     });
   assert.deepEqual(bad, [], "a Try again beside a refusal that cannot change; wrap it in retryHelps(<the error shown>)");
 });

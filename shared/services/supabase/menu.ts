@@ -164,13 +164,17 @@ export function supabaseMenu(client: SupabaseClient, onLoginGone: (code: string)
       try {
         // an upload can take longer than a click (300 KB over the shop's Wi-Fi)
         const up = await withTimeout(client.storage.from("products").upload(row.cloud_path, file, { contentType: "image/webp", upsert: true }), 30_000);
-        if (up.error) throw new DbError("UPLOAD_FAILED", up.error.message);
+        if (up.error) {
+          const err = fail(up.error);
+          throw err.code === "UNKNOWN" ? new DbError("UPLOAD_FAILED", up.error.message) : err;
+        }
         await call("mark_product_image_uploaded", { p_id_product_img: row.id });
       } catch (e) {
         // the row would hold one of the 3 places with no photo behind it: take it away again (best effort; a file that
         // still arrives after a TIMEOUT stays in the bucket unseen, no row points to it)
         await withTimeout(Promise.resolve(client.rpc("delete_product_image", { p_id_product_img: row.id }))).catch(() => undefined);
-        throw e instanceof DbError ? e : new DbError("UPLOAD_FAILED", String(e));
+        const err = e instanceof DbError ? e : fail(e);
+        throw err.code === "UNKNOWN" ? new DbError("UPLOAD_FAILED", String(e)) : err;
       }
     },
     async removePhoto(id) {

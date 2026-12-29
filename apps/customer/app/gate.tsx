@@ -80,7 +80,7 @@ function NotCheckedPage({ tab, error, onRetry }: { tab?: Tab; error: string; onR
   return (
     <CustomerShell t={t} rtl={LANGUAGES[language].dir === "rtl"} layout={layout} help={notCheckedHelp} title={t(`tab.${tab ?? "places"}`)}
       subtitle={t("not_checked.sub")}>
-      <PageFailure text={t(error)} onRetry={onRetry} t={t} />
+      <PageFailure text={t(error)} code={error} onRetry={onRetry} t={t} />
     </CustomerShell>
   );
 }

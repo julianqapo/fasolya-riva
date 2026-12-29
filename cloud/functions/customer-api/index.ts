@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   const tooLarge = () => reply(413, { message: "too large", details: JSON.stringify({ code: "INVALID_VALUE" }) });
   if (Number(req.headers.get("content-length") ?? 0) > MOST_BYTES) return tooLarge();
   const authorization = req.headers.get("authorization");
-  if (!authorization) return reply(401, { message: "no login", details: JSON.stringify({ code: "NO_PERMISSION" }) });
+  if (!authorization) return reply(401, { message: "no login", details: JSON.stringify({ code: "LOGIN_AGAIN" }) });
   // a staff member's POS login or a shop PC's is no customer's: refused before the database is asked, nothing logged (api.ts)
   if (!personLogin(authorization)) return reply(403, { message: "not a customer's login", details: JSON.stringify({ code: "NO_PERMISSION" }) });
 

@@ -4,7 +4,7 @@
 // through the payment-gateway cloud function, which alone touches the secret.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { testPaymentsAllowed, type City, type PaymentGateway, type SettingsDb } from "../settings.ts";
-import { DbError, withTimeout } from "../errors.ts";
+import { DbError, heardNoAnswer, withTimeout } from "../errors.ts";
 import { caller } from "./rpc.ts";
 import { allPages, PAGE } from "./pages.ts";
 
@@ -31,7 +31,7 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
     try {
       res = await withTimeout(fetch(`${functions.url}/payment-gateway`, { method: "POST",
         headers: { "Content-Type": "application/json", apikey: functions.key, Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }), 25_000);
-    } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
+    } catch (e) { if (!(e instanceof DbError)) heardNoAnswer(); throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     const answer = await res.json().catch(() => null) as ({ code?: string } & R) | null;
     if (!res.ok) {
       const code = typeof answer?.code === "string" ? answer.code : res.status >= 500 ? "PAYMENTS_UNAVAILABLE" : "UNKNOWN";

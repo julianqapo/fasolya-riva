@@ -5,28 +5,30 @@
 // address; on the cloud `found` answers null.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FoundPrinter, PaperMm, PrintersDb } from "../printers.ts";
-import { DbError, withTimeout } from "../errors.ts";
+import { DbError, heardNoAnswer, withTimeout } from "../errors.ts";
 import type { LocalText } from "../text.ts";
 import { caller } from "./rpc.ts";
 
 /** The codes the shop PC answers; any other failure is UNKNOWN. */
-const PC_CODES = ["INVALID_VALUE", "PRINTER_NOT_REACHED", "NO_PERMISSION", "CLOUD_UNREACHABLE"];
-const refusal = async (r: Response) => {
-  const code = await r.json().then((x: { code?: string }) => x.code ?? "", () => "");
-  return new DbError(PC_CODES.includes(code) ? code : "UNKNOWN");
-};
+const PC_CODES = ["INVALID_VALUE", "PRINTER_NOT_REACHED", "NO_PERMISSION", "CLOUD_UNREACHABLE",
+  "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED", "SERVER_REPLACED", "STAFF_INACTIVE", "LOGIN_AGAIN"];
 
 /** `shopPc`: the shop PC's address and the login's token, when the app runs on the PC; none on the cloud. */
 export function supabasePrinters(client: SupabaseClient, onLoginGone: (code: string) => void,
   shopPc?: { base: string; token: () => Promise<string | null> }): PrintersDb {
   const { call } = caller(client, onLoginGone);
+  const refusal = async (r: Response) => {
+    const code = await r.json().then((x: { code?: string }) => x.code ?? "", () => "");
+    if (code === "LOGIN_AGAIN" || code === "STAFF_INACTIVE") onLoginGone(code);
+    return new DbError(PC_CODES.includes(code) ? code : "UNKNOWN");
+  };
   // one question to the shop PC, with the staff login; 20 s, since looking through the network takes a few
   const ask = async (pc: NonNullable<typeof shopPc>, path: string, body?: unknown): Promise<Response> => {
     let r: Response;
     try {
       r = await withTimeout(fetch(`${pc.base}/printers/v1/${path}`, { method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined,
         headers: { authorization: `Bearer ${await pc.token() ?? ""}`, ...(body ? { "content-type": "application/json" } : {}) } }), 20_000);
-    } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
+    } catch (e) { if (!(e instanceof DbError)) heardNoAnswer(); throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     if (r.status === 401) { onLoginGone("LOGIN_AGAIN"); throw new DbError("LOGIN_AGAIN"); }
     return r;
   };

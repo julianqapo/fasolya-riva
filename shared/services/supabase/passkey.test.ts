@@ -62,9 +62,10 @@ test("one tap (owner, 2026-12-12): sign in when a passkey is known, else a new a
   assert.equal(passkeyRemembered(), false, "with no storage (Node), nothing is known");
 });
 
-test("no network is OFFLINE, a code we already gave is kept", () => {
+test("no network is OFFLINE, 5xx is not misclassified as OFFLINE, a code we already gave is kept", () => {
   assert.equal(passkeyError(new TypeError("fetch failed")).code, "OFFLINE");
   assert.equal(passkeyError(Object.assign(new Error("x"), { name: "AuthRetryableFetchError" })).code, "OFFLINE");
+  assert.equal(passkeyError(Object.assign(new Error("Internal"), { name: "AuthRetryableFetchError", status: 500 })).code, "UNKNOWN");
   assert.equal(passkeyError(new DbError("LAST_SIGN_IN")).code, "LAST_SIGN_IN");
 });
 

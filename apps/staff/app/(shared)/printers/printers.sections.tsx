@@ -103,7 +103,7 @@ export function Legend({ t, language, s, touch }: P) {
   const n = loadedOf(t, language, s.paging);
   return (
     <div className={styles.legend}>
-      <span role="status">{s.cloud ? t("legend", { n }) : s.looking ? t("looking") : s.lookFailed ? t("look_failed") : t("legend_found", { n })}</span>
+      <span role="status">{s.cloud ? t("legend", { n }) : s.looking ? t("looking") : s.lookFailed ? t(s.lookFailed) : t("legend_found", { n })}</span>
       {!s.cloud && <Button touch={touch} viewOnlyOk data-help="look" disabled={s.looking} onClick={s.look}>{t("look")}</Button>}
       {s.unprinted.length > 0 && <span className={styles.legendWarn}>{t("unprinted", { sections: s.unprinted.map((x) => pickText(x.name, language)).join(", ") })}</span>}
       {/* the business's one switch for every printer (CANCEL TICKET RULE, 0337): shown once the printers are read */}

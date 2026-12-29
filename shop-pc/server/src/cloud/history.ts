@@ -27,9 +27,12 @@ export function createHistoryRelay(deps: { db: Database; cloud: Cloud }) {
       const id = deps.cloud.businessId();
       if (id === null) throw new CloudError("CLOUD_NOT_PAIRED", 502);
       if (id !== claims.id_business) throw new OrderError(403, "NO_PERMISSION", "this shop PC serves another business");
-      const me = await deps.db.asLogin("authenticated", claims, async (q) =>
-        (await q("SELECT public.fn_rls_staff_business_with(ARRAY['view_reports']) AS r", [])).rows[0]?.r);
-      if (Number(me) !== claims.id_business) throw new OrderError(403, "NO_PERMISSION", "you may not view reports");
+      const { active, allowed } = await deps.db.asLogin("authenticated", claims, async (q) => {
+        const row = (await q("SELECT public.fn_rls_staff_business() AS active, public.fn_rls_staff_business_with(ARRAY['view_reports']) AS allowed", [])).rows[0];
+        return { active: Number(row?.active), allowed: Number(row?.allowed) };
+      });
+      if (active !== claims.id_business) throw new OrderError(401, "LOGIN_AGAIN", "log in again");
+      if (allowed !== claims.id_business) throw new OrderError(403, "NO_PERMISSION", "you may not view reports");
       return deps.cloud.rpc("list_bill_guests_server", { p_name: name, p_ids: ids });
     },
   };

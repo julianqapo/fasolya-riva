@@ -23,14 +23,24 @@ Deno.serve(async (req) => {
   try { body = JSON.parse(text); } catch { /* not JSON: refused just below */ }
   const action = readAction(body);
   if (!action) return reply(400, { code: "INVALID_VALUE" });
+  const authorization = req.headers.get("authorization");
+  if (!authorization) return reply(401, { code: "LOGIN_AGAIN" });
   // the caller's own login, checked by the database: only the business's active shop PC gets its name
   const who = await fetch(`${URL_}/rest/v1/rpc/server_dns_name`, { method: "POST",
-    headers: { apikey: ANON, authorization: req.headers.get("authorization") ?? "", "content-type": "application/json" }, body: "{}" });
+    headers: { apikey: ANON, authorization, "content-type": "application/json" }, body: "{}" });
   if (!who.ok) {
-    let code = "NO_PERMISSION";
-    try { code = (JSON.parse((await who.json() as { details?: string }).details ?? "{}") as { code?: string }).code ?? code; } catch { /* keep */ }
+    let errBody: { details?: string; code?: string } | null = null;
+    try { errBody = await who.json() as { details?: string; code?: string }; } catch { /* not JSON */ }
+    let code: string | null = null;
+    try { code = (JSON.parse(errBody?.details ?? "{}") as { code?: string }).code ?? null; } catch { /* not JSON */ }
+    if (!code) {
+      if (who.status === 401 || errBody?.code === "PGRST301" || errBody?.code === "PGRST303") code = "LOGIN_AGAIN";
+      else if (errBody?.code === "57014" || who.status === 504) code = "TIMEOUT";
+      else if (who.status >= 500) code = "UNKNOWN";
+      else code = "NO_PERMISSION";
+    }
     // DNS_LIMIT: this PC asked 60 times within an hour (DNS CALL LIMIT RULE); it tries again by itself later
-    return reply(code === "DNS_LIMIT" ? 429 : who.status === 401 ? 401 : 403, { code });
+    return reply(code === "DNS_LIMIT" ? 429 : who.status === 401 ? 401 : who.status >= 500 ? 502 : 403, { code });
   }
   const { slug } = await who.json() as { slug: string };
   try {

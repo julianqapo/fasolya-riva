@@ -57,8 +57,8 @@ export function head({ t, lang, s }: P) {
 /** Not seated here (or still loading, or not read): what to do instead. A place or a seat that could not be read says so:
  *  "You are not at a table" is said only when the cloud answered it. */
 export function NotHere({ t, s }: { t: T; s: TableState }) {
-  if (s.error && s.seat === undefined) return <PageFailure text={t(s.error)} onRetry={() => void s.retry()} t={t} />;
-  if (s.o.loadError && s.o.place === undefined) return <PageFailure text={t(s.o.loadError)} onRetry={() => void s.retry()} t={t} />;
+  if (s.error && s.seat === undefined) return <PageFailure text={t(s.error)} code={s.error} onRetry={() => void s.retry()} t={t} />;
+  if (s.o.loadError && s.o.place === undefined) return <PageFailure text={t(s.o.loadError)} code={s.o.loadError} onRetry={() => void s.retry()} t={t} />;
   if (s.seat === undefined || s.o.place === undefined) return <Loading t={t} />;
   return <Empty icon={Armchair} title={t("not_here.title")} line={t("not_here.line")} />;
 }
@@ -105,7 +105,7 @@ export function SideHead({ t, lang, s, of }: P & { of: "bill" | "gifts" }) {
 export function BillLines({ t, lang, s, withRows }: P & { withRows: boolean }) {
   const b = s.bill;
   // not read yet, or could not be read: never an empty bill with a total of 0
-  if (!b) return <><h2 className={ui.area}>{t("your_bill")}</h2>{s.error ? <Failure text={t(s.error)} onRetry={() => void s.retry()} t={t} /> : <Loading t={t} count={2} />}</>;
+  if (!b) return <><h2 className={ui.area}>{t("your_bill")}</h2>{s.error ? <Failure text={t(s.error)} code={s.error} onRetry={() => void s.retry()} t={t} /> : <Loading t={t} count={2} />}</>;
   const shown = s.billShown ?? { lines: b.lines, total: b.total };
   return (
     <>
@@ -188,7 +188,7 @@ export function LeaveRow({ t, s }: { t: T; s: TableState }) {
 export function GiftCard({ t, lang, s }: P) {
   const g = s.giftThisMonth, w = s.myWish;
   // still loading my orders, or failed before loading: never a state that may be wrong ("unused" + Make a wish) nor an eternal skeleton
-  if (!s.giftReady) return s.error ? <Failure text={t(s.error)} onRetry={() => void s.retry()} t={t} /> : (
+  if (!s.giftReady) return s.error ? <Failure text={t(s.error)} code={s.error} onRetry={() => void s.retry()} t={t} /> : (
     <div className={`${ui.inset} ${styles.gift}`} aria-busy="true">
       <div className={styles.gtop}><span className={styles.gic}><Icon icon={Gift} size={18} /></span>
         <div className={`${ui.grow} ${ui.skelLines}`}><Skeleton width={120} height={14} radius={4} /><Skeleton width={180} height={12} radius={4} /></div></div>
@@ -223,7 +223,7 @@ export function GiftCard({ t, lang, s }: P) {
 }
 
 export function Wishes({ t, lang, s }: P) {
-  if (!s.giftReady) return <><h2 className={ui.area}>{t("wishes_here")}</h2>{s.error ? <Failure text={t(s.error)} onRetry={() => void s.retry()} t={t} /> : <Loading t={t} count={2} />}</>;
+  if (!s.giftReady) return <><h2 className={ui.area}>{t("wishes_here")}</h2>{s.error ? <Failure text={t(s.error)} code={s.error} onRetry={() => void s.retry()} t={t} /> : <Loading t={t} count={2} />}</>;
   return (
     <>
       <h2 className={ui.area}>{t("wishes_here")}</h2>
@@ -268,7 +268,7 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
         </div>
       </div>}
       <h2 className={ui.area}>{t("people_here")}</h2>
-      {!s.giftReady ? (s.error ? <Failure text={t(s.error)} onRetry={() => void s.retry()} t={t} /> : <Loading t={t} count={2} />) : (
+      {!s.giftReady ? (s.error ? <Failure text={t(s.error)} code={s.error} onRetry={() => void s.retry()} t={t} /> : <Loading t={t} count={2} />) : (
       <div className={`${ui.inset} ${ui.list} ${styles.cards}`}>
         {s.people.length ? s.people.map((p) => {
           const st = state(s, p), c = s.chatOf(p.idJoin);
@@ -348,7 +348,7 @@ export function ChatPane({ t, lang, s }: P) {
           : <span className={ui.sub}>{t("lock.waiting", { name: c.nickname })}</span>}
       </div>
       <div className={styles.msgs} ref={box} onScroll={(e) => scrolled(e.currentTarget)}>
-        {!s.messages ? (s.chatError ? <Failure text={t(s.chatError)} onRetry={() => void s.retryChat()} t={t} /> : <Loading t={t} count={2} />)
+        {!s.messages ? (s.chatError ? <Failure text={t(s.chatError)} code={s.chatError} onRetry={() => void s.retryChat()} t={t} /> : <Loading t={t} count={2} />)
           : s.messages.length ? <>
             {/* above the first message: placeholders while older ones wait, then the chat's start, so nothing more is looked for */}
             {s.older ? <Loading t={t} count={1} /> : <p className={`${ui.sub} ${styles.chatStart}`}>{t("chat_start", { name: c.nickname })}</p>}

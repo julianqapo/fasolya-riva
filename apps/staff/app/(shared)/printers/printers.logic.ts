@@ -47,7 +47,7 @@ export function usePrinters(t: T) {
   const [found, setFound] = useState<FoundPrinter[] | null>(null);
   const [seen, setSeen] = useState<string[]>([]);   // the printers in the order this page met them: "Printer 2" is the second
   const [looking, setLooking] = useState(true);
-  const [lookFailed, setLookFailed] = useState(false);
+  const [lookFailed, setLookFailed] = useState<string | null>(null);
   const [sections, setSections] = useState<MenuSection[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -93,7 +93,7 @@ export function usePrinters(t: T) {
   // what the shop computer finds: it takes a few seconds, and a failure leaves the printers as they were
   const look = useCallback(async () => {
     const n = ++lookAsked.current;
-    setLooking(true); setLookFailed(false);
+    setLooking(true); setLookFailed(null);
     // a printer keeps its number while the page is open, though another was switched off: "Printer 2" is already on paper
     try {
       const f = await withTimeout(db.printers.found(), 20_000);
@@ -101,7 +101,12 @@ export function usePrinters(t: T) {
       setFound(f);
       setSeen((ids) => [...ids, ...(f ?? []).map((x) => x.id).filter((id) => !ids.includes(id)).sort()]);
     }
-    catch { if (n === lookAsked.current) setLookFailed(true); }
+    catch (e) {
+      if (n !== lookAsked.current) return;
+      const code = errorCode(e);
+      const key = errorKey(code);
+      setLookFailed(key === "error.UNKNOWN" ? "look_failed" : key);
+    }
     finally { if (n === lookAsked.current) setLooking(false); }
   }, [db]);
   const loadSections = useCallback(() => {

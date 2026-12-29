@@ -216,7 +216,7 @@ function DishNote({ t, o, id, name }: { t: T; o: OrderState; id: number; name: s
 export function MenuList({ t, lang, o }: P) {
   const reduce = useReduceMotion();
   const p = o.place!;
-  if (!o.menuRead) return o.loadError ? <PageFailure text={t(o.loadError)} onRetry={() => void o.retry()} t={t} /> : <Loading t={t} count={6} />;
+  if (!o.menuRead) return o.loadError ? <PageFailure text={t(o.loadError)} code={o.loadError} onRetry={() => void o.retry()} t={t} /> : <Loading t={t} count={6} />;
   if (!o.dishes.length) return <Empty icon={UtensilsCrossed} title={t("menu_empty")} line={t("menu_empty.line")} />;
   const shown = o.sections.filter((s) => !o.section || s.id === o.section);
   const slide = { duration: (reduce ? 120 : duration.base) / 1000, ease: easing.out };

@@ -14,7 +14,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, m } from "motion/react";
 import { Printer, Receipt, RotateCcw, ServerOff } from "lucide-react";
 import { useServices } from "@fasolya/services/services";
-import { errorCode } from "@fasolya/services/errors";
+import { errorCode, retryHelps } from "@fasolya/services/errors";
 import type { UnsentCard, UnsentEntry } from "@fasolya/services/shop-pc";
 import { businessZone } from "@fasolya/services/zone";
 import { Button } from "@fasolya/ui/components/Button";
@@ -110,7 +110,7 @@ export function UnsentScreen() {
             {list && list.total > 0 && <p className={styles.count}>{t("unsent.count", { n: formatNumber(list.total, language) })}</p>}
             <div className={styles.list}>
               {error ? <div className={styles.error} role="alert"><span>{t(`error.${error}`)}</span>
-                  <Button touch={touch} data-help="unsent-retry" onClick={() => { setError(null); setTries((n) => n + 1); }}>{t("try_again")}</Button></div>
+                  {retryHelps(error) && <Button touch={touch} data-help="unsent-retry" onClick={() => { setError(null); setTries((n) => n + 1); }}>{t("try_again")}</Button>}</div>
                 : !list ? [0, 1, 2].map((i) => <Skeleton key={i} height={92} radius={12} />)
                 : list.total === 0 ? <p className={styles.none}>{t("unsent.none")}</p>
                 : list.cards.map((c) => (

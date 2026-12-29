@@ -134,7 +134,10 @@ export function DishGrid({ t, language, s, touch = false }: Omit<P, "touch" | "r
         : retryHelps(s.loadError) && <Button touch={touch} data-help="obvious" onClick={s.retry}>{t("retry")}</Button>}</div>
   );
   if (s.bill?.isClosed) return <div className={styles.empty}><Icon icon={Lock} /><p>{t("closed_note")}</p></div>;
-  if (s.menuError) return <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.menuError)}</p></div>;
+  if (s.menuError) return (
+    <div className={styles.empty} role="alert"><Icon icon={TriangleAlert} /><p>{t(s.menuError)}</p>
+      {retryHelps(s.menuError) && <Button touch={touch} data-help="obvious" onClick={s.retryMenu}>{t("retry")}</Button>}</div>
+  );
   if (!m) return <div className={styles.grid}>{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} height={64} radius={10} />)}</div>;
   if (s.products.length === 0) return <div className={styles.empty}><Icon icon={ChefHat} /><p>{t("empty.dishes")}</p></div>;
   // switching list / cards slides the new arrangement in (nothing pops in). Above it: the batches past their date could not

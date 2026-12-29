@@ -17,7 +17,7 @@ import live from "../live.module.css";
 
 export type ViewProps = { t: T; rtl: boolean; lang: Language; s: OrdersState };
 export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolean }) {
-  if (s.error && !s.items.length) return <PageFailure text={t(s.error)} onRetry={s.retry} t={t} />;
+  if (s.error && !s.items.length) return <PageFailure text={t(s.error)} code={s.error} onRetry={s.retry} t={t} />;
   if (s.loading) return <Loading t={t} shape="cards" count={3} />;
   // nothing at all: the empty state straight in the page's body, centred as on every page (inside the list it sat at the top)
   if (!s.items.length) return <Empty icon={ShoppingBag} title={t("none.title")} line={t("none.line")} />;
@@ -26,7 +26,7 @@ export function OrderList({ t, s, large }: { t: T; s: OrdersState; large: boolea
   const card = (i: OrdersState["items"][number]) => <LiveCard key={i.key} t={t} i={i} selected={large && s.item?.key === i.key} onOpen={() => s.choose(i.key)} />;
   return (
     <div className={`${ui.list} ${ui.cards}`}>
-      <Reveal show={!!s.error && s.items.length > 0}>{s.error && <Failure text={t(s.error)} onRetry={s.retry} t={t} />}</Reveal>
+      <Reveal show={!!s.error && s.items.length > 0}>{s.error && <Failure text={t(s.error)} code={s.error} onRetry={s.retry} t={t} />}</Reveal>
       {on.length ? <>
         <h2 className={ui.area}>{t("on_its_way")}</h2>
         <div className={`${live.lives} ${styles.grid}`}>{on.map(card)}</div>

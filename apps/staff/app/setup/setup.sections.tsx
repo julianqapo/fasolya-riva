@@ -15,6 +15,7 @@ import { Input } from "@fasolya/ui/components/Input";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { Skeleton } from "@fasolya/ui/components/Skeleton";
 import { formatDateTime, formatNumber, type Language } from "@fasolya/ui/i18n";
+import { retryHelps } from "@fasolya/services/errors";
 import { businessZone } from "@fasolya/services/zone";
 import { appAddress, photoBar } from "@fasolya/services/shop-pc";
 import { setupHelp } from "./setup.help.ts";
@@ -419,7 +420,7 @@ function Failed({ t, code, onRetry, touch }: { t: T; code: string; onRetry: () =
     <div className={styles.lines} role="alert">
       <span className={`${styles.stageIcon} ${styles.danger}`}><Icon icon={TriangleAlert} /></span>
       <p className={styles.line}>{t(code)}</p>
-      <Button touch={touch} className={styles.submit} data-help="retry" onClick={onRetry}>{t("retry")}</Button>
+      {retryHelps(code) && <Button touch={touch} className={styles.submit} data-help="retry" onClick={onRetry}>{t("retry")}</Button>}
     </div>
   );
 }

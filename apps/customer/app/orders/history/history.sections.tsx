@@ -36,7 +36,7 @@ export function HistoryChips({ t, lang, s }: Omit<ViewProps, "rtl">) {
 }
 
 export function VisitList({ t, lang, s, large }: Omit<ViewProps, "rtl"> & { large: boolean }) {
-  if (s.error && !s.visits.length) return <PageFailure text={t(s.error)} onRetry={s.retry} t={t} />;
+  if (s.error && !s.visits.length) return <PageFailure text={t(s.error)} code={s.error} onRetry={s.retry} t={t} />;
   if (s.loading) return <Loading t={t} />;
   if (!s.visits.length) return <Empty icon={Clock} title={t(s.filtered ? "none_filtered.title" : "none.title")} line={t(s.filtered ? "none_filtered.line" : "none.line")} />;
   return (
@@ -53,7 +53,7 @@ export function VisitList({ t, lang, s, large }: Omit<ViewProps, "rtl"> & { larg
         ))}
       </div>
       {/* the next 20 could not load: said here with Try again, in place of More (owner, 2026-12-07) */}
-      <Reveal show={!!s.moreError}>{s.moreError && <Failure text={t(s.moreError)} onRetry={s.more} t={t} />}</Reveal>
+      <Reveal show={!!s.moreError}>{s.moreError && <Failure text={t(s.moreError)} code={s.moreError} onRetry={s.more} t={t} />}</Reveal>
       {s.hasMore && !s.moreError && <div className={styles.more}><Button data-help="more" loading={s.moreBusy} onClick={s.more}>{t("more")}</Button></div>}
     </div>
   );

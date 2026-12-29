@@ -22,4 +22,6 @@ export function isShopPcAddress(host: string): boolean {
  *  own database restarting or busy. Then it is not "server offline", and its emergency page would not help either (shop-pc-move.tsx
  *  counts only real misses). Example: PostgreSQL restarting for 40 seconds put "keep working on the emergency page" over every
  *  tablet, although the PC answered every ask. */
-export const shopPcAnswered = (code: string) => code === "LOGIN_AGAIN" || code === "CLOUD_UNREACHABLE" || code === "DATABASE_AWAY" || code === "DATABASE_BUSY";
+export const shopPcAnswered = (code: string) =>
+  code === "LOGIN_AGAIN" || code === "CLOUD_UNREACHABLE" || code === "DATABASE_AWAY" || code === "DATABASE_BUSY"
+  || code === "EMERGENCY_CLOSED" || code === "OTHER_PAGE";

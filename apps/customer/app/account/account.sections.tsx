@@ -183,7 +183,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
       <Modal open={s.win === "phones"} onClose={s.close} title={t("phones")} icon={Phone} context={t("title")} closeLabel={close} help={null}
         footer={<Button touch variant="primary" data-help="add-phone" loading={s.busy} onClick={() => void s.addPhone()}>{t("add_phone")}</Button>}>
         <div className={ui.form}>
-        {s.listsError && !s.contacts.length && <Failure text={t(s.listsError)} onRetry={s.retryLists} t={t} />}
+        {s.listsError && !s.contacts.length && <Failure text={t(s.listsError)} code={s.listsError} onRetry={s.retryLists} t={t} />}
         {s.contacts.length > 0 && <div className={ui.inset}>
           {s.contacts.map((c) => (
             <div key={c.id} className={ui.row}><span className={ui.grow}><bdi dir="ltr">{c.phone}</bdi></span>
@@ -198,7 +198,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
       <Modal open={s.win === "addresses"} onClose={s.close} title={t("addresses")} icon={MapPin} context={t("title")} closeLabel={close} help={null} wide
         footer={<Button touch variant="primary" data-help="add-address" loading={s.busy} onClick={() => void s.addAddress()}>{t("add_address")}</Button>}>
         <div className={ui.form}>
-        {s.listsError && !s.addresses.length && <Failure text={t(s.listsError)} onRetry={s.retryLists} t={t} />}
+        {s.listsError && !s.addresses.length && <Failure text={t(s.listsError)} code={s.listsError} onRetry={s.retryLists} t={t} />}
         {s.addresses.length > 0 && <div className={ui.inset}>
           {s.addresses.map((a) => (
             <div key={a.id} className={ui.row}><span className={ui.grow}>{[a.street, a.unit, word(a.city, lang)].filter(Boolean).join(", ")}</span>
@@ -225,7 +225,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
                   <Button variant="primary" data-help="pay-debt" onClick={() => s.openPayDebt(d)}>{t("debt.pay")}</Button>}
               </div>
             ))}
-          </div> : s.listsError ? <Failure text={t(s.listsError)} onRetry={s.retryLists} t={t} /> : <p className={`${ui.sub} ${ui.flush}`}>{t("no_debts")}</p>}
+          </div> : s.listsError ? <Failure text={t(s.listsError)} code={s.listsError} onRetry={s.retryLists} t={t} /> : <p className={`${ui.sub} ${ui.flush}`}>{t("no_debts")}</p>}
           {err}
         </div>
       </Modal>

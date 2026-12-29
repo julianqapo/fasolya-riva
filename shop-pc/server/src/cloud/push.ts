@@ -21,7 +21,7 @@ export function createPushRelay(deps: { db: Database; cloud: Cloud }) {
     if (id === null) throw new CloudError("CLOUD_NOT_PAIRED", 502);
     if (id !== claims.id_business) throw new OrderError(403, "NO_PERMISSION", "this shop PC serves another business");
     const me = await deps.db.asLogin("authenticated", claims, async (q) => (await q("SELECT public.fn_rls_staff_business() AS r", [])).rows[0]?.r);
-    if (Number(me) !== claims.id_business) throw new OrderError(403, "NO_PERMISSION", "log in again");
+    if (Number(me) !== claims.id_business) throw new OrderError(401, "LOGIN_AGAIN", "log in again");
   }
 
   return {

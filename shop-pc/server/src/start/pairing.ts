@@ -182,7 +182,8 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
       if (state.paired) throw new PairingError(409, state.replaced ? "SERVER_REPLACED" : "ALREADY_PAIRED");
       const login = await post("/functions/v1/staff-login", { slug, username, password });
       if (login.status !== 200 || typeof login.body.token !== "string") {
-        throw new PairingError(login.status === 401 ? 401 : 400, String(login.body.code ?? "WRONG_LOGIN"),
+        const loginCode = String(login.body.code ?? (login.status === 401 ? "WRONG_LOGIN" : login.status === 429 ? "LOGIN_BLOCKED" : "LOGIN_UNAVAILABLE"));
+        throw new PairingError(login.status === 401 ? 401 : login.status === 429 ? 429 : 400, loginCode,
           typeof login.body.retry_after === "string" ? login.body.retry_after : null);
       }
       await request(login.body.token, slug.trim().toLowerCase(), username);
@@ -232,7 +233,8 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
       if (!slug || !state.paired) throw new PairingError(409, "INVALID_VALUE");
       const login = await post("/functions/v1/staff-login", { slug, username, password });
       if (login.status !== 200 || typeof login.body.token !== "string") {
-        throw new PairingError(login.status === 401 ? 401 : 400, String(login.body.code ?? "WRONG_LOGIN"),
+        const loginCode = String(login.body.code ?? (login.status === 401 ? "WRONG_LOGIN" : login.status === 429 ? "LOGIN_BLOCKED" : "LOGIN_UNAVAILABLE"));
+        throw new PairingError(login.status === 401 ? 401 : login.status === 429 ? 429 : 400, loginCode,
           typeof login.body.retry_after === "string" ? login.body.retry_after : null);
       }
       if (login.body.is_admin !== true) throw new PairingError(403, "OWNER_ONLY");
@@ -266,7 +268,8 @@ export async function createPairing(opts: { own: OwnDatabase; key: string; cloud
         } else {
           const login = await post("/functions/v1/staff-login", { slug, username: opts.username, password: opts.password });
           if (login.status !== 200 || typeof login.body.token !== "string") {
-            throw new PairingError(login.status === 401 ? 401 : 400, String(login.body.code ?? "WRONG_LOGIN"),
+            const loginCode = String(login.body.code ?? (login.status === 401 ? "WRONG_LOGIN" : login.status === 429 ? "LOGIN_BLOCKED" : "LOGIN_UNAVAILABLE"));
+            throw new PairingError(login.status === 401 ? 401 : login.status === 429 ? 429 : 400, loginCode,
               typeof login.body.retry_after === "string" ? login.body.retry_after : null);
           }
           if (login.body.is_admin !== true) throw new PairingError(403, "OWNER_ONLY");

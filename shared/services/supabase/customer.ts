@@ -6,7 +6,7 @@ import { createClient, type SupabaseClient, type Session } from "@supabase/supab
 import type { AccountService, Chat, Currency, OnlinePayment, PayMethod, CustomerAuth, CustomerServices, CustomerSession, Dish, Line, MyOrders, OrdersService, Place, PlaceInfo, PlacePageService, PlaceRef,
   PlacesService, Profile, ProfileService, SearchListing, SignInService, TableService, Visit } from "../customer.ts";
 import { CHAT_PAGE } from "../customer.ts";
-import { DbError, errorCode, withTimeout } from "../errors.ts";
+import { DbError, errorCode, heardNoAnswer, withTimeout } from "../errors.ts";
 
 /** A table's join code as the database makes it (join_token, a uuid), in any letter case. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,7 +33,7 @@ function customerApi(client: SupabaseClient, functionsUrl: string, publishableKe
       res = await withTimeout(fetch(`${functionsUrl}/customer-api`, { method: "POST",
         headers: { "Content-Type": "application/json", apikey: publishableKey, Authorization: `Bearer ${token}` },
         body: JSON.stringify({ fn, args }) }));
-    } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
+    } catch (e) { if (!(e instanceof DbError)) heardNoAnswer(); throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     const body = await res.json().catch(() => null);
     if (!res.ok) throw res.status >= 500 && !body ? new DbError("UNKNOWN", `customer-api ${res.status}`) : toDbError(body);
     return body as never;
@@ -64,7 +64,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     try {
       res = await withTimeout(fetch(`${url}/functions/v1/payment-gateway`, { method: "POST",
         headers: { "Content-Type": "application/json", apikey: publishableKey, Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }), 25_000);
-    } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
+    } catch (e) { if (!(e instanceof DbError)) heardNoAnswer(); throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     const answer = await res.json().catch(() => null) as ({ code?: string } & R) | null;
     if (!res.ok) throw new DbError(typeof answer?.code === "string" ? answer.code : res.status >= 500 ? "PAYMENTS_UNAVAILABLE" : "UNKNOWN");
     return answer as R;
@@ -305,7 +305,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
         if (!me) throw new DbError("LOGIN_AGAIN");
         path = `${me}/${newRequestKey()}.webp`;
         const up = await withTimeout(client.storage.from("customer-photos").upload(path, file, { contentType: "image/webp", upsert: false }), 30_000);
-        if (up.error) throw new DbError("UPLOAD_FAILED", up.error.message);
+        if (up.error) { const err = toDbError(up.error); throw err.code === "UNKNOWN" ? new DbError("UPLOAD_FAILED", up.error.message) : err; }
       }
       try { await api("set_my_photo", { p_choice: choice, p_path: path }); }
       catch (e) { if (path) void client.storage.from("customer-photos").remove([path]); throw e; }   // the file goes again if it was refused

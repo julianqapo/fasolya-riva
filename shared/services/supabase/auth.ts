@@ -6,7 +6,7 @@
 // The session is built from the login's own claims and the rows the database lets that login read, never from the app.
 import type { SupabaseClient, Session } from "@supabase/supabase-js";
 import type { AuthService, StaffSession } from "../auth.ts";
-import { DbError, withTimeout } from "../errors.ts";
+import { DbError, heardNoAnswer, withTimeout } from "../errors.ts";
 import { toDbError } from "./errors.ts";
 import type { StaffToken } from "./staff-token.ts";
 import { keepEmailLanguage, sendEmailCode, verifyEmailCode } from "./email-code.ts";
@@ -42,7 +42,7 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
     // the login's own row, for the user card and their look (staff_read: a login reads its own business's staff)
     const me = await withTimeout(Promise.resolve(
       dataClient.from("staff").select("username, color_mode, language").eq("id_business", idBusiness).eq("id", idStaff).maybeSingle()));
-    if (me.error) throw toDbError(me.error);
+    if (me.error) throw me.status === 401 ? new DbError("LOGIN_AGAIN", me.error.message) : toDbError(me.error);
     const mode = me.data?.color_mode === "light" || me.data?.color_mode === "dark" ? me.data.color_mode : "system";
     const language = ["en", "ar", "syr", "ku"].includes(me.data?.language) ? me.data!.language as StaffSession["language"] : null;
     return { idBusiness, idStaff, isOwner, username: (me.data?.username as string | null | undefined) ?? null, colorMode: mode, language,
@@ -116,11 +116,12 @@ export function supabaseAuth(authClient: SupabaseClient, dataClient: SupabaseCli
           body: JSON.stringify({ slug, username, password, device: deviceName() ?? undefined }),
         }));
       } catch (e) {
+        if (!(e instanceof DbError)) heardNoAnswer();
         throw e instanceof DbError ? e : new DbError("OFFLINE");
       }
       const body = await res.json().catch(() => ({})) as { token?: string; expires_at?: number; is_admin?: boolean; code?: string; retry_after?: string | null };
       if (!res.ok || !body.token || !body.expires_at) {
-        const err = new DbError(body.code ?? (res.status >= 500 ? "LOGIN_UNAVAILABLE" : "WRONG_LOGIN"));
+        const err = new DbError(body.code ?? (res.status === 401 ? "WRONG_LOGIN" : res.status === 429 ? "LOGIN_BLOCKED" : "LOGIN_UNAVAILABLE"));
         if (body.retry_after) err.retryAt = new Date(body.retry_after);
         throw err;
       }

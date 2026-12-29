@@ -362,6 +362,10 @@ test("a request is read only up to 4 KB, also when it names no size; nothing is 
   }
   assert.equal((await post("x".repeat(4097))).status, 413, "one byte over the limit");
   assert.equal(asked, 0);
+  const noAuth = await gateway(new Request("https://cloud.test/functions/v1/payment-gateway",
+    { method: "POST", body: JSON.stringify({ action: "test", provider: "zaincash" }) }));
+  assert.equal(noAuth.status, 401);
+  assert.deepEqual(await noAuth.json(), { code: "LOGIN_AGAIN" });
 });
 
 test("provider status checks extract amount and currency and fail closed when missing, blank or mismatched", async () => {

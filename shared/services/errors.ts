@@ -61,7 +61,8 @@ export function withTimeout<T>(request: Promise<T>, ms = 10_000): Promise<T> {
   return Promise.race([request, timeout]).finally(() => clearTimeout(timer));
 }
 
-/** Whether "Try again" can help with this error (an `error.CODE` key): a refusal for who the person is (no right to it, an
- *  account switched off) answers the same every time, so the page shows only its words. Example: a waiter opens Expenses,
- *  is told to ask the owner, and a Try again beside it only refused again (owner, 2026-12-06). */
-export const retryHelps = (key: string | null | undefined) => !/(^|\.)(NO_PERMISSION|STAFF_INACTIVE)$/.test(key ?? "");
+/** Whether "Try again" can help with this error (an `error.CODE` key): a refusal for who the person is, a closed or expired
+ *  business, a replaced/wrong-mode server, or a missing record answers the same every time, so the page shows only its words.
+ *  Example: a waiter opens Expenses, is told to ask the owner, and a Try again beside it only refused again (owner, 2026-12-06). */
+export const retryHelps = (key: string | null | undefined) =>
+  !/(^|\.)(NO_PERMISSION|STAFF_INACTIVE|CUSTOMER_INACTIVE|BUSINESS_CLOSED|SUBSCRIPTION_EXPIRED|SERVER_REPLACED|CLOUD_ONLY|EMERGENCY_CLOSED|EMAIL_LOGIN_NEEDED|BILL_MISSING|SUPPLIER_MISSING)$/.test(key ?? "");

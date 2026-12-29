@@ -3,7 +3,7 @@
 // database). Failures come back as DbError codes like every service (ERROR LAYERS RULE).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PcVersion, PhotoMoves, SetupStatus, ShopPcDb, ShopPcStatus, UnsentCard } from "../shop-pc.ts";
-import { DbError, withTimeout } from "../errors.ts";
+import { DbError, heardNoAnswer, withTimeout } from "../errors.ts";
 import { caller } from "./rpc.ts";
 
 type SetupAnswer = { stage: SetupStatus["stage"]; slug: string | null; asked_by: string | null; asked_at: string | null;
@@ -31,7 +31,7 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
     try {
       r = await withTimeout(fetch(`${shopPc!.base}/setup/v1/${path}`, { method: post ? "POST" : "GET",
         headers: { authorization: `Bearer ${await shopPc!.token() ?? ""}` } }));
-    } catch (e) { throw e instanceof DbError ? e : new DbError("OFFLINE"); }
+    } catch (e) { if (!(e instanceof DbError)) heardNoAnswer(); throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     if (r.status === 401) { onLoginGone("LOGIN_AGAIN"); throw new DbError("LOGIN_AGAIN"); }
     const answer = await r.json().catch(() => null) as (T & { code?: string }) | null;
     if (!r.ok) throw new DbError(answer?.code ?? "UNKNOWN");
@@ -55,6 +55,7 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
       r = await withTimeout(fetch(`${origin}/setup/v1/${path}`, { method: body ? "POST" : "GET",
         ...(Object.keys(headers).length ? { headers } : {}), ...(body ? { body: JSON.stringify(body) } : {}) }), ms);
     } catch (e) {
+      if (!(e instanceof DbError)) heardNoAnswer();
       throw e instanceof DbError ? e : new DbError("OFFLINE");
     }
     const answer = await r.json().catch(() => ({})) as SetupAnswer & { code?: string; retry_after?: string | null };

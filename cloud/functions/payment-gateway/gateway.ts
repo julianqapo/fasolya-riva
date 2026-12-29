@@ -406,7 +406,7 @@ export async function startPayment(a: Account, base: string, p: { idBusiness: nu
   fetcher: typeof fetch = fetch): Promise<{ ref: string; redirectUrl: string } | string> {
   if (a.provider === "zaincash") {
     const t = await zaincashToken(base, a.settings.client_id, a.secret, fetcher);
-    if (typeof t === "string") return `ZainCash login ${t}`;
+    if (typeof t === "string") return t === "refused" ? "refused" : `ZainCash login ${t}`;
     const z = await zaincashStart(base, t.token, { orderId: `${p.idBusiness}-${p.id}`, amount: p.amount, language: p.language,
       successUrl: p.backUrl, failureUrl: p.backUrl }, fetcher);
     return z ? { ref: z.transactionId, redirectUrl: z.redirectUrl } : "ZainCash did not start the payment";

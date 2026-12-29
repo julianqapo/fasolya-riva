@@ -3,13 +3,18 @@
 // library's own answers mislead: "no session" for a login it could not renew, and a log out that keeps the login.
 import { isAuthRetryableFetchError, type Session, type SupabaseClient } from "@supabase/supabase-js";
 import { DbError, withTimeout } from "../errors.ts";
+import { toDbError } from "./errors.ts";
 
 /** The login kept on this device, or null when there is none. A login that could not be renewed because the internet is gone
- *  is OFFLINE, never "no login": the library answers no session then, and a person opening the app after an hour with a
- *  weak signal was taken for signed out. The message names the network, so it stays OFFLINE through the library (toDbError). */
+ *  or the server returned 5xx is never "no login": the library answers no session then, and a person opening the app after an
+ *  hour with a weak signal was taken for signed out. Only status 0/missing is OFFLINE; HTTP 5xx (incl. shop-PC 502) keeps its code. */
 export async function deviceLogin(client: SupabaseClient): Promise<Session | null> {
   const { data, error } = await withTimeout(client.auth.getSession());
-  if (error && isAuthRetryableFetchError(error)) throw new DbError("OFFLINE", `no network to renew the login: ${error.message}`);
+  if (error && isAuthRetryableFetchError(error)) {
+    const status = (error as { status?: number }).status ?? 0;
+    if (!status) throw new DbError("OFFLINE", `no network to renew the login: ${error.message}`);
+    throw toDbError(error);
+  }
   return data.session;
 }
 

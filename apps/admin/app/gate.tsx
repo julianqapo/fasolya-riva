@@ -6,6 +6,7 @@
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
+import { retryHelps } from "@fasolya/services/errors";
 import { useT } from "@fasolya/ui/language";
 import { Button } from "@fasolya/ui/components/Button";
 import { Icon } from "@fasolya/ui/components/Icon";
@@ -34,7 +35,7 @@ export function Gate({ children }: { children: ReactNode }) {
     <div className={styles.screen} role="alert">
       <Icon icon={TriangleAlert} size={26} />
       <p>{t(`error.${failed}`) === `error.${failed}` ? t("error.UNKNOWN") : t(`error.${failed}`)}</p>
-      <Button variant="primary" data-help={OBVIOUS} onClick={retry}>{t("try_again")}</Button>
+      {retryHelps(failed) && <Button variant="primary" data-help={OBVIOUS} onClick={retry}>{t("try_again")}</Button>}
     </div>
   );
   return <Placeholder label={t("loading")} />;
