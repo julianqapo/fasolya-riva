@@ -189,12 +189,16 @@ test("Online payments: a debt paid online goes on that debt here once; one bigge
     assert.equal(await debt(), 1, "the debt went down by what was paid online");
     assert.equal(Number((await admin.query("SELECT paid - final_total AS d FROM public.reservation WHERE id_business = 1 AND id = $1", [bill])).rows[0].d), 0,
       "the closed bill still balances");
-    // 1 is still owed; a payment of 5 (the cashier took cash meanwhile) goes on no row, and the cloud is told so
+    // 1 is still owed; a payment of 5 (the cashier took cash meanwhile) records an overpayment row on the reservation locally (0426, 0429)
     cloudState.paid = [{ id: pay + 1, id_reservation: bill, amount: 5, id_currency: cur, provider: "qicard", id_business_customer: ahmed }];
     await paid.check();
     assert.equal((await rows()).length, 1, "nothing more on the debt");
     assert.equal(await debt(), 1);
-    assert.deepEqual(cloudState.marked.at(-1), { id: pay + 1, id_reservation_transaction: null }, "Corrections lists it on the cloud");
+    const over = (await admin.query(`SELECT id, type, payment_method, amount::float AS amount, id_staff FROM public.reservation_transaction
+      WHERE id_business = 1 AND id_reservation = $1 AND type = 'overpayment' ORDER BY id`, [bill])).rows;
+    assert.equal(over.length, 1, "overpayment recorded locally for Corrections");
+    assert.equal(over[0].amount, 5);
+    assert.deepEqual(cloudState.marked.at(-1), { id: pay + 1, id_reservation_transaction: Number(over[0].id) }, "cloud told the local overpayment row");
   } finally { paid.stop(); }
 });
 

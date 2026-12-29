@@ -102,6 +102,20 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-29 (Round 5b — signed-in Staff, Customer interactive modals & Delivery, and live PC Local App sweep):
+swept all 19 signed-in Staff screens (`/dashboard/`, `/floor/`, `/bill/?id=12128` + phone sheet & Pay/Discount/Notes/QR modals +
+docked `HelpPanel`, `/kitchen/`, `/bookings/`, `/online-orders/` Waiting & Approved, `/customers/`, `/expenses/`, `/corrections/`,
+`/history/`, `/reports/`, `/staff/`, `/printers/`, `/logs/`, `/menu/` + `Saved notes`, `/inventory/`, `/suppliers/` &
+`/suppliers/supplier/?id=5061`, `/insights/` Tablet card lists & Desktop tables, `/settings/` all 4 tabs), signed-in Customer
+interactive modals (`Delivery` `OrderCard`, Dish Note/Phone/Address modals, `/account` Change Name & Phone modals, `/orders` &
+`/orders/history` details), and the live PC Local App (`shop-pc/server` serving `apps/staff/out` on `http://riva.local.localhost:3400`:
+`/login/`, `/setup/` Ready + QR + `https://riva.local.fasolya.com`, `/icon.svg` 200 OK, `HelpPanel`) across `320×568`–`2560×1440`
+in Light & Dark, English (LTR), Arabic (RTL), and Kurdish (RTL). Also ran all 93/93 `shop-pc/server` integration tests against local
+`fasolya_dev`. Found and fixed: `768×1024` tablet `84px` icon rail wrapping `"Reservation History"` mid-word (`AppShell.module.css`
+`.rail .nav` `padding-inline: 0`, `.rail .link` `max-width: 100%`; re-verified clean word-boundary wrap live), and an outdated
+pre-0426 overpayment assertion in `shop-pc/server/src/tests/hybrid.int.test.ts`. Not checked live in this round: signed-in Admin
+screens, physical iOS/Android hardware, and conditional offline/shop-PC emergency veils visually.
+
 2026-12-28 (Round 5 — full-app audit fixes & live multi-viewport sweep across Website, Customer, Staff, Admin, and Android):
 audited and fixed screen-size compatibility, stale/stalled UI state, and misleading/missing error messages across `shared/ui/`,
 `shared/services/`, all 4 Next.js apps, `apps/staff-android/`, `cloud/functions/`, and `shop-pc/server/`. Ran Android Gradle

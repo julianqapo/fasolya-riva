@@ -64,8 +64,8 @@
 /* the rail's rows are 48px (the touch size) and sit together, so every page fits on an upright iPad (1024 tall): at 60px
    Reports, Change history, Printers and Settings sat under the edge and had to be scrolled to (owner, 2026-12-07) */
 .rail .nav { gap: 0; }
-.rail .nav { width: 100%; margin-inline: 0; padding-inline: 4px; }
-.rail .link { justify-content: center; min-height: 48px; padding: 2px; width: 100%; max-width: 75px; margin-inline: auto; }
+.rail .nav { width: 100%; margin-inline: 0; padding-inline: 0; }
+.rail .link { justify-content: center; min-height: 48px; padding: 2px; width: 100%; max-width: 100%; margin-inline: auto; }
 .rail .linkInside { flex-direction: column; gap: 2px; }
 .rail .linkIcon { width: 36px; height: 28px; border-radius: 9px; }
 .rail .indicator { background: transparent; }
