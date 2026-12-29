@@ -7,10 +7,10 @@ import ar from "./i18n/ar.json";
 import syr from "./i18n/syr.json";
 import ku from "./i18n/ku.json";
 
-const FRAME: Record<Language, Dictionary> = { en, ar, syr, ku };
+export const APP_WORDS: Record<Language, Dictionary> = { en, ar, syr, ku };
 
 export function withFrame(page: Record<Language, Dictionary>): Record<Language, Dictionary> {
-  return { en: { ...FRAME.en, ...page.en }, ar: { ...FRAME.ar, ...page.ar }, syr: { ...FRAME.syr, ...page.syr }, ku: { ...FRAME.ku, ...page.ku } };
+  return { en: { ...APP_WORDS.en, ...page.en }, ar: { ...APP_WORDS.ar, ...page.ar }, syr: { ...APP_WORDS.syr, ...page.syr }, ku: { ...APP_WORDS.ku, ...page.ku } };
 }
 
 /** A page that shows a menu and an order (menu-parts.tsx): their words are in the same app-wide dictionary. */

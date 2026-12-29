@@ -85,6 +85,7 @@
   "error.DEBT_ALREADY_PAID": "Part of this debt was already paid. Cancel that payment first, then try again.",
   "error.TIPS_EXCEEDED": "That is more than the tips left to hand out.",
   "error.ALREADY_CANCELLED": "This was already cancelled. The page has been refreshed.",
+  "error.ALREADY_A_REVERSAL": "This row is already a cancellation and cannot be cancelled.",
   "error.RATE_MISSING": "This currency has no exchange rate. The owner sets it in Settings.",
   "error.AMOUNT_REQUIRED": "Type the amount, like 5000.",
   "error.ITEMS_REQUIRED": "Choose how many of an item come back.",

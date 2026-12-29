@@ -84,6 +84,7 @@
   "error.DEBT_ALREADY_PAID": "ܡܢܬܐ ܡܢ ܚܘܒܐ ܗܢܐ ܐܬܦܪܥ. ܒܛܠ ܦܘܪܥܢܐ ܗܘ ܩܕܡ، ܘܗܝܕܝܢ ܢܣܝ ܬܘܒ.",
   "error.TIPS_EXCEEDED": "ܗܢܐ ܝܬܝܪ ܡܢ ܡܘܗܒܬܐ ܕܦܫܬ ܠܝܗܒܐ.",
   "error.ALREADY_CANCELLED": "ܗܢܐ ܐܬܒܛܠ ܡܢ ܩܕܡ. ܦܐܬܐ ܐܬܚܕܬܬ.",
+  "error.ALREADY_A_REVERSAL": "ܣܪܛܐ ܗܢܐ ܒܘܛܠܐ ܗܘ ܘܠܐ ܡܬܒܛܠ.",
   "error.RATE_MISSING": "ܠܝܬ ܦܘܪܥܢܐ ܕܚܘܠܦܐ ܠܗܢܐ ܙܘܙܐ. ܡܪܐ ܣܐܡ ܠܗ ܒܛܘܟܣ̈ܐ.",
   "error.AMOUNT_REQUIRED": "ܟܬܘܒ ܡܢܝܢܐ، ܐܝܟ 5000.",
   "error.ITEMS_REQUIRED": "ܓܒܝ ܟܡܐ ܡܢ ܡܢܬܐ ܡܬܗܦܟ.",

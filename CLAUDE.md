@@ -1962,8 +1962,8 @@ know without watching the screen.
   Checked before every commit (`shared/ui/error-messages.test.ts`): every code the services and cloud
   functions can answer is handled by a page or has a shared message, and every code a page handles has
   its words in en, ar, syr and ku.
-  Any staff save may also be refused for a closed business or a shop PC locked for its move to the cloud
-  (BUSINESS_CLOSED, SYNC_LOCKDOWN, from fn_block_on_lockdown): every staff page knows both from one list, `EVERY_PAGE` in
+  Any staff save may also be refused for a closed business, a shop PC locked for its move to the cloud, or a replaced shop PC
+  (BUSINESS_CLOSED, SYNC_LOCKDOWN, SERVER_REPLACED, from fn_block_on_lockdown): every staff page knows all three from one list, `EVERY_PAGE` in
   shared/services/errors.ts, with shared words (owner, 2026-12-18). Why: no page had them, so a tablet still open after the
   owner closed the business said "Something went wrong" on every save.
   Why: a wrong or vague message sends a person to do the wrong thing, or to call support. Example: Riva

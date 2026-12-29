@@ -24,10 +24,10 @@ import { browserKeyStore, lock, myKeys, open as openMessage, publicText, safetyC
 /** Runs one customer write through the cloud API, as the signed-in customer. */
 type Api = <R = Record<string, unknown>>(fn: string, args?: Record<string, unknown>) => Promise<R>;
 
-function customerApi(client: SupabaseClient, functionsUrl: string, publishableKey: string): Api {
+function customerApi(client: SupabaseClient, functionsUrl: string, publishableKey: string, onGone: () => void): Api {
   return async (fn, args = {}) => {
     const token = (await deviceLogin(client))?.access_token;
-    if (!token) throw new DbError("LOGIN_AGAIN");
+    if (!token) { onGone(); throw new DbError("LOGIN_AGAIN"); }
     let res: Response;
     try {
       res = await withTimeout(fetch(`${functionsUrl}/customer-api`, { method: "POST",
@@ -35,7 +35,13 @@ function customerApi(client: SupabaseClient, functionsUrl: string, publishableKe
         body: JSON.stringify({ fn, args }) }));
     } catch (e) { if (!(e instanceof DbError)) heardNoAnswer(); throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     const body = await res.json().catch(() => null);
-    if (!res.ok) throw res.status >= 500 && !body ? new DbError("UNKNOWN", `customer-api ${res.status}`) : toDbError(body);
+    if (!res.ok) {
+      const err = !body && res.status === 401 ? new DbError("LOGIN_AGAIN")
+        : res.status >= 500 && !body ? new DbError("UNKNOWN", `customer-api ${res.status}`)
+        : toDbError(body);
+      if (err.code === "LOGIN_AGAIN") onGone();
+      throw err;
+    }
     return body as never;
   };
 }
@@ -55,18 +61,22 @@ function profileFrom(row: Record<string, unknown> | null): Profile | null {
  *  `keys`: where this phone keeps its chat key (the browser's IndexedDB; chat-lock.ts). */
 export function supabaseCustomerServices(url: string, publishableKey: string, pushKey?: string, keys: KeyStore = browserKeyStore()): CustomerServices {
   const client = createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true } });
-  const api = customerApi(client, `${url}/functions/v1`, publishableKey);
+  const listeners = new Set<(s: CustomerSession | null) => void>();
+  const tell = (s: CustomerSession | null) => listeners.forEach((l) => l(s));
+  const onGone = () => { void leaveDevice(client).catch(() => undefined); tell(null); };
+  const gone = (e: unknown): never => { if (errorCode(e) === "LOGIN_AGAIN") onGone(); throw e; };
+  const api = customerApi(client, `${url}/functions/v1`, publishableKey, onGone);
   // the payment-gateway cloud function (ONLINE PAYMENT GATEWAY RULE): it asks the provider before it answers, so 25 seconds
   const gateway = async <R,>(body: Record<string, unknown>): Promise<R> => {
     const token = (await deviceLogin(client))?.access_token;
-    if (!token) throw new DbError("LOGIN_AGAIN");
+    if (!token) throw gone(new DbError("LOGIN_AGAIN"));
     let res: Response;
     try {
       res = await withTimeout(fetch(`${url}/functions/v1/payment-gateway`, { method: "POST",
         headers: { "Content-Type": "application/json", apikey: publishableKey, Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }), 25_000);
     } catch (e) { if (!(e instanceof DbError)) heardNoAnswer(); throw e instanceof DbError ? e : new DbError("OFFLINE"); }
     const answer = await res.json().catch(() => null) as ({ code?: string } & R) | null;
-    if (!res.ok) throw new DbError(typeof answer?.code === "string" ? answer.code : res.status >= 500 ? "PAYMENTS_UNAVAILABLE" : "UNKNOWN");
+    if (!res.ok) throw gone(new DbError(typeof answer?.code === "string" ? answer.code : res.status === 401 ? "LOGIN_AGAIN" : res.status >= 500 ? "PAYMENTS_UNAVAILABLE" : "UNKNOWN"));
     return answer as R;
   };
   /** A chat's keys as this phone needs them (CHAT ENCRYPTION RULE): this phone's key pair, its public half, and the other
@@ -74,7 +84,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
    *  phone's goes on it (set_chat_key): new messages are then for this phone, older ones stay with the other device. */
   const chatKeys = async (idBusiness: number, idChat: number) => {
     const me = (await deviceLogin(client))?.user.id;
-    if (!me) throw new DbError("LOGIN_AGAIN");
+    if (!me) throw gone(new DbError("LOGIN_AGAIN"));
     const pair = await myKeys(keys, me), mine = await publicText(pair);
     const [c] = await rows<Record<string, unknown>[]>(client.from("customer_chat")
       .select("id_customer_requester, requester_key, receiver_key").eq("id_business", idBusiness).eq("id", idChat));
@@ -84,13 +94,11 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
     if (saved !== mine) await api("set_chat_key", { p_id_business: idBusiness, p_id_customer_chat: idChat, p_public_key: mine });
     return { me, pair, mine, theirs: ((asker ? c.receiver_key : c.requester_key) as string | null) ?? null };
   };
-  const listeners = new Set<(s: CustomerSession | null) => void>();
-  const tell = (s: CustomerSession | null) => listeners.forEach((l) => l(s));
 
   const read = async (session: Session | null): Promise<CustomerSession | null> => {
     if (!session) return null;
     const { data, error } = await withTimeout(Promise.resolve(client.rpc("get_my_profile")));
-    if (error) throw toDbError(error);
+    if (error) throw gone(toDbError(error));
     const email = session.user.email ?? "", profile = profileFrom(data as Record<string, unknown> | null);
     await keepEmailLanguage(client, session, profile?.language);   // the code emails follow the account's language
     return { email: isStandIn(email) ? "" : email, profile };   // a Face ID account's stand-in is never shown
@@ -189,7 +197,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
 
   const call = async <R,>(fn: string, args: Record<string, unknown> = {}): Promise<R> => {
     const { data, error } = await withTimeout(Promise.resolve(client.rpc(fn, args)));
-    if (error) throw toDbError(error);
+    if (error) throw gone(toDbError(error));
     return data as R;
   };
 
@@ -228,7 +236,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
 
   const rows = async <R,>(q: PromiseLike<{ data: unknown; error: unknown }>): Promise<R> => {
     const { data, error } = await withTimeout(Promise.resolve(q));
-    if (error) throw toDbError(error as never);
+    if (error) gone(toDbError(error as never));
     return data as R;
   };
 

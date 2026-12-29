@@ -19,7 +19,7 @@ import { useOnReturn } from "../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
-const KNOWN = ["NO_PERMISSION", "EMAIL_LOGIN_NEEDED", "ADMIN_CODE_NEEDED", "INVALID_VALUE", "NOT_FOUND", "BUSINESS_CLOSED",
+const KNOWN = ["NO_PERMISSION", "EMAIL_LOGIN_NEEDED", "ADMIN_CODE_NEEDED", "LOGIN_AGAIN", "SYNC_LOCKDOWN", "INVALID_VALUE", "NOT_FOUND", "BUSINESS_CLOSED",
   "MONTH_PAID_ONLINE", "ADMIN_NOT_LATEST_MONTH", "REQUEST_KEY_REUSED", "REASON_REQUIRED", "PLAN_REQUIRED", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 export const TYPES = ["restaurant", "hotel", "clinic", "retailer"];

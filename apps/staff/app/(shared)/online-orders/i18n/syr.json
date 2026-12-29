@@ -37,6 +37,7 @@
   "error.ORDER_NOT_PENDING": "ܗܢܐ ܦܘܩܕܢܐ ܐܬܦܢܝ، ܐܘ ܙܒܘܢܐ ܒܛܠܗ، ܐܘ ܙܒܢܗ ܫܠܡ.",
   "error.PRICE_CHANGED": "ܛܝܡܐ ܐܫܬܚܠܦ ܒܬܪ ܕܦܩܕ ܙܒܘܢܐ.",
   "error.NOTE_REQUIRED": "ܟܬܘܒ ܥܠܬܐ ܠܟܠ ܡܐܟܘܠܬܐ ܕܫܒܩܬ.",
+  "error.CANCEL_NOTE_REQUIRED": "ܟܬܘܒ ܠܡܢܐ ܡܒܛܠ ܐܢܬ ܦܘܩܕܢܐ ܗܢܐ.",
   "error.PRODUCT_UNAVAILABLE": "ܡܐܟܘܠܬܐ ܠܐ ܐܝܬܝܗ ܬܘܒ ܒܡܐܢܝܘ. ܫܒܘܩ ܠܗ ܐܘ ܣܠܝ ܦܘܩܕܢܐ.",
   "error.INSUFFICIENT_STOCK": "ܠܝܬ ܣܦܩܐ ܡܢ ܡܐܟܘܠܬܐ. ܫܒܘܩ ܠܗ ܐܘ ܣܠܝ ܦܘܩܕܢܐ.",
   "error.PRICE_MISSING": "ܡܐܟܘܠܬܐ ܠܝܬ ܠܗ ܛܝܡܐ ܗܫܐ. ܣܝܡܝܗ ܒܡܐܢܝܘ، ܐܘ ܫܒܘܩ ܠܗ.",

@@ -37,6 +37,7 @@
   "error.ORDER_NOT_PENDING": "تمت الإجابة على هذا الطلب، أو ألغاه الزبون، أو انتهى وقته.",
   "error.PRICE_CHANGED": "تغيّر سعر بعد أن طلب الزبون.",
   "error.NOTE_REQUIRED": "اكتب السبب لكل صنف استبعدته.",
+  "error.CANCEL_NOTE_REQUIRED": "اكتب سبب إلغاء هذا الطلب.",
   "error.PRODUCT_UNAVAILABLE": "صنف لم يعد في القائمة. استبعده أو ارفض الطلب.",
   "error.INSUFFICIENT_STOCK": "المخزون لا يكفي لصنف. استبعده أو ارفض الطلب.",
   "error.PRICE_MISSING": "صنف بلا سعر الآن. حدّده في القائمة، أو استبعده.",

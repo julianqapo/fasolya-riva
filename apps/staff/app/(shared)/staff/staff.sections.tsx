@@ -142,7 +142,7 @@ export function StaffWindows({ t, s, touch }: P) {
           {t(pwShow?.person ? "save" : "add_person")}</Button>}>
         <div className={styles.form}>
           <div className={styles.pair}>
-            <Input label={t("field.username")} touch={touch} dir="ltr" autoComplete="off" autoCapitalize="none" maxLength={40} value={s.form.username}
+            <Input label={t("field.username")} touch={touch} dir="ltr" autoComplete="off" autoCapitalize="none" maxLength={50} value={s.form.username}
               onChange={(e) => s.setForm("username", e.target.value)} />
             <Input label={t(pwShow?.person ? "field.new_password" : "field.password")} touch={touch} dir="ltr" type="password" autoComplete="new-password"
               maxLength={72} value={s.form.password}

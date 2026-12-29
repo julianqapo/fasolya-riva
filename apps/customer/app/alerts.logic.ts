@@ -12,7 +12,7 @@ import { useCustomerServices } from "@fasolya/services/customer-services";
 import { errorCode } from "@fasolya/services/errors";
 
 /** The refusals a card's answer can get, each with its own words (app/i18n/); any other is UNKNOWN, never a raw key. */
-const KNOWN = ["OFFLINE", "TIMEOUT", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "INVALID_VALUE", "NOT_SEATED", "CHAT_UNAVAILABLE",
+const KNOWN = ["OFFLINE", "TIMEOUT", "LOGIN_AGAIN", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "INVALID_VALUE", "NOT_SEATED", "CHAT_UNAVAILABLE",
   "DEBT_ALREADY_ANSWERED", "DEBT_REQUEST_ENDED", "PHONE_REQUIRED"];
 // PHONE_REQUIRED here means "no phone to share yet" (the contact form's own words say "write the number"); NAME_REQUIRED, an
 // account made with Face ID that has no name yet (PASSKEY SIGN-UP RULE: the name is asked when a debt needs it)

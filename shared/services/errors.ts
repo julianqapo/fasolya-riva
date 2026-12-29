@@ -10,11 +10,11 @@
 export const NO_ANSWER = ["OFFLINE", "TIMEOUT", "UNKNOWN", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 
 /** Codes any staff save can answer, whatever the page: fn_block_on_lockdown, the first step of every write, refuses a closed
- *  business (BUSINESS_CLOSED) and, on the shop PC, one locked for its move to the cloud (SYNC_LOCKDOWN). Every staff page's
- *  errorKey knows them, with the shared words. Why: each page listed its own codes and none had these, so a save on a tablet
- *  still open after the owner closed the business (business.closed_at), or in the seconds before the move screen shows,
- *  said "Something went wrong". */
-export const EVERY_PAGE = ["BUSINESS_CLOSED", "SYNC_LOCKDOWN"];
+ *  business (BUSINESS_CLOSED) and, on the shop PC, one locked for its move to the cloud (SYNC_LOCKDOWN) or replaced by
+ *  another server (SERVER_REPLACED). Every staff page's errorKey knows them, with the shared words. Why: each page listed
+ *  its own codes and none had these, so a save on a tablet still open after the owner closed the business (business.closed_at),
+ *  or on a replaced or moving shop PC, said "Something went wrong". */
+export const EVERY_PAGE = ["BUSINESS_CLOSED", "SYNC_LOCKDOWN", "SERVER_REPLACED"];
 
 export class DbError extends Error {
   readonly code: string;

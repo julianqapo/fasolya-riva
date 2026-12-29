@@ -19,8 +19,8 @@ import { onShopPc } from "../local-address.ts";
 import { CURRENCIES, slugOk, suggestSlug } from "./login.business.ts";
 import { timeField } from "@fasolya/services/zone";
 
-const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "LOGIN_SLOWED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "CLOUD_ONLY", "TIMEOUT",
-  "FIELDS_REQUIRED", "CODE_REQUIRED", "WRONG_LOGIN", "BUSINESS_CLOSED", "STAFF_INACTIVE", "LOGIN_UNAVAILABLE", "STAFF_FIELDS_REQUIRED",
+const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "EMAIL_INVALID", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "LOGIN_SLOWED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED", "CLOUD_ONLY", "TIMEOUT",
+  "FIELDS_REQUIRED", "CODE_REQUIRED", "WRONG_LOGIN", "BUSINESS_CLOSED", "STAFF_INACTIVE", "NO_PERMISSION", "LOGIN_UNAVAILABLE", "LOGIN_UNAVAILABLE_OWNER", "STAFF_FIELDS_REQUIRED",
   "SLUG_TAKEN", "EMAIL_TAKEN", "EMAIL_NOT_VERIFIED", "NAME_REQUIRED", "SLUG_INVALID", "CURRENCY_REQUIRED", "ZONE_NOT_CONFIRMED"];
 /** The message for a code. On a shop PC (`atPc`) the staff login has no link name, so its two messages do not name one. */
 export const loginErrorKey = (code: string, atPc = false) =>
@@ -100,7 +100,7 @@ export function useLogin() {
   const sendCode = useCallback((e?: FormEvent) => {
     e?.preventDefault();
     if (!email.trim()) { setError(loginErrorKey("FIELDS_REQUIRED")); return; }
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setError(loginErrorKey("INVALID_VALUE")); return; }
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setError(loginErrorKey("EMAIL_INVALID")); return; }
     void run(async () => {
       await auth.sendOwnerCode(email, language);
       setStep("code");
@@ -150,7 +150,11 @@ export function useLogin() {
     if (!zoneConfirmed) { setError(loginErrorKey("ZONE_NOT_CONFIRMED")); return; }
     void run(async () => {
       try { await auth.registerBusiness({ name: bizName, slug: bizSlug, timezone, currency: { code: c.code, symbol: c.symbol } }); }
-      catch (err) { setConfirming(false); throw err; }
+      catch (err) {
+        setConfirming(false);
+        if (errorCode(err) === "LOGIN_UNAVAILABLE") throw new DbError("LOGIN_UNAVAILABLE_OWNER");
+        throw err;
+      }
       go();
     });
   }, [auth, bizName, bizSlug, currency, timezone, zoneConfirmed, run, go]);

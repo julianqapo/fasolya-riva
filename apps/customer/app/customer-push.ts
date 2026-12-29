@@ -8,10 +8,11 @@ import { useCustomerServices } from "@fasolya/services/customer-services";
 import { errorCode } from "@fasolya/services/errors";
 import type { PushSwitchProps } from "@fasolya/ui/components/PushSwitch";
 import { useLanguage } from "@fasolya/ui/language";
+import { APP_WORDS } from "./frame.ts";
 import { useSession } from "./session.tsx";
 
-/** The codes the switch has its own words for (shared error.<code>); anything else is UNKNOWN. */
-const KNOWN = ["PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "NO_PERMISSION"];   // the shared words the switch has (shared/ui/i18n)
+/** The codes the switch has its own words for (APP_WORDS + shared error.<code>); anything else is UNKNOWN. */
+const KNOWN = ["PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "LOGIN_AGAIN", "NO_PERMISSION", "CUSTOMER_INACTIVE"];
 
 /** Root sync (providers.tsx): while push is already enabled on this device, signing in as another customer or switching
  *  languages re-registers the subscription right away without needing to visit /account first. */
@@ -52,5 +53,5 @@ export function useCustomerPush(): PushSwitchProps {
     catch (e) { const c = errorCode(e); setProblem(KNOWN.includes(c) ? c : "UNKNOWN"); }
     finally { await look(); setBusy(false); }
   }, [push, language, look]);
-  return { state, busy, problem, onToggle: (on) => void onToggle(on) };
+  return { state, busy, problem, words: APP_WORDS, onToggle: (on) => void onToggle(on) };
 }

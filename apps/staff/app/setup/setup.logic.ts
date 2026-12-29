@@ -15,8 +15,8 @@ import { useStored } from "@fasolya/ui/stored";
 import { useOnReturn } from "../on-return.ts";
 
 /** Codes this page has its own words for; anything else shows error.UNKNOWN. */
-const KNOWN = ["WRONG_LOGIN", "LOGIN_BLOCKED", "STAFF_INACTIVE", "BUSINESS_CLOSED", "LOGIN_UNAVAILABLE", "INVALID_VALUE", "ALREADY_PAIRED",
-  "SERVER_REPLACED", "LOCAL_NOT_EMPTY", "CLOUD_UNREACHABLE", "CLOCK_WRONG", "CLOUD_LOGIN_REFUSED", "FIELDS_REQUIRED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED", "TIMEOUT", "OWNER_ONLY",
+const KNOWN = ["WRONG_LOGIN", "WRONG_LOGIN_OWNER", "LOGIN_BLOCKED", "LOGIN_SLOWED", "STAFF_INACTIVE", "BUSINESS_CLOSED", "LOGIN_UNAVAILABLE", "INVALID_VALUE", "ALREADY_PAIRED",
+  "SERVER_REPLACED", "LOCAL_NOT_EMPTY", "CLOUD_UNREACHABLE", "CLOCK_WRONG", "CLOUD_LOGIN_REFUSED", "FIELDS_REQUIRED", "OWNER_FIELDS_REQUIRED", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "EMERGENCY_CLOSED", "TIMEOUT", "OWNER_ONLY",
   "UNSENT_CHANGES", "PC_OLDER", "NO_UPDATE", "LOGIN_AGAIN", "UPDATE_BAD_SIGNATURE", "UPDATE_BAD_PACKAGE", "UPDATE_NOT_FOUND", "UPDATE_DISK_FULL", "DISK_FULL", "UPDATE_NOT_SAVED", "UPDATE_POSTGRES_FAILED",
   "PAYMENTS_IN_PROGRESS"];
 export const setupErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -94,14 +94,14 @@ export function useSetup() {
   /** Empties this PC and asks again, as the owner; `confirm` once the changes never sent were shown. */
   const startAgain = useCallback(async (confirm: boolean) => {
     if (sending.current) return;
-    if (!username.trim() || !password) { setError("error.FIELDS_REQUIRED"); return; }
+    if (!username.trim() || !password) { setError("error.OWNER_FIELDS_REQUIRED"); return; }
     sending.current = true; setBusy(true); setError(null);
     try {
       setStatus(await withTimeout(db.shopPc.startAgain(username, password, confirm), 125_000));   // the database is rebuilt: up to two minutes
       setPassword(""); setAgainOpen(false);
     } catch (x) {
       const code = errorCode(x);
-      setError(setupErrorKey(code));
+      setError(setupErrorKey(code === "WRONG_LOGIN" ? "WRONG_LOGIN_OWNER" : code));
       setBlockedMinutes(code === "LOGIN_BLOCKED" && x instanceof DbError && x.retryAt ? Math.max(1, Math.ceil((x.retryAt.getTime() - Date.now()) / 60_000)) : 0);
     } finally {
       sending.current = false; setBusy(false);
@@ -112,14 +112,14 @@ export function useSetup() {
   const signOutPc = useCallback(async (confirm: boolean) => {
     if (sending.current) return;
     const needsLogin = status?.signOut?.needsLogin ?? true;
-    if (needsLogin && (!username.trim() || !password)) { setError("error.FIELDS_REQUIRED"); return; }
+    if (needsLogin && (!username.trim() || !password)) { setError("error.OWNER_FIELDS_REQUIRED"); return; }
     sending.current = true; setBusy(true); setError(null);
     try {
       setStatus(await withTimeout(db.shopPc.signOutPc(needsLogin ? { username, password, confirm } : { confirm }), 125_000));
       setPassword(""); setSignOutOpen(false);
     } catch (x) {
       const code = errorCode(x);
-      setError(setupErrorKey(code));
+      setError(setupErrorKey(code === "WRONG_LOGIN" ? "WRONG_LOGIN_OWNER" : code));
       setBlockedMinutes(code === "LOGIN_BLOCKED" && x instanceof DbError && x.retryAt ? Math.max(1, Math.ceil((x.retryAt.getTime() - Date.now()) / 60_000)) : 0);
     } finally {
       sending.current = false; setBusy(false);

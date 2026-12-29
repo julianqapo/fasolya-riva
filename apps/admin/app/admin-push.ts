@@ -8,10 +8,11 @@ import { useAdminServices } from "@fasolya/services/admin-services";
 import { errorCode } from "@fasolya/services/errors";
 import type { PushSwitchProps } from "@fasolya/ui/components/PushSwitch";
 import { useLanguage } from "@fasolya/ui/language";
+import { APP_WORDS } from "./words.ts";
 import { useSession } from "./session.tsx";
 
-/** The codes the switch has its own words for (shared words error.*); anything else is UNKNOWN. */
-const KNOWN = ["PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "NO_PERMISSION"];
+/** The codes the switch has its own words for (APP_WORDS + shared words error.*); anything else is UNKNOWN. */
+const KNOWN = ["PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "LOGIN_AGAIN", "NO_PERMISSION", "EMAIL_LOGIN_NEEDED", "INVALID_VALUE"];
 
 const Ctx = createContext<PushSwitchProps | null>(null);
 
@@ -41,7 +42,7 @@ export function AdminPushProvider({ children }: { children: ReactNode }) {
     catch (e) { const c = errorCode(e); setProblem(KNOWN.includes(c) ? c : "UNKNOWN"); }
     finally { await look(); busyRef.current = false; setBusy(false); }
   }, [push, language, look]);
-  const value = useMemo<PushSwitchProps>(() => ({ state, busy, problem, onToggle: (on) => void onToggle(on) }), [state, busy, problem, onToggle]);
+  const value = useMemo<PushSwitchProps>(() => ({ state, busy, problem, words: APP_WORDS, onToggle: (on) => void onToggle(on) }), [state, busy, problem, onToggle]);
   return createElement(Ctx.Provider, { value }, children);
 }
 

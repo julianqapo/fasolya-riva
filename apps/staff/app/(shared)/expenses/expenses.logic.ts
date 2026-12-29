@@ -10,7 +10,7 @@ import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { PaymentMethod } from "@fasolya/services/bills";
 import type { CashMove, ExpenseRow, ExpensePage, ExpenseSort, ExpenseType, ExpensesData } from "@fasolya/services/expenses";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { parseAmount } from "@fasolya/ui/i18n";
+import { checkAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage, keepJoined } from "@fasolya/ui/table-pages";
@@ -21,7 +21,7 @@ import { useOnReturn } from "../../on-return.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["CURRENCY_INACTIVE", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "RATE_MISSING", "ALREADY_CANCELLED",
+const KNOWN = ["CURRENCY_INACTIVE", "AMOUNT_DECIMALS", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "NEGATIVE_VALUE", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "RATE_MISSING", "ALREADY_CANCELLED",
   "ALREADY_A_REVERSAL", "AMOUNT_REQUIRED", "NAME_REQUIRED", "KIND_REQUIRED", "RECEIVER_REQUIRED",
   "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -152,19 +152,24 @@ export function useExpenses(t: T) {
   }, [toast, load, setBusyNow]);
 
   const currency = data?.currencies.find((c) => c.id === form.idCurrency) ?? data?.base ?? null;
-  const amount = () => (currency ? parseAmount(form.amount) : null);
+  const checkedAmount = (): number | string => {
+    if (!currency) return "AMOUNT_REQUIRED";
+    const r = checkAmount(form.amount);
+    if (!r.ok) return r.code === "EMPTY" || r.code === "INVALID" ? "AMOUNT_REQUIRED" : r.code;
+    return r.value <= 0 ? "NEGATIVE_VALUE" : r.value;
+  };
 
   const saveExpense = useCallback(async () => {
     if (!form.idType) return setProblem("KIND_REQUIRED");
-    const a = amount();
-    if (!a) return setProblem("AMOUNT_REQUIRED");
+    const a = checkedAmount();
+    if (typeof a === "string") return setProblem(a);
     if (!form.recipient.trim()) return setProblem("RECEIVER_REQUIRED");
     await run(() => db.expenses.addExpense(keyFor("expense"), { idType: form.idType, amount: a, idCurrency: form.idCurrency, method: form.method,
       recipient: form.recipient, note: form.note || null }), t("toast.expense"), "expense");
-  }, [form, run, db, t]);   // amount() reads the same form and currency
+  }, [form, run, db, t]);   // checkedAmount() reads the same form and currency
   const saveCash = useCallback(async () => {
-    const a = amount();
-    if (!a) return setProblem("AMOUNT_REQUIRED");
+    const a = checkedAmount();
+    if (typeof a === "string") return setProblem(a);
     await run(() => db.expenses.moveCash(keyFor("cash"), form.way === "in" ? a : -a, form.idCurrency, form.way === "tips", form.note || null, form.way === "tips" ? form.method : "cash"), t(`toast.cash_${form.way}`), "cash");
   }, [form, run, db, t]);
   const cancel = useCallback(async () => {

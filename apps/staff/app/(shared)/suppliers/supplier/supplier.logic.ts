@@ -17,7 +17,7 @@ import { invoiceLeft, type Invoice, type InvoiceBatch, type InvoiceFilter, type 
   type InvoiceStatus, type LineReturn, type StockProduct, type SuppliersData } from "@fasolya/services/suppliers";
 import type { MenuSection } from "@fasolya/services/menu";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { amountText, formatMoney, parseAmount, parseQuantity, type Language } from "@fasolya/ui/i18n";
+import { amountText, checkAmount, checkQuantity, formatMoney, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage, keepJoined } from "@fasolya/ui/table-pages";
@@ -322,8 +322,10 @@ export function useSupplier(t: T, language: Language) {
   const payCurrency = data?.currencies.find((c) => c.id === pay.idCurrency) ?? inv?.currency ?? null;
   const savePay = useCallback(async () => {
     if (!inv || !payCurrency) return;
-    const amount = parseAmount(pay.amount);
-    if (!amount) return setProblem("AMOUNT_REQUIRED");
+    const r = checkAmount(pay.amount);
+    if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "AMOUNT_REQUIRED" : r.code);
+    const amount = r.value;
+    if (amount <= 0) return setProblem("NEGATIVE_VALUE");
     // one key per invoice, whatever the type picked: a retry with another type is refused, never saved a second time
     const what = `pay:${inv.id}`;
     await run(() => db.suppliers.pay(keyFor(what), inv.id, pay.type, amount, payCurrency.id, pay.type === "write_off" ? null : pay.method, pay.note.trim() || null),
@@ -339,8 +341,10 @@ export function useSupplier(t: T, language: Language) {
   // a percent is read like an amount (MONEY IS A NUMBER RULE): 12.5 is 12.5%; above 100 is PERCENT_INVALID
   const saveDiscount = useCallback(async () => {
     if (!inv) return;
-    const value = parseAmount(discount.value);
-    if (!value) return setProblem("AMOUNT_REQUIRED");
+    const r = checkAmount(discount.value);
+    if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "AMOUNT_REQUIRED" : r.code);
+    const value = r.value;
+    if (value <= 0) return setProblem("NEGATIVE_VALUE");
     if (discount.type === "percent" && value > 100) return setProblem("PERCENT_INVALID");
     // a discount set now is a new one to remove: the key of an earlier Remove whose reply was lost is forgotten, else removing
     // this one would answer that first result and leave it on the invoice
@@ -356,10 +360,12 @@ export function useSupplier(t: T, language: Language) {
   // opened for. Correct and Delete send no key (running them twice changes nothing more); a return and its cancel do ──
   const saveLineCorrect = useCallback(async () => {
     if (win?.kind !== "line-correct") return;
-    const q = parseQuantity(lineForm.quantity);
-    if (q === null) return setProblem("QUANTITY_REQUIRED");
-    const total = parseAmount(lineForm.total);
-    if (total === null) return setProblem("AMOUNT_REQUIRED");
+    const qr = checkQuantity(lineForm.quantity);
+    if (!qr.ok) return setProblem(qr.code === "EMPTY" || qr.code === "INVALID" ? "QUANTITY_REQUIRED" : qr.code);
+    const q = qr.value;
+    const tr = checkAmount(lineForm.total);
+    if (!tr.ok) return setProblem(tr.code === "EMPTY" || tr.code === "INVALID" ? "AMOUNT_REQUIRED" : tr.code);
+    const total = tr.value;
     const expiry = lineForm.expiry.trim() || null;
     if (expiry && !goodDay(expiry)) return setProblem("EXPIRY_INVALID");
     const b = win.batch;
@@ -367,8 +373,9 @@ export function useSupplier(t: T, language: Language) {
   }, [win, lineForm, run, db, t]);
   const saveLineReturn = useCallback(async () => {
     if (win?.kind !== "line-return") return;
-    const q = parseQuantity(lineForm.quantity);
-    if (q === null) return setProblem("QUANTITY_REQUIRED");
+    const qr = checkQuantity(lineForm.quantity);
+    if (!qr.ok) return setProblem(qr.code === "EMPTY" || qr.code === "INVALID" ? "QUANTITY_REQUIRED" : qr.code);
+    const q = qr.value;
     const b = win.batch, what = `return:${b.id}`;
     await run(() => db.inventory.loss(keyFor(what), "returned_to_supplier", b.id, q, lineForm.note.trim() || null), t("toast.line_returned"), what);
   }, [win, lineForm, run, db, t]);

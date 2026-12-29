@@ -67,7 +67,7 @@
   "error.NAME_REQUIRED": "ܟܬܘܒ ܫܡܐ ܕܓܢܣܐ.",
   "error.KIND_REQUIRED": "ܓܒܝ ܓܢܣܐ ܕܢܦܩܬܐ، ܐܘ ܐܘܣܦ ܚܕ ܒܓܢܣ̈ܐ.",
   "error.RECEIVER_REQUIRED": "ܟܬܘܒ ܡܢܘ ܩܒܠ ܟܣܦܐ.",
-  "error.CURRENCY_INACTIVE": "ܙܘܙܐ ܕܟܣܦܐ ܗܢܐ ܫܒܝܩܐ. ܐܦܥܠܝܗ ܬܘܒ ܒܛܘܟ̈ܣܐ ܠܫܘܪܝܗ.",
+  "error.CURRENCY_INACTIVE": "ܙܘܙܐ ܕܟܣܦܐ ܗܢܐ ܫܒܝܩܐ. ܐܦܥܠܝܗ ܬܘܒ ܒܛܘܟ̈ܣܐ ܠܒܘܛܠܗ.",
   "help.title": "ܥܘܕܪܢܐ: ܢܦܩ̈ܬܐ",
   "help.purpose": "ܟܣܦܐ ܕܐܬܦܩ ܕܠܐ ܗܘܐ ܦܬܩܐ ܕܡܛܝܒܢܐ، ܘܙܘܙ̈ܐ ܒܩܘܦܣܐ.",
   "add_short": "ܢܦܩܬܐ",

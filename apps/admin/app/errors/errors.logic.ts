@@ -14,7 +14,7 @@ import { useOnReturn } from "../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
-const KNOWN = ["NO_PERMISSION", "EMAIL_LOGIN_NEEDED", "INVALID_VALUE", "TIMEOUT", "OFFLINE"];
+const KNOWN = ["NO_PERMISSION", "EMAIL_LOGIN_NEEDED", "LOGIN_AGAIN", "INVALID_VALUE", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 export type Group = ErrorGroup & { id: string };
 /** A group's own name: its code and its business (none: a failure of no one business). */

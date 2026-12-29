@@ -10,6 +10,7 @@ import { Icon } from "./Icon.tsx";
 import { Reveal } from "./Reveal.tsx";
 import { Switch } from "./Switch.tsx";
 import { useT } from "../language.tsx";
+import type { Dictionary, Language } from "../i18n.ts";
 import { useInstall } from "../install-state.tsx";
 import { blockedPlaceHere, inAndroidApp } from "../install.ts";
 import { useLayoutClass } from "../useLayoutClass.ts";
@@ -18,13 +19,14 @@ import styles from "./PushSwitch.module.css";
 export type PushSwitchProps = {
   state: "unsupported" | "needs_install" | "blocked" | "off" | "on" | "loading";
   busy: boolean;
-  problem: string | null;     // an error code from the last tap (its shared message error.<code>), or null
+  problem: string | null;     // an error code from the last tap (error.<code> in words or shared/ui/i18n), or null
+  words?: Record<Language, Dictionary>;   // optional app dictionary so app-specific error codes (and app-appropriate NO_PERMISSION) translate
   onToggle: (on: boolean) => void;
   onSettings?: () => void;    // opens the device's own notification settings (the Android app; a web page cannot)
 };
 
-export function PushSwitch({ state, busy, problem, onToggle, onSettings }: PushSwitchProps) {
-  const t = useT();
+export function PushSwitch({ state, busy, problem, words, onToggle, onSettings }: PushSwitchProps) {
+  const t = useT(words);
   const install = useInstall();
   const touch = useLayoutClass() !== "desktop";
   const off = state === "unsupported" || state === "blocked" || state === "loading";

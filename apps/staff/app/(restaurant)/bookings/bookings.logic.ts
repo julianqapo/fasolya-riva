@@ -11,7 +11,7 @@ import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { Currency, PaymentMethod, Place } from "@fasolya/services/bills";
 import type { Booking, BookingDay, BookingPage, BookingSort } from "@fasolya/services/bookings";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { parseAmount } from "@fasolya/ui/i18n";
+import { checkAmount } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage, keepJoined } from "@fasolya/ui/table-pages";
@@ -22,8 +22,8 @@ import { useOnReturn } from "../../on-return.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "BOOKING_OVERLAP", "BOOKING_NOT_PENDING", "BOOKING_BILL_OPEN", "PLACE_UNAVAILABLE", "PLACE_TAKEN",
-  "NEGATIVE_VALUE", "BILL_CLOSED", "TIME_REQUIRED", "WHO_REQUIRED", "PEOPLE_REQUIRED", "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE",
+const KNOWN = ["AMOUNT_DECIMALS", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NOT_FOUND", "BOOKING_OVERLAP", "BOOKING_NOT_PENDING", "BOOKING_BILL_OPEN", "PLACE_UNAVAILABLE", "PLACE_TAKEN",
+  "NEGATIVE_VALUE", "BILL_CLOSED", "BILL_CHANGED", "RATE_MISSING", "CHANGE_NEEDS_CASH", "TIME_REQUIRED", "WHO_REQUIRED", "PEOPLE_REQUIRED", "AMOUNT_REQUIRED", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE",
   "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -155,8 +155,10 @@ export function useBookings(t: T) {
   }, [win, form, run, db, t]);
   const saveDeposit = useCallback(async () => {
     if (win?.kind !== "deposit" || !setup) return;
-    const amount = parseAmount(form.amount);
-    if (!amount) return setProblem("AMOUNT_REQUIRED");
+    const r = checkAmount(form.amount);
+    if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "AMOUNT_REQUIRED" : r.code);
+    if (r.value <= 0) return setProblem("NEGATIVE_VALUE");
+    const amount = r.value;
     const b = win.booking, what = `deposit:${b.id}`;
     await run(async () => {
       const idBill = await db.bookings.depositBill(b.id);

@@ -23,7 +23,7 @@ import styles from "./fresh-code.module.css";
 type Guard = <R>(work: () => Promise<R>) => Promise<R>;
 const Ctx = createContext<Guard | null>(null);
 const RESEND_AFTER = 60;   // Supabase sends one code a minute per email
-const KNOWN = ["WRONG_CODE", "LOGIN_BLOCKED", "CODE_TOO_SOON", "EMAIL_LIMIT", "CODE_REQUIRED", "LOGIN_AGAIN", "OFFLINE", "TIMEOUT"];
+const KNOWN = ["WRONG_CODE", "LOGIN_BLOCKED", "CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "CODE_REQUIRED", "LOGIN_AGAIN", "NO_PERMISSION", "EMAIL_LOGIN_NEEDED", "OFFLINE", "TIMEOUT"];
 
 /** The code a cancelled change rejects with: the admin closed the window, so the page shows nothing. */
 export const CANCELLED = "CANCELLED";
@@ -107,7 +107,7 @@ export function FreshCodeProvider({ children }: { children: ReactNode }) {
         help={{ of: freshWindows.windows.code, t }}
         footer={<Button variant="primary" touch={touch} loading={busy} data-help="fresh-confirm" onClick={() => confirm()}>{t("fresh.confirm")}</Button>}>
         <form className={styles.form} onSubmit={confirm} noValidate>
-          <p className={styles.line}>{t("fresh.line")}</p>
+          <p className={styles.line}>{t("fresh.line")}{session?.email ? <> <strong><bdi dir="ltr">{session.email}</bdi></strong></> : ""}</p>
           <Input className={styles.code} label={t("fresh.code")} inputMode="numeric" autoComplete="one-time-code" dir="ltr" maxLength={6}
             touch={touch} value={code} onChange={(ev) => setCode(ev.target.value.replace(/\D/g, "").slice(0, 6))} autoFocus />
           <Reveal show={!!error} gap={0}><p className={styles.error} role="alert"><Icon icon={TriangleAlert} />{error ? t(error) : ""}</p></Reveal>

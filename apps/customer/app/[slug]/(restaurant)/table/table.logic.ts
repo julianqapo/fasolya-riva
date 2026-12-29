@@ -21,7 +21,7 @@ import { joinChatPage, type Chat, type ChatPages, type MyBill, type MyOrders, ty
   type Wish } from "@fasolya/services/customer";
 import { newRequestKey } from "@fasolya/services/request-key";
 import { useLanguage } from "@fasolya/ui/language";
-import { parseAmount } from "@fasolya/ui/i18n";
+import { checkAmount } from "@fasolya/ui/i18n";
 import { billShown } from "./table.bill.ts";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useOrder } from "../../../order.logic.ts";
@@ -31,11 +31,11 @@ import { useShownAgain } from "../../../shown-again.ts";
 import { useSession } from "../../../session.tsx";
 import { addressOf, putBack, readAddress, type Tab } from "./table.address.ts";
 
-const KNOWN = ["OFFLINE", "TIMEOUT", "CHAT_KEY_MISSING", "CHAT_NOT_ENCRYPTED", "NOT_SEATED", "BILL_CLOSED", "NICKNAME_REQUIRED", "PRODUCT_UNAVAILABLE", "COST_MISSING", "WISH_EXISTS", "WISH_MONTH_USED",
+const KNOWN = ["OFFLINE", "TIMEOUT", "LOGIN_AGAIN", "CHAT_KEY_MISSING", "CHAT_NOT_ENCRYPTED", "NOT_SEATED", "BILL_CLOSED", "NICKNAME_REQUIRED", "PRODUCT_UNAVAILABLE", "COST_MISSING", "WISH_EXISTS", "WISH_MONTH_USED",
   "PRICE_MISSING", "WISH_TAKEN", "WISH_ALREADY_GIFTED", "ORDER_NOT_PENDING", "CHAT_EXISTS", "CHAT_UNAVAILABLE", "CHAT_OFF", "NOT_FOUND", "INVALID_VALUE",
   "NO_PERMISSION", "CUSTOMER_INACTIVE", "BUSINESS_CLOSED", "SUBSCRIPTION_EXPIRED",
   // Pay online (ONLINE PAYMENT GATEWAY RULE)
-  "PAYMENTS_OFF", "PAYMENTS_PAUSED", "GATEWAY_CURRENCY", "NOTHING_TO_PAY", "PAYMENT_WAITING", "OVERPAY", "NEGATIVE_VALUE", "AMOUNT_DECIMALS", "GATEWAY_UNREACHABLE",
+  "PAYMENTS_OFF", "PAYMENTS_PAUSED", "GATEWAY_CURRENCY", "NOTHING_TO_PAY", "PAYMENT_WAITING", "OVERPAY", "NEGATIVE_VALUE", "AMOUNT_DECIMALS", "NUMBER_TOO_BIG", "GATEWAY_UNREACHABLE",
   "PAYMENTS_UNAVAILABLE", "AMOUNT_REQUIRED", "PAYMENT_STARTED", "PAYMENT_TRY_FAILED", "REQUEST_KEY_REUSED"];
 /** After these (and REQUEST_KEY_REUSED: the key was used for something else) the tap's try is over or already with the
  *  provider: the next tap is a new try. Why GATEWAY_UNREACHABLE too: the cloud function marked that try failed, so the same key only gave it back, and
@@ -186,8 +186,13 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   /** Pay: the payment-gateway cloud function starts the payment with the way chosen, then the customer goes to its page. */
   const startPay = useCallback(async () => {
     if (id === null || sending.current) return;
-    const typed = pay.choice === "custom" ? parseAmount(pay.amount) : null;   // the shared reader: any language's digits
-    if (pay.choice === "custom" && (!typed || !Number.isFinite(typed) || typed <= 0)) { setWinError(tableErrorKey("AMOUNT_REQUIRED")); return; }
+    let typed: number | null = null;
+    if (pay.choice === "custom") {
+      const r = checkAmount(pay.amount);   // the shared reader: any language's digits, with specific error codes
+      if (!r.ok) { setWinError(tableErrorKey(r.code === "EMPTY" || r.code === "INVALID" ? "AMOUNT_REQUIRED" : r.code)); return; }
+      if (r.value <= 0) { setWinError(tableErrorKey("NEGATIVE_VALUE")); return; }
+      typed = r.value;
+    }
     payKey.current ??= newRequestKey();
     sending.current = true; setBusy(true); setWinError(null);
     try {

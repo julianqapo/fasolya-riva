@@ -96,7 +96,7 @@ export function useApproved(t: T, active: boolean) {
   }, []);
   const cancel = useCallback(async () => {
     if (!cancelling || busyRef.current) return;
-    if (!reason.trim()) return setProblem("NOTE_REQUIRED");
+    if (!reason.trim()) return setProblem("CANCEL_NOTE_REQUIRED");
     const id = cancelling.order.id;
     setBusyNow(true); setProblem(null);
     try {

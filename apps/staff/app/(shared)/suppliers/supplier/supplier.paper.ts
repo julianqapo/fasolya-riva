@@ -9,7 +9,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { InvoiceLine, StockProduct } from "@fasolya/services/suppliers";
 import type { MenuSection, Unit } from "@fasolya/services/menu";
 import { pickText } from "@fasolya/services/text";
-import { parseAmount, parseQuantity, type Language } from "@fasolya/ui/i18n";
+import { checkAmount, checkQuantity, parseAmount, type Language } from "@fasolya/ui/i18n";
 
 /** One line of the paper as it is typed: `idProduct` null is a new product (its name, section and unit). `savedCode`: the
  *  barcode the product already has, which a paper never replaces (PRODUCT_HAS_BARCODE). */
@@ -55,10 +55,12 @@ export function linesToSend(lines: PaperLine[], language: Language): { lines: In
   for (const l of lines) {
     if (l.idProduct === null && !l.name.trim()) return { key: l.key, code: "PRODUCT_NAME_REQUIRED" };
     if (l.idProduct === null && l.idMenu === null) return { key: l.key, code: "SECTION_REQUIRED" };
-    const quantity = parseQuantity(l.quantity);
-    if (quantity === null) return { key: l.key, code: "QUANTITY_REQUIRED" };
-    const total = parseAmount(l.total);
-    if (total === null) return { key: l.key, code: "AMOUNT_REQUIRED" };
+    const qr = checkQuantity(l.quantity);
+    if (!qr.ok) return { key: l.key, code: qr.code === "EMPTY" || qr.code === "INVALID" ? "QUANTITY_REQUIRED" : qr.code };
+    const quantity = qr.value;
+    const tr = checkAmount(l.total);
+    if (!tr.ok) return { key: l.key, code: tr.code === "EMPTY" || tr.code === "INVALID" ? "AMOUNT_REQUIRED" : tr.code };
+    const total = tr.value;
     if (l.expiry && !goodDay(l.expiry)) return { key: l.key, code: "EXPIRY_INVALID" };
     const code = l.barcode.trim();
     if (code && !goodCode(code)) return { key: l.key, code: "BARCODE_INVALID" };

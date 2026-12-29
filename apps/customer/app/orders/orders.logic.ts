@@ -14,7 +14,7 @@ import { useToast } from "@fasolya/ui/components/Toast";
 import { useWhenOnline } from "../online.ts";
 import { useOnReturn } from "../on-return.ts";
 
-const KNOWN = ["OFFLINE", "TIMEOUT", "ORDER_NOT_PENDING", "TOO_MANY_ORDERS", "WISH_ALREADY_GIFTED", "NO_PERMISSION", "CUSTOMER_INACTIVE"];
+const KNOWN = ["OFFLINE", "TIMEOUT", "LOGIN_AGAIN", "ORDER_NOT_PENDING", "TOO_MANY_ORDERS", "WISH_ALREADY_GIFTED", "NO_PERMISSION", "CUSTOMER_INACTIVE"];
 export const ordersErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export function useOrders(t: (k: string) => string) {

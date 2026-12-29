@@ -13,7 +13,7 @@ import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import type { BillDetail, BillMoney, Currency, Handed, PaymentMethod } from "@fasolya/services/bills";
 import type { ClosedPage, ClosedPeriod, ClosedSort, OverpaidBill, TabPart } from "@fasolya/services/corrections";
 import type { Sort } from "@fasolya/ui/components/Table";
-import { amountText, formatMoney, parseAmount, roundMoney, type Language } from "@fasolya/ui/i18n";
+import { amountText, checkAmount, formatMoney, roundMoney, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { RequestKeys } from "@fasolya/services/request-key";
 import { joinPage, keepJoined, readKeeping } from "@fasolya/ui/table-pages";
@@ -27,7 +27,7 @@ import { countsChanged } from "../../nav-counts.logic.ts";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["PRODUCT_REMOVED", "NUMBER_TOO_BIG", "HYBRID_READ_ONLY", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NEGATIVE_VALUE", "NOT_FOUND", "CURRENCY_INACTIVE", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "CHANGE_NEEDS_CASH", "CUSTOMER_INACTIVE", "DEBT_ALREADY_PAID", "ALREADY_CANCELLED", "RATE_MISSING", "AMOUNT_REQUIRED",
+const KNOWN = ["PRODUCT_REMOVED", "NUMBER_TOO_BIG", "HYBRID_READ_ONLY", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "QUANTITY_WHOLE", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "INVALID_VALUE", "NEGATIVE_VALUE", "NOT_FOUND", "CURRENCY_INACTIVE", "NOTE_REQUIRED", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "CHANGE_NEEDS_CASH", "CUSTOMER_INACTIVE", "DEBT_ALREADY_PAID", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "RATE_MISSING", "AMOUNT_REQUIRED",
   "ITEMS_REQUIRED", "CUSTOMER_REMOVED", "REFUND_MORE_THAN_PAID", "BILL_CHANGED", "MORE_THAN_OWED", "TAB_MORE_THAN_BACK", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -225,6 +225,11 @@ export function useCorrections(t: T, language: Language) {
   // were put on it, each with the amount typed or none (as much as they owe); null with nobody on the tab, so nothing changes
   // for a bill without one. A part typed above what they owe is caught here first (the database says BILL_CHANGED).
   const tab = useMemo(() => tabOf(detail?.money ?? []), [detail]);
+  const checkPosAmount = (text: string): number | string => {
+    const r = checkAmount(text);
+    if (!r.ok) return r.code === "EMPTY" || r.code === "INVALID" ? "AMOUNT_REQUIRED" : r.code;
+    return r.value <= 0 ? "AMOUNT_REQUIRED" : r.value;
+  };
   const tabParts = (): TabPart[] | string | null => {
     if (tab.length === 0) return null;
     const parts: TabPart[] = [];
@@ -232,8 +237,8 @@ export function useCorrections(t: T, language: Language) {
       const f = form.tab[p.id] ?? {};
       if (f.off) continue;
       if (!f.amount?.trim()) { parts.push({ idCustomer: p.id }); continue; }
-      const amount = parseAmount(f.amount);
-      if (!amount) return "AMOUNT_REQUIRED";
+      const amount = checkPosAmount(f.amount);
+      if (typeof amount === "string") return amount;
       if (amount > p.owes) return "MORE_THAN_OWED";
       parts.push({ idCustomer: p.id, amount });
     }
@@ -241,8 +246,8 @@ export function useCorrections(t: T, language: Language) {
   };
   const saveMoneyBack = useCallback(async () => {
     if (!detail) return;
-    const amount = parseAmount(form.amount);
-    if (!amount) return setProblem("AMOUNT_REQUIRED");
+    const amount = checkPosAmount(form.amount);
+    if (typeof amount === "string") return setProblem(amount);
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
     const parts = tabParts();
     if (typeof parts === "string") return setProblem(parts);
@@ -264,8 +269,8 @@ export function useCorrections(t: T, language: Language) {
   const saveFix = useCallback(async () => {
     if (win?.kind !== "fix") return;
     const m = win.money;
-    const amount = parseAmount(form.amount);
-    if (!amount) return setProblem("AMOUNT_REQUIRED");
+    const amount = checkPosAmount(form.amount);
+    if (typeof amount === "string") return setProblem(amount);
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
     const parts = tabParts();
     if (typeof parts === "string") return setProblem(parts);
@@ -293,8 +298,8 @@ export function useCorrections(t: T, language: Language) {
 
   const saveOverpaymentBack = useCallback(async () => {
     if (win?.kind !== "overpayment_back" || !detail) return;
-    const amount = parseAmount(form.amount);
-    if (!amount) return setProblem("AMOUNT_REQUIRED");
+    const amount = checkPosAmount(form.amount);
+    if (typeof amount === "string") return setProblem(amount);
     if (!form.note.trim()) return setProblem("NOTE_REQUIRED");
     const cur = form.idCurrency ?? detail.base.id, what = `overpayment-back:${win.bill}`;
     await run(() => db.corrections.refundOverpayment(keyFor(what), win.bill, amount, form.method, cur, form.note),

@@ -13,7 +13,7 @@ import { addPage, oneAtATime } from "./history.places.ts";
 import { useWhenOnline } from "../../online.ts";
 import { useOnReturn } from "../../on-return.ts";
 
-const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NO_PERMISSION", "CUSTOMER_INACTIVE", "DAYS_ORDER"];
+const KNOWN = ["OFFLINE", "TIMEOUT", "LOGIN_AGAIN", "INVALID_VALUE", "NO_PERMISSION", "CUSTOMER_INACTIVE", "DAYS_ORDER"];
 export const historyErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 /** A visit is known by its place and its bill: bill numbers repeat across businesses. */
 export const visitKey = (v: Visit) => `${v.place.id}:${v.idReservation}`;

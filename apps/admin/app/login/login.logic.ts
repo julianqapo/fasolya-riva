@@ -9,7 +9,7 @@ import { errorCode } from "@fasolya/services/errors";
 import { useLanguage } from "@fasolya/ui/language";
 import { useSession } from "../session.tsx";
 
-const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "OFFLINE", "TIMEOUT",
+const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "EMAIL_INVALID", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "OFFLINE", "TIMEOUT",
   "FIELDS_REQUIRED", "CODE_REQUIRED", "NO_PERMISSION", "EMAIL_LOGIN_NEEDED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
 const RESEND_AFTER = 60;   // Supabase sends one code a minute per email
@@ -42,7 +42,7 @@ export function useLogin() {
   const sendCode = useCallback((e?: FormEvent) => {
     e?.preventDefault();
     if (!email.trim()) { setError(errorKey("FIELDS_REQUIRED")); return; }
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setError(errorKey("INVALID_VALUE")); return; }
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setError(errorKey("EMAIL_INVALID")); return; }
     void run(async () => { await auth.sendCode(email.trim(), language); setStep("code"); setCodeValue(""); setResendIn(RESEND_AFTER); });
   }, [auth, email, language, run]);
 

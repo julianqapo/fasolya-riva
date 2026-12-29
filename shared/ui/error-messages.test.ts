@@ -7,7 +7,7 @@
 // services can answer is handled by no page and has no shared message (it would only ever show "Something went wrong").
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { LANGUAGES } from "./i18n.ts";
 import { EVERY_PAGE } from "../services/errors.ts";
@@ -27,10 +27,12 @@ for (const f of globSync("cloud/functions/**/*.ts").filter((f) => !f.endsWith(".
 for (const f of globSync("shop-pc/server/src/**/*.ts").filter((f) => !f.endsWith(".test.ts")))
   for (const m of readFileSync(f, "utf8").matchAll(/(?:appError\(|code: |new CloudError\(|new OrderError\(\d+, )"([A-Z_]+)"/g)) serviceCodes.add(m[1]);
 
-const pages = globSync("apps/*/app/**/*.logic.ts").map((f) => {
-  const known = readFileSync(f, "utf8").match(/const KNOWN = \[([^\]]*)\]/);
-  return { file: f, dir: dirname(f), codes: known ? [...known[1].matchAll(/"([A-Z_]+)"/g)].map((m) => m[1]) : [] };
-});
+const pages = globSync("apps/*/app/**/*.{ts,tsx}")
+  .filter((f) => !f.endsWith(".test.ts") && !f.endsWith(".test.tsx"))
+  .map((f) => {
+    const known = readFileSync(f, "utf8").match(/const KNOWN = \[([^\]]*)\]/);
+    return { file: f, dir: dirname(f), codes: known ? [...known[1].matchAll(/"([A-Z_]+)"/g)].map((m) => m[1]) : [] };
+  });
 
 test("the codes are found", () => {
   assert.ok(serviceCodes.has("WRONG_CODE") && serviceCodes.has("LOGIN_UNAVAILABLE") && serviceCodes.has("CLOUD_ONLY"));
@@ -38,10 +40,10 @@ test("the codes are found", () => {
 });
 
 for (const p of pages.filter((x) => x.codes.length)) {
-  test(`${p.dir}: every error it handles has its words in every language`, () => {
+  test(`${p.file}: every error it handles has its words in every language`, () => {
     for (const lang of Object.keys(LANGUAGES)) {
       // a customer or admin page also speaks with its app's own words (apps/<app>/app/i18n, added by withFrame or withApp)
-      const own = p.dir.match(/^apps\/(customer|admin)\//)?.[1];
+      const own = p.dir.match(/^apps\/(customer|admin)(?:\/|$)/)?.[1];
       const page = { ...(own ? words(`apps/${own}/app`, lang) : {}), ...words(p.dir, lang) };
       for (const code of p.codes)
         assert.ok(`error.${code}` in page || `error.${code}` in SHARED[lang], `${p.file}: "error.${code}" has no ${lang} text`);
@@ -58,9 +60,9 @@ test("every staff page that explains a lost connection explains a shop PC that c
     assert.deepEqual(files.filter(([, k]) => k.includes('"OFFLINE"') && !k.includes(`"${code}"`)).map(([f]) => f), [], code);
 });
 
-// any staff save can be refused by fn_block_on_lockdown, the first step of every write: a closed business (BUSINESS_CLOSED)
-// or a shop PC locked for its move to the cloud (SYNC_LOCKDOWN). Every staff page's errorKey knows them (EVERY_PAGE), with
-// shared words. Example: business.closed_at set while a kitchen tablet was open; its Save said "Something went wrong"
+// any staff save can be refused by fn_block_on_lockdown, the first step of every write: a closed business (BUSINESS_CLOSED),
+// a shop PC locked for its move to the cloud (SYNC_LOCKDOWN), or a replaced shop PC (SERVER_REPLACED). Every staff page's
+// errorKey knows them (EVERY_PAGE), with shared words. Example: business.closed_at set while a kitchen tablet was open; its Save said "Something went wrong"
 test("every staff page knows the codes any staff save can answer, with shared words", () => {
   const raised = readFileSync("sql/rpc/fn_block_on_lockdown.sql", "utf8").replace(/--.*$/gm, "");
   for (const code of EVERY_PAGE) assert.match(raised, new RegExp(`fn_raise\\('${code}'`), `fn_block_on_lockdown still answers ${code}`);
@@ -77,32 +79,84 @@ test("every code the services and cloud functions answer has a message somewhere
   assert.deepEqual(missing, [], `no page handles and no shared message explains: ${missing.join(", ")}`);
 });
 
-// the codes a page's database functions raise (fn_raise('X') in sql/rpc) reach that page as they are: one missing from its
-// KNOWN list shows "Something went wrong". Before: send_order's COST_MISSING (a dish with no kitchen cost) was on no list, and
-// the Bill's Send did nothing at all (2026-12-07). Each page with the functions it calls that put dishes on a bill.
-// A name with "trigger:" is a trigger function (sql/triggers) the page's money rows pass through. Since 2026-12-10 the money
-// pages too: an empty dollar drawer (INSUFFICIENT_FUNDS) showed "Something went wrong" on the Bill page, and a cash payment
-// with change in dollars fixed to card (CHANGE_NEEDS_CASH) did on Corrections.
-const RAISES = (fn: string) => [...readFileSync(fn.startsWith("trigger:") ? `sql/triggers/${fn.slice(8)}.sql` : `sql/rpc/${fn}.sql`, "utf8")
-  .matchAll(/fn_raise\(\s*'([A-Z_]+)'/g)].map((m) => m[1]);
+// the codes a page's database functions (and every fn_ helper they call) raise (fn_raise('X') in sql/rpc and sql/triggers)
+// reach that page as they are: one missing from its KNOWN list shows "Something went wrong". Before: send_order's COST_MISSING
+// (a dish with no kitchen cost) was on no list, and the Bill's Send did nothing at all (2026-12-07). Following helper calls
+// recursively also prevents indirect helper codes (e.g. fn_take_payment's BILL_CHANGED or fn_place_order_line's QUANTITY_WHOLE)
+// from slipping through.
+function raises(fn: string, seen = new Set<string>()): string[] {
+  const key = fn.startsWith("trigger:") ? `sql/triggers/${fn.slice(8)}.sql` : `sql/rpc/${fn}.sql`;
+  if (seen.has(key)) return [];
+  const file = existsSync(key) ? key : [`sql/rpc/${fn}.sql`, `sql/triggers/${fn}.sql`].find((p) => existsSync(p));
+  if (!file) throw new Error(`missing SQL file for ${fn}`);
+  seen.add(key);
+  const src = readFileSync(file, "utf8").replace(/--.*$/gm, "");
+  const out = [...src.matchAll(/fn_raise\(\s*'([A-Z_]+)'/g)].map((m) => m[1]);
+  for (const m of src.matchAll(/public\.(fn_[a-z_]+)\(/g)) out.push(...raises(m[1], seen));
+  return out;
+}
 // the money rows' drawer, tips and change checks: every page that saves or cancels money meets them
 const MONEY_TRIGGERS = ["trigger:fn_business_summary_no_negative_balance", "trigger:fn_business_summary_no_negative_tips",
   "trigger:fn_reservation_transaction_change_cash"];
 // stock going back on a removed product (REMOVED PRODUCT RULE, 0346): every page that cancels or brings back an item meets it
 const STOCK_TRIGGER = "trigger:fn_product_apply_item_left";
-for (const [page, fns] of [
+const STAFF_ELSEWHERE = new Set(["LOGIN_AGAIN", "REQUEST_KEY_MISSING", ...EVERY_PAGE]);
+// Customer & Admin pages call cloud-only RPCs: fn_block_on_lockdown's SERVER_REPLACED and SYNC_LOCKDOWN only run when
+// app.origin = 'local' (on a shop PC), never on cloud.
+const CLIENT_ELSEWHERE = new Set(["REQUEST_KEY_MISSING", "SERVER_REPLACED", "SYNC_LOCKDOWN"]);
+
+const CHECKS: readonly [string, readonly string[], readonly string[]][] = [
   ["apps/staff/app/(restaurant)/bill/bill.logic.ts", ["send_order", "fn_place_order_line", "record_payment", "fn_take_payment", "close_bill",
-    "fn_close_debt", "fn_close_debts", "fn_refund_money", "cancel_transaction", "cancel_order_line", STOCK_TRIGGER, ...MONEY_TRIGGERS]],
+    "fn_close_debt", "fn_close_debts", "fn_refund_money", "cancel_transaction", "cancel_order_line", "move_bill", "ask_debt", "remove_debt_request",
+    "print_bill_again", STOCK_TRIGGER, ...MONEY_TRIGGERS], []],
   ["apps/staff/app/(shared)/corrections/corrections.logic.ts", ["correct_transaction", "refund_bill", "return_items", "fn_money_back",
-    "fn_refund_money", STOCK_TRIGGER, ...MONEY_TRIGGERS]],
-  ["apps/staff/app/(shared)/inventory/inventory.logic.ts", ["cancel_movement", "correct_batch", STOCK_TRIGGER]],
-  ["apps/staff/app/(shared)/menu/menu.logic.ts", ["update_product", "trigger:fn_product_removed_has_no_stock"]],
-  ["apps/staff/app/(shared)/online-orders/online-orders.logic.ts", ["approve_online_order_cloud", "fn_place_order_line", "cancel_online_order", STOCK_TRIGGER]],
-] as const) {
+    "fn_refund_money", STOCK_TRIGGER, ...MONEY_TRIGGERS], []],
+  ["apps/staff/app/(shared)/inventory/inventory.logic.ts", ["cancel_movement", "correct_batch", STOCK_TRIGGER], []],
+  ["apps/staff/app/(shared)/menu/menu.logic.ts", ["create_product", "update_product", "create_menu", "add_product_image", "delete_product_image",
+    "trigger:fn_product_removed_has_no_stock"], []],
+  ["apps/staff/app/(shared)/online-orders/online-orders.logic.ts", ["approve_online_order_cloud", "approve_online_order", "fn_place_order_line",
+    "cancel_online_order", STOCK_TRIGGER], []],
+  // bookings only takes deposits (cash IN via record_payment -> CHANGE_NEEDS_CASH); refunds happen on Bill, never tips
+  ["apps/staff/app/(restaurant)/bookings/bookings.logic.ts", ["create_booking", "update_booking", "cancel_booking", "mark_booking_arrived",
+    "open_booking_bill", "trigger:fn_reservation_transaction_change_cash"], []],
+  // debt payments and write-offs never touch tips
+  ["apps/staff/app/(shared)/customers/customers.logic.ts", ["find_or_create_business_customer", "update_business_customer",
+    "record_debt_payment", "write_off_debt", "trigger:fn_business_summary_no_negative_balance", "trigger:fn_reservation_transaction_change_cash"], []],
+  // expenses and cash in/out never touch reservation_transaction (change_cash trigger)
+  ["apps/staff/app/(shared)/expenses/expenses.logic.ts", ["record_expenditure", "cancel_expenditure", "record_add_take_money",
+    "cancel_add_take_money", "create_expenditure_type", "update_expenditure_type", "trigger:fn_business_summary_no_negative_balance",
+    "trigger:fn_business_summary_no_negative_tips"], []],
+  ["apps/staff/app/(shared)/staff/staff.logic.ts", ["add_staff", "update_staff", "set_staff_permission"], []],
+  ["apps/staff/app/(shared)/suppliers/supplier/supplier.logic.ts", ["create_invoice_with_stock", "receive_stock_lines",
+    "record_invoice_payment", "cancel_invoice_transaction", "set_invoice_due_date", "update_supplier", "correct_batch",
+    "delete_unused_batch", "record_return_to_supplier", "cancel_movement", STOCK_TRIGGER, "trigger:fn_business_summary_no_negative_balance"], []],
+  // checkout_order handles REQUEST_KEY_REUSED directly (returns "already")
+  ["apps/customer/app/order.logic.ts", ["checkout_order"], ["REQUEST_KEY_REUSED"]],
+  ["apps/customer/app/[slug]/(restaurant)/table/table.logic.ts", ["create_gift_wish", "gift_wish", "leave_table", "ask_for_bill", "answer_chat"], []],
+  // alerts.logic.ts maps NAME_REQUIRED directly to "alert.ask_name_required" in alertErrorKey
+  ["apps/customer/app/alerts.logic.ts", ["answer_debt_request", "answer_debt", "answer_chat"], ["NAME_REQUIRED"]],
+  ["apps/customer/app/account/account.logic.ts", ["delete_customer_account", "start_debt_payment", "set_my_customer_email",
+    "set_my_customer_language", "unblock_customer"], []],
+  ["apps/customer/app/orders/orders.logic.ts", ["cancel_pending_order"], []],
+  ["apps/customer/app/[slug]/join/[id]/[token]/[token].logic.ts", ["join_reservation"], []],
+  ["apps/admin/app/businesses/businesses.logic.ts", ["admin_add_month", "admin_reverse_month", "admin_business_detail", "admin_list_businesses"], []],
+  ["apps/admin/app/settings/settings.logic.ts", ["admin_add_admin", "admin_disable_admin", "admin_delete_admin",
+    "admin_add_alert_email", "admin_remove_alert_email", "admin_record_backup"], []],
+  // read-only admin pages pass p_change = false to fn_admin_login, so ADMIN_CODE_NEEDED is never raised there
+  ["apps/admin/app/alerts/alerts.logic.ts", ["admin_list_alerts", "admin_mark_alerts_seen"], ["ADMIN_CODE_NEEDED"]],
+  ["apps/admin/app/errors/errors.logic.ts", ["admin_list_errors"], ["ADMIN_CODE_NEEDED"]],
+  ["apps/admin/app/shop-pcs/shop-pcs.logic.ts", ["admin_list_shop_pcs"], ["ADMIN_CODE_NEEDED"]],
+  ["apps/admin/app/overview/overview.logic.ts", ["admin_business_counts"], ["ADMIN_CODE_NEEDED"]],
+];
+
+for (const [page, fns, skip] of CHECKS) {
   test(`${page}: every code ${fns.join(", ")} can raise has its words`, () => {
     const known = pages.find((p) => p.file === page)!.codes;
-    const missing = [...new Set(fns.flatMap(RAISES))].filter((c) => !known.includes(c));
-    assert.ok(fns.flatMap(RAISES).length > 3, "the codes are found");
+    const ignore = page.startsWith("apps/staff/") ? STAFF_ELSEWHERE : CLIENT_ELSEWHERE;
+    const skipped = new Set(skip);
+    const raised = [...new Set(fns.flatMap((fn) => raises(fn)))];
+    const missing = raised.filter((c) => !known.includes(c) && !ignore.has(c) && !skipped.has(c));
+    assert.ok(raised.length > 0, "the codes are found");
     assert.deepEqual(missing, [], `${page} shows "Something went wrong" for: ${missing.join(", ")}`);
   });
 }

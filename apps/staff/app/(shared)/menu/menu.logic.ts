@@ -12,7 +12,7 @@ import type { MenuPage, MenuProduct, MenuSection, MenuSort, Unit } from "@fasoly
 import type { SavedNote } from "@fasolya/services/settings";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { pickText, type LocalText } from "@fasolya/services/text";
-import { amountText, parseAmount, type Language } from "@fasolya/ui/i18n";
+import { amountText, checkAmount, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { usePhotos } from "./menu.photos.ts";
 import { newRequestKey } from "@fasolya/services/request-key";
@@ -27,7 +27,7 @@ import { qrPng, saveFile } from "@fasolya/ui/qr-image";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (its i18n or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["PRODUCT_HAS_STOCK", "PRODUCT_ON_OPEN_BILL", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "MAX_IMAGES", "UPLOAD_FAILED", "PHOTO_REQUIRED", "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "NAME_REQUIRED", "SECTION_REQUIRED", "SECTION_NOT_EMPTY", "SECTION_REMOVED", "PRICE_INVALID", "COST_INVALID", "PRICE_KEEP", "PRODUCT_LOCKED", "DESCRIPTION_TOO_LONG", "BARCODE_INVALID", "BARCODE_TAKEN",
+const KNOWN = ["PRODUCT_HAS_STOCK", "PRODUCT_ON_OPEN_BILL", "AMOUNT_DECIMALS", "NUMBER_TOO_BIG", "REQUEST_KEY_REUSED", "MAX_IMAGES", "UPLOAD_FAILED", "PHOTO_REQUIRED", "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "NAME_REQUIRED", "SECTION_REQUIRED", "SECTION_NOT_EMPTY", "SECTION_REMOVED", "PRICE_INVALID", "COST_INVALID", "PRICE_KEEP", "PRODUCT_LOCKED", "DESCRIPTION_TOO_LONG", "BARCODE_INVALID", "BARCODE_TAKEN",
   "NOT_FOUND", "NEGATIVE_VALUE", "INVALID_VALUE", "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
@@ -223,11 +223,19 @@ export function useMenu(t: T, language: Language) {
     const f = form;
     if (!hasName(f.name)) return setProblem("NAME_REQUIRED");
     if (f.idMenu === null) return setProblem("SECTION_REQUIRED");
-    const price = f.price.trim() ? parseAmount(f.price) : null;
-    if (f.price.trim() && price === null) return setProblem("PRICE_INVALID");
+    let price: number | null = null;
+    if (f.price.trim()) {
+      const r = checkAmount(f.price);
+      if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "PRICE_INVALID" : r.code);
+      price = r.value;
+    }
     if (current?.price != null && price === null) return setProblem("PRICE_KEEP");
-    const cost = f.isPrepared && f.cost.trim() ? parseAmount(f.cost) : null;
-    if (f.isPrepared && f.cost.trim() && cost === null) return setProblem("COST_INVALID");
+    let cost: number | null = null;
+    if (f.isPrepared && f.cost.trim()) {
+      const r = checkAmount(f.cost);
+      if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "COST_INVALID" : r.code);
+      cost = r.value;
+    }
     setBusyNow(true);
     setProblem(null);
     try {

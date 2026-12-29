@@ -16,7 +16,7 @@ import { coverIn, leftToPay, sameCurrencyChange, toBase, type BillDebts, type Bi
 import type { MenuData, MenuProduct } from "@fasolya/services/menu";
 import type { Customer } from "@fasolya/services/customers";
 import { pickText } from "@fasolya/services/text";
-import { amountText, formatMoney, parseAmount, roundMoney, type Language } from "@fasolya/ui/i18n";
+import { amountText, checkAmount, formatMoney, parseAmount, roundMoney, type Language } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
 import { RequestKeys } from "@fasolya/services/request-key";
@@ -31,13 +31,13 @@ import type { MenuView } from "@fasolya/ui/components/ViewSwitch";
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
 /** Codes this page has its own words for (or the shared ones); anything else shows error.UNKNOWN. */
-const KNOWN = ["PRODUCT_REMOVED", "CURRENCY_INACTIVE", "COST_MISSING", "AMOUNT_DECIMALS", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
+const KNOWN = ["PRODUCT_REMOVED", "CURRENCY_INACTIVE", "COST_MISSING", "AMOUNT_DECIMALS", "QUANTITY_DECIMALS", "QUANTITY_WHOLE", "REQUEST_KEY_REUSED", "SAVED_WITH_EARLIER", "BILL_CLOSED", "PRODUCT_UNAVAILABLE", "PRICE_MISSING", "INSUFFICIENT_STOCK", "INVALID_VALUE", "NEGATIVE_VALUE",
   "LINE_ALREADY_CANCELLED", "CHANGE_NEEDS_CASH", "INSUFFICIENT_FUNDS", "TIPS_EXCEEDED", "RATE_MISSING", "ALREADY_CANCELLED", "ALREADY_A_REVERSAL", "CHANGE_LINKED",
   "BILL_UNPAID", "PAID_TOO_MUCH", "BILL_ALREADY_PAID", "BILL_CHANGED", "NOTHING_DUE", "SAVE_PAYMENT_FIRST", "TOO_MUCH_SETTLED", "EXTRA_REQUIRED", "BACK_TOO_BIG", "ORDER_NOT_READY", "NOTE_REQUIRED", "CUSTOMER_INACTIVE", "DEBT_NEEDS_CONFIRMATION", "DEBT_NOT_CONFIRMED", "DEBT_DENIED", "DEBT_AMOUNT_CHANGED", "DEBT_ALREADY_ASKED", "DEBT_NOT_ASKED",
   "CUSTOMER_LEFT", "DEBT_ALREADY_USED", "DEBT_REQUEST_ENDED", "NUMBER_TOO_BIG", "DEBT_NEEDS_INTERNET", "DEBT_ALREADY_PAID", "CUSTOMER_REMOVED", "CASH_BACK_TOO_BIG", "NOT_FOUND", "BILL_MISSING",
   "AMOUNT_REQUIRED", "CUSTOMER_REQUIRED", "NAME_REQUIRED", "CUSTOMER_NAME_TAKEN", "CART_EMPTY", "PERCENT_INVALID", "PLACE_TAKEN", "PLACE_UNAVAILABLE",
   "ORDER_TYPE_NOT_ALLOWED", "HYBRID_READ_ONLY", "NO_BILL_PRINTER",
-  "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "EMERGENCY_CLOSED"];
+  "NO_PERMISSION", "SUBSCRIPTION_EXPIRED", "STAFF_INACTIVE", "TIMEOUT", "OFFLINE", "DATABASE_AWAY", "DATABASE_BUSY", "CLOUD_UNREACHABLE", "CLOUD_NOT_PAIRED", "CLOUD_LOGIN_REFUSED", "EMERGENCY_CLOSED"];
 export const errorKey = (code: string) => (KNOWN.includes(code) || EVERY_PAGE.includes(code) ? `error.${code}` : "error.UNKNOWN");
 
 export type CartLine = { idProduct: number; quantity: number; note: string };
@@ -388,8 +388,10 @@ export function useBill(t: T, language: string) {
   }, [bill, discount]);
   const saveDiscount = useCallback(async () => {
     if (!bill || busyRef.current) return;
-    const value = discountValue();
-    if (value === null || value <= 0) return setProblem("AMOUNT_REQUIRED");
+    const r = checkAmount(discount.value);
+    if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "AMOUNT_REQUIRED" : r.code);
+    const value = r.value;
+    if (value <= 0) return setProblem("NEGATIVE_VALUE");
     if (discount.type === "percent" && value > 100) return setProblem("PERCENT_INVALID");
     setBusyNow(true); setProblem(null);
     // a discount set now is a new one to remove: the key of an earlier Remove whose reply was lost is forgotten, else removing
@@ -471,16 +473,23 @@ export function useBill(t: T, language: string) {
   const payment = (): Payment | string => {
     // closing, with the debt and the write-off already covering what is left: no money is due
     if (closing && due === 0) return "NOTHING_DUE";
-    if (!payAmount || payAmount <= 0 || !base) return "AMOUNT_REQUIRED";
+    if (!base || !payCurrency) return "AMOUNT_REQUIRED";
+    const pr = checkAmount(pay.amount);
+    if (!pr.ok) return pr.code === "EMPTY" || pr.code === "INVALID" ? "AMOUNT_REQUIRED" : pr.code;
+    if (pr.value <= 0) return "NEGATIVE_VALUE";
     if (canGiveBack && extraWay === null) return "EXTRA_REQUIRED";
-    if (canGiveBack && extraWay === "part" && (!backAmount || backAmount <= 0)) return "AMOUNT_REQUIRED";
-    if (canGiveBack && extraWay === "part" && (backBase === null || backBase > extra)) return "BACK_TOO_BIG";
+    if (canGiveBack && extraWay === "part") {
+      const br = checkAmount(back);
+      if (!br.ok) return br.code === "EMPTY" || br.code === "INVALID" ? "AMOUNT_REQUIRED" : br.code;
+      if (br.value <= 0) return "NEGATIVE_VALUE";
+      if (backBase === null || backBase > extra) return "BACK_TOO_BIG";
+    }
     const keepChange = extra > 0 && !(canGiveBack && extraWay === "change");
     // a tip, part back, or a share paid while closing with a debt or write-off is split against what is due, never the whole
     // bill (0232, all back too since 0281: change in another currency then counts against the share, so the debt or write-off
     // typed still fits what is left). Sent with every payment (2026-12-23): the database refuses it with BILL_CHANGED if less is
     // left now than this screen shows. Why: a plain payment did not say it, so 50,000 taken on an old screen was saved whole
-    return { amount: payAmount, idCurrency: pay.idCurrency, method: pay.method, change, changeIdCurrency: changeCur?.id ?? base.id, keepChange,
+    return { amount: pr.value, idCurrency: pay.idCurrency, method: pay.method, change, changeIdCurrency: changeCur?.id ?? base.id, keepChange,
       payFor: due > 0 ? due : undefined };
   };
   // closing, after a payment was saved: the window stays for the next part; the form starts again on what is left now.
@@ -576,19 +585,23 @@ export function useBill(t: T, language: string) {
   const askDebt = useCallback(async () => {
     if (busyRef.current) return;
     if (seat === null) return setProblem("CUSTOMER_REQUIRED");
-    if (typedDebt <= 0) return setProblem("AMOUNT_REQUIRED");
+    const r = checkAmount(debt);
+    if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "AMOUNT_REQUIRED" : r.code);
+    if (r.value <= 0) return setProblem("NEGATIVE_VALUE");
     setBusyNow(true); setProblem(null);
-    try { await withTimeout(db.bills.askDebt(seat, typedDebt)); toast(t("toast.debt_asked")); setDebt(""); }
+    try { await withTimeout(db.bills.askDebt(seat, r.value)); toast(t("toast.debt_asked")); setDebt(""); }
     catch (e) { setProblem(errorCode(e)); }
     finally { await loadDebts(); setBusyNow(false); }
-  }, [seat, typedDebt, db, toast, t, loadDebts, setBusyNow]);
+  }, [seat, debt, db, toast, t, loadDebts, setBusyNow]);
   /** Puts the customer chosen on the tab with the amount typed, so the next person can be chosen (SEVERAL ON THE TAB RULE). A
    *  new customer is saved first, outside the close: if the close is then refused, they are on the list already. Choosing
    *  them again takes them off the list, to change their part. */
   const addToTab = useCallback(async () => {
     if (busyRef.current) return;
     if (customer === null) return setProblem("CUSTOMER_REQUIRED");
-    if (typedDebt <= 0) return setProblem("AMOUNT_REQUIRED");
+    const r = checkAmount(debt);
+    if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "AMOUNT_REQUIRED" : r.code);
+    if (r.value <= 0) return setProblem("NEGATIVE_VALUE");
     const name = newCustomer.name.trim();
     if (customer === "new" && !name) return setProblem("NAME_REQUIRED");
     // CUSTOMER NAME RULE: a name already in the list (capitals ignored) is that customer; the database refuses it too
@@ -598,11 +611,11 @@ export function useBill(t: T, language: string) {
       const id = customer === "new" ? await withTimeout(db.customers.findOrAdd(name, newCustomer.phone.trim() || null)) : customer;
       if (customer === "new") void withTimeout(db.customers.list()).then(setCustomers).catch(() => {});
       const shown = customer === "new" ? name : (customers ?? []).find((c) => c.id === customer)?.name ?? "";
-      setTabList((l) => [...l.filter((c) => c.idCustomer !== id), { idCustomer: id, name: shown, amount: typedDebt }]);
+      setTabList((l) => [...l.filter((c) => c.idCustomer !== id), { idCustomer: id, name: shown, amount: r.value }]);
       setCustomer(null); setDebt(""); setNewCustomer({ name: "", phone: "" }); setCustomerSearch("");
     } catch (e) { setProblem(errorCode(e)); }
     finally { setBusyNow(false); }
-  }, [customer, typedDebt, newCustomer, customers, db, setBusyNow]);
+  }, [customer, debt, newCustomer, customers, db, setBusyNow]);
   const removeFromTab = useCallback((id: number) => { setTabList((l) => l.filter((c) => c.idCustomer !== id)); setProblem(null); }, []);
   /** Takes a request back (waiting, confirmed or denied) while the bill is open, so the guest can be asked again. */
   const removeDebt = useCallback(async (id: number) => {
@@ -628,10 +641,18 @@ export function useBill(t: T, language: string) {
   const closeBill = useCallback(async () => {
     if (!bill || unread || busyRef.current) return;
     setProblem(null);
+    if (left > 0 && debt.trim() && !(seat !== null && guestRequests.some((r) => r.idJoin === seat))) {
+      const dr = checkAmount(debt);
+      if (!dr.ok) return setProblem(dr.code === "EMPTY" || dr.code === "INVALID" ? "AMOUNT_REQUIRED" : dr.code);
+    }
+    if (left > 0 && writeOff.trim()) {
+      const wr = checkAmount(writeOff);
+      if (!wr.ok) return setProblem(wr.code === "EMPTY" || wr.code === "INVALID" ? "AMOUNT_REQUIRED" : wr.code);
+    }
     // a payment typed and not saved yet that covers what is left is saved by Close itself, then the bill closes: one tap
     // for the usual "the table pays it all" (owner, 2026-12-07). One that covers only part must be saved first, so the
     // rest can be settled; without a rate the payment's own save says RATE_MISSING.
-    const payFirst = still > 0 && !!payAmount && (way === "pay" || !payAuto);
+    const payFirst = still > 0 && pay.amount.trim().length > 0 && (way === "pay" || !payAuto);
     if (payFirst && handedBase !== null && handedBase < still) return setProblem("SAVE_PAYMENT_FIRST");
     const typedPayment = payFirst ? payment() : null;
     if (typeof typedPayment === "string") return setProblem(typedPayment);
@@ -716,7 +737,7 @@ export function useBill(t: T, language: string) {
         }
       }
     } finally { setBusyNow(false); }
-  }, [bill, unread, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, changeCur, load, debtAmount, writeOffAmount, refundMethod, refundCurrency, language, note, customer, customers, newCustomer, seat, seatNames, requestOf,
+  }, [bill, unread, still, way, payAmount, payAuto, handedBase, pay, change, extraWay, back, changeCur, load, debt, writeOff, debtAmount, writeOffAmount, refundMethod, refundCurrency, language, note, customer, customers, newCustomer, seat, seatNames, requestOf,
     guestRequests, tabList, typedCounts, left,
     loadDebts, db, toast, t, router, refreeze, finishClose, setBusyNow]);
 

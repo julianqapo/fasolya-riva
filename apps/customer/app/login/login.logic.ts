@@ -14,7 +14,7 @@ import { useLanguage } from "@fasolya/ui/language";
 import { useSession } from "../session.tsx";
 import { nextPage, nicknameOk } from "./login.next.ts";
 
-const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "OFFLINE", "TIMEOUT",
+const KNOWN = ["CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "EMAIL_INVALID", "INVALID_VALUE", "WRONG_CODE", "LOGIN_BLOCKED", "LOGIN_AGAIN", "CUSTOMER_INACTIVE", "OFFLINE", "TIMEOUT",
   "FIELDS_REQUIRED", "CODE_REQUIRED", "NAME_REQUIRED", "NICKNAME_REQUIRED", "NICKNAME_LONG", "NO_PERMISSION",
   "PASSKEY_CANCELLED", "PASSKEY_NOT_FOUND", "PASSKEY_EXPIRED", "PASSKEY_UNSUPPORTED", "PASSKEY_UNAVAILABLE", "PASSKEY_FAILED",
   "PASSKEY_ALREADY_ADDED", "PASSKEY_LIMIT", "SIGNUP_LIMIT", "SIGNUP_UNAVAILABLE"];
@@ -84,7 +84,7 @@ export function useLogin() {
   const sendCode = useCallback((e?: FormEvent) => {
     e?.preventDefault();
     if (!email.trim()) { setError(loginErrorKey("FIELDS_REQUIRED")); return; }
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setError(loginErrorKey("INVALID_VALUE")); return; }
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setError(loginErrorKey("EMAIL_INVALID")); return; }
     void run(async () => { await auth.sendCode(email, language); setStep("code"); setCodeValue(""); setResendIn(RESEND_AFTER); }, "email");
   }, [auth, email, language, run]);
 

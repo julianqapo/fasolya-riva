@@ -130,6 +130,7 @@
   "photo.lost_hint": "This photo never arrived. Remove it, then add it again.",
   "error.MAX_IMAGES": "This product already has 3 photos. Remove one first.",
   "error.UPLOAD_FAILED": "The photo did not upload. Check the internet and try again.",
+  "error.UPLOAD_FAILED.shop_pc": "The photo could not be sent to the shop PC. Check the Wi-Fi and try again.",
   "error.PHOTO_REQUIRED": "Choose a photo first.",
   "error.IMAGE_UNREADABLE": "This file is not a photo this browser can open. Choose a JPG or PNG.",
   "error.IMAGE_TOO_BIG": "This photo stays too big even made smaller. Choose a simpler one.",

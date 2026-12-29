@@ -13,7 +13,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { newRequestKey } from "@fasolya/services/request-key";
-import { parseAmount } from "@fasolya/ui/i18n";
+import { checkAmount } from "@fasolya/ui/i18n";
 import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { DbError, errorCode } from "@fasolya/services/errors";
@@ -33,13 +33,13 @@ import { alertsChanged } from "../alerts.logic.ts";
 import { clearOrderStorage } from "../order.storage.ts";
 import { canDelete, confirmWord, emailMatches } from "./delete-confirm.ts";
 
-const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "PHOTO_NOT_UPLOADED", "UPLOAD_FAILED",
+const KNOWN = ["OFFLINE", "TIMEOUT", "LOGIN_AGAIN", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "PHOTO_NOT_UPLOADED", "UPLOAD_FAILED",
   "IMAGE_UNREADABLE", "IMAGE_TOO_BIG", "DEBT_ALREADY_ANSWERED", "ORDER_ACTIVE", "NAME_REQUIRED", "NICKNAME_REQUIRED", "NICKNAME_LONG", "PHONE_REQUIRED", "ADDRESS_REQUIRED",
   "PASSKEY_CANCELLED", "PASSKEY_ALREADY_ADDED", "PASSKEY_LIMIT", "PASSKEY_UNSUPPORTED", "PASSKEY_UNAVAILABLE", "PASSKEY_FAILED", "LAST_SIGN_IN",
-  "EMAIL_TAKEN", "CODE_TOO_SOON", "EMAIL_LIMIT", "WRONG_CODE", "CODE_REQUIRED", "FIELDS_REQUIRED", "LOGIN_BLOCKED", "EMAIL_NOT_CHANGED",
+  "EMAIL_TAKEN", "CODE_TOO_SOON", "EMAIL_LIMIT", "SIGNUPS_CLOSED", "WRONG_CODE", "CODE_REQUIRED", "FIELDS_REQUIRED", "LOGIN_BLOCKED", "EMAIL_NOT_CHANGED",
   // paying a debt online (0319, ONLINE PAYMENT GATEWAY RULE point 12)
   "DEBT_NOT_CONFIRMED", "BUSINESS_CLOSED", "SUBSCRIPTION_EXPIRED", "PAYMENTS_OFF", "PAYMENTS_PAUSED", "GATEWAY_CURRENCY", "NOTHING_TO_PAY",
-  "PAYMENT_WAITING", "OVERPAY", "NEGATIVE_VALUE", "AMOUNT_DECIMALS", "GATEWAY_UNREACHABLE", "PAYMENTS_UNAVAILABLE", "AMOUNT_REQUIRED",
+  "PAYMENT_WAITING", "OVERPAY", "NEGATIVE_VALUE", "AMOUNT_DECIMALS", "NUMBER_TOO_BIG", "GATEWAY_UNREACHABLE", "PAYMENTS_UNAVAILABLE", "AMOUNT_REQUIRED",
   "PAYMENT_STARTED", "PAYMENT_TRY_FAILED", "REQUEST_KEY_REUSED"];
 /** After these the tap's try is over or already with the provider: the next tap is a new try (as the Bill tab's Pay online). */
 const NEW_TAP = ["PAYMENT_WAITING", "PAYMENT_STARTED", "PAYMENT_TRY_FAILED", "GATEWAY_UNREACHABLE"];
@@ -220,8 +220,13 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     /** Pay with …: the cloud function starts the payment (the database works out what is owed), then the provider's page. */
     payDebt: async () => {
       if (!paying || sending.current) return;
-      const typed = payForm.all ? null : parseAmount(payForm.amount);   // the shared reader: any language's digits
-      if (!payForm.all && (!typed || !Number.isFinite(typed) || typed <= 0)) { setError(accountErrorKey("AMOUNT_REQUIRED")); return; }
+      let typed: number | null = null;
+      if (!payForm.all) {
+        const r = checkAmount(payForm.amount);   // the shared reader: any language's digits, with specific error codes
+        if (!r.ok) { setError(accountErrorKey(r.code === "EMPTY" || r.code === "INVALID" ? "AMOUNT_REQUIRED" : r.code)); return; }
+        if (r.value <= 0) { setError(accountErrorKey("NEGATIVE_VALUE")); return; }
+        typed = r.value;
+      }
       payKey.current ??= newRequestKey();
       sending.current = true; setBusy(true); setError(null);
       try {

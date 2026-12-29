@@ -37,6 +37,7 @@
   "error.ORDER_NOT_PENDING": "This order was already answered, cancelled by the customer, or it expired.",
   "error.PRICE_CHANGED": "A price changed after the customer ordered.",
   "error.NOTE_REQUIRED": "Write why for every item you left out.",
+  "error.CANCEL_NOTE_REQUIRED": "Write why you are cancelling this order.",
   "error.PRODUCT_UNAVAILABLE": "An item is no longer on the menu. Leave it out or reject the order.",
   "error.INSUFFICIENT_STOCK": "Not enough stock for an item. Leave it out or reject the order.",
   "error.PRICE_MISSING": "An item has no price now. Set it in Menu, or leave it out.",

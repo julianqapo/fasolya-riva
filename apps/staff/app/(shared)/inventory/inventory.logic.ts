@@ -12,7 +12,7 @@ import { errorCode, EVERY_PAGE, withTimeout } from "@fasolya/services/errors";
 import { DETAIL_PAGE, pickedGone, type Batch, type DetailWant, type LossKind, type Movement, type StockItem, type StockPage, type StockSort } from "@fasolya/services/inventory";
 import type { Sort } from "@fasolya/ui/components/Table";
 import type { Language } from "@fasolya/ui/i18n";
-import { amountText, parseQuantity } from "@fasolya/ui/i18n";
+import { amountText, checkQuantity } from "@fasolya/ui/i18n";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "../../session.tsx";
 import { usePageAllowed } from "../../allowed.tsx";
@@ -220,8 +220,9 @@ export function useInventory(t: T, language: Language, autoPick = false) {
 
   const saveLoss = useCallback(async () => {
     if (win?.kind !== "loss") return;
-    const q = parseQuantity(form.quantity);
-    if (q === null) return setProblem("QUANTITY_REQUIRED");
+    const r = checkQuantity(form.quantity);
+    if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "QUANTITY_REQUIRED" : r.code);
+    const q = r.value;
     const b = win.batch;
     // one key per batch, whatever the reason picked: a retry with another reason is refused, never saved a second time
     const what = `loss:${b.id}`;
@@ -240,8 +241,12 @@ export function useInventory(t: T, language: Language, autoPick = false) {
     if (win?.kind !== "limit") return;
     const p = win.product;   // the one the window was opened for, never whoever is picked at Save
     const typed = form.quantity.trim();
-    const n = typed ? parseQuantity(typed) : null;
-    if (typed && n === null) return setProblem("LIMIT_INVALID");
+    let n: number | null = null;
+    if (typed) {
+      const r = checkQuantity(typed);
+      if (!r.ok) return setProblem(r.code === "EMPTY" || r.code === "INVALID" ? "LIMIT_INVALID" : r.code);
+      n = r.value;
+    }
     await run(() => db.inventory.setLowLimit(p.id, n), t(n === null ? "toast.limit_off" : "toast.limit"));
   }, [win, form, run, db, t]);
 

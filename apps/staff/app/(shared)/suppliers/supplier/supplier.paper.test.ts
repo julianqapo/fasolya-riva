@@ -49,3 +49,16 @@ test("the camera takes a code only once two pictures in a row read the same one"
   assert.equal(fresh("A123"), null, "so the first code alone again is not enough");
   assert.equal(fresh("A123"), "A123");
 });
+
+test("linesToSend distinguishes missing, negative, too many decimals, and too-big quantities and totals", () => {
+  assert.equal(answer([line({ quantity: "" })]), "QUANTITY_REQUIRED");
+  assert.equal(answer([line({ quantity: "0" })]), "NEGATIVE_VALUE");
+  assert.equal(answer([line({ quantity: "-2" })]), "NEGATIVE_VALUE");
+  assert.equal(answer([line({ quantity: "1.2345" })]), "QUANTITY_DECIMALS");
+  assert.equal(answer([line({ quantity: "100000000000" })]), "NUMBER_TOO_BIG");
+  assert.equal(answer([line({ total: "" })]), "AMOUNT_REQUIRED");
+  assert.equal(answer([line({ total: "0" })]), "OK", "free goods with zero total are allowed");
+  assert.equal(answer([line({ total: "-5" })]), "NEGATIVE_VALUE");
+  assert.equal(answer([line({ total: "10.1234" })]), "AMOUNT_DECIMALS");
+  assert.equal(answer([line({ total: "1000000000000001" })]), "NUMBER_TOO_BIG");
+});
