@@ -17,6 +17,7 @@ export default function RestaurantOnly({ children, params }: { children: ReactNo
   const router = useRouter();
   const [ok, setOk] = useState(() => restaurants.has(slug));
   useEffect(() => {
+    setOk(restaurants.has(slug));
     let live = true;
     place.get(slug).then((p) => { if (!live) return; if (p?.type === "restaurant") { restaurants.add(slug); setOk(true); } else router.replace(`/${slug}`); },
       () => { if (live) setOk(true); });   // offline: the page itself shows the failure

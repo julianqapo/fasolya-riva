@@ -92,7 +92,10 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
 
   // navigating to another place starts fresh (never showing the previous place's menu); signing out clears personal lists
   useEffect(() => {
-    setPlace(undefined); setDishes([]); setMenuRead(false); setPhotos({}); setSection(0); setChanged(null); setError(null); chose.current = false;
+    asked.current++; menuAsked.current++;
+    setPlace(undefined); setDishes([]); setMenuRead(false); setPhotos({}); setSection(0); setChanged(null); setError(null);
+    setLoadError(null); setDeliverWin(null); setDeliverError(null); setNoteFor(null); setViewer(null); setContactId(null); setAddressId(null);
+    chose.current = false;
   }, [slug]);
   useEffect(() => {
     if (!signedIn) { setSeat(null); setContacts([]); setAddresses([]); setContactId(null); setAddressId(null); }
@@ -249,6 +252,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
       try {
         const before = new Set(contacts.map((c) => c.id)), list = await fresh.savePhone();
         if (list) { setContacts(list); setContactId(list.find((c) => !before.has(c.id))?.id ?? null); }
+        else void load();
         setDeliverWin(null); setError(null);
       } catch (e) { setDeliverError(orderErrorKey(e instanceof DbError ? e.code : errorCode(e))); }
       finally { addingRef.current = false; setAdding(false); }
@@ -259,6 +263,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
       try {
         const before = new Set(addresses.map((a) => a.id)), list = await fresh.saveAddress();
         if (list) { setAddresses(list); setAddressId(list.find((a) => !before.has(a.id))?.id ?? null); }
+        else void load();
         setDeliverWin(null); setError(null);
       } catch (e) { setDeliverError(orderErrorKey(e instanceof DbError ? e.code : errorCode(e))); }
       finally { addingRef.current = false; setAdding(false); }

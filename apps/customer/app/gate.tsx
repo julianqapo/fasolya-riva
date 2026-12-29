@@ -36,9 +36,10 @@ export function SignedIn({ children, tab }: { children: ReactNode; tab?: Tab }) 
   const path = usePathname();
   const ok = profileComplete(session?.profile);
   const naming = !!session && !ok;   // signed in, the name step still to do
-  useEffect(() => { if (ready && !ok && (!tab || naming)) router.replace(`/login?next=${encodeURIComponent(path)}`); }, [ready, ok, tab, naming, router, path]);
+  const full = typeof window !== "undefined" ? path + window.location.search : path;
+  useEffect(() => { if (ready && !ok && (!tab || naming)) router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`); }, [ready, ok, tab, naming, router, path]);
   if (ok) return <>{children}</>;
-  if (ready && tab && !naming) return <SignedOutPage tab={tab} next={path} />;
+  if (ready && tab && !naming) return <SignedOutPage tab={tab} next={full} />;
   if (failed) return <NotCheckedPage tab={tab} error={failed} onRetry={retry} />;
   return <Splash />;   // still reading the sign-in, or on its way to the login page
 }

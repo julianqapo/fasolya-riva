@@ -9,19 +9,24 @@ export function useOnReturn(read: () => void) {
   const latest = useRef(read);
   latest.current = read;
   useEffect(() => {
-    let last = Date.now();
-    const go = () => {
+    let last = 0;
+    const onVisible = () => {
       if (document.visibilityState !== "visible") return;
       const now = Date.now();
       if (now - last < QUIET_MS) return;
       last = now;
       latest.current();
     };
-    document.addEventListener("visibilitychange", go);
-    window.addEventListener("online", go);
+    const onOnline = () => {
+      if (document.visibilityState !== "visible") return;
+      last = Date.now();
+      latest.current();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
     return () => {
-      document.removeEventListener("visibilitychange", go);
-      window.removeEventListener("online", go);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
     };
   }, []);
 }

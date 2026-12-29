@@ -13,10 +13,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { newRequestKey } from "@fasolya/services/request-key";
-import { checkAmount } from "@fasolya/ui/i18n";
+import { checkAmount, latinDigits } from "@fasolya/ui/i18n";
 import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
-import { DbError, errorCode } from "@fasolya/services/errors";
+import { DbError, errorCode, NO_ANSWER } from "@fasolya/services/errors";
 import type { Address, Contact, Debt, Passkey, PayMethod } from "@fasolya/services/customer";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { NO_EDIT, clamp, renderEdit, type PhotoEdit } from "@fasolya/ui/photo-edit";
@@ -72,6 +72,8 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   const [deleteSure, setDeleteSure] = useState(false);
   const [deleteTyping, setDeleteTyping] = useState(false);   // "not your email" waits until they leave the field, never mid-word
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);   // null: not read yet, or the project has passkeys off
+  const [passkeysError, setPasskeysError] = useState<string | null>(null);
+  const passkeysAsked = useRef(0);
   const [canPasskey, setCanPasskey] = useState(false);   // this browser can add one; known after the first draw
   // Add email: the address, then the 6-digit code sent to it (PASSKEY SIGN-UP RULE point 6)
   const [emailStep, setEmailStep] = useState<"email" | "code">("email");
@@ -108,15 +110,19 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   }, [account, toast, t]);
   useEffect(() => { void loadLists(); }, [loadLists]);
   useOnReturn(() => { void loadLists(true); });
-  // back from the provider's page (?place=<business>&paid=<try>): asked once, never trusting the way back; the address is
-  // cleaned at once, so a refresh never asks again
+  // if a reload settled or removed the debt open in payDebt, return to the debts list instead of showing a blank modal
+  useEffect(() => {
+    if (win === "payDebt" && payingId !== null && !paying) { setPayingId(null); setWin("debts"); }
+  }, [win, payingId, paying]);
+  // back from the provider's page (?place=<business>&paid=<try>): asked once, never trusting the way back; clean the
+  // address only after confirmation settles (not on offline/timeout/gateway unreachable, so a reload retries it)
   const confirmed = useRef(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search), place = Number(q.get("place")), paid = Number(q.get("paid"));
     if (confirmed.current || !Number.isSafeInteger(place) || place <= 0 || !Number.isSafeInteger(paid) || paid <= 0) return;
     confirmed.current = true;
-    window.history.replaceState(null, "", "/account?window=debts");
     void table.confirmOnline(place, paid).then((r) => {
+      window.history.replaceState(null, "", "/account?window=debts");
       toast(
         t(r.status === "paid" ? (r.overpaid ? "debt_pay.overpaid" : "debt_pay.done") : r.status === "failed" ? "debt_pay.failed" : "debt_pay.waiting"),
         r.status === "failed" || (r.status === "paid" && r.overpaid) ? "danger" : undefined,
@@ -125,11 +131,25 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     }, (e) => {
       // the provider did not answer the check: the payment may well be done, and the sweep records it within minutes (0302)
       const code = errorCode(e);
+      const transient = NO_ANSWER.includes(code) || code === "GATEWAY_UNREACHABLE";
+      if (!transient) window.history.replaceState(null, "", "/account?window=debts");
       toast(t(code === "GATEWAY_UNREACHABLE" ? "debt_pay.waiting" : accountErrorKey(code)), code === "GATEWAY_UNREACHABLE" ? undefined : "danger");
     });
   }, [table, toast, t, loadLists]);
-  // the passkeys are read on their own and quietly: a project with passkeys off must not show an error on every visit
-  const loadPasskeys = useCallback(async () => { try { setPasskeys(await signIn.passkeys()); } catch { setPasskeys(null); } }, [signIn]);
+  // the passkeys are read on their own: PASSKEY_UNAVAILABLE means the project has passkeys off; any other error surfaces in the modal with Retry
+  const loadPasskeys = useCallback(async () => {
+    const n = ++passkeysAsked.current;
+    setPasskeysError(null);
+    try {
+      const list = await signIn.passkeys();
+      if (n === passkeysAsked.current) { setPasskeys(list); setPasskeysError(null); }
+    } catch (e) {
+      if (n !== passkeysAsked.current) return;
+      const c = errorCode(e);
+      if (c === "PASSKEY_UNAVAILABLE") { setPasskeys(null); setPasskeysError(null); }
+      else { setPasskeysError(accountErrorKey(c)); }
+    }
+  }, [signIn]);
   useEffect(() => { setCanPasskey(auth.passkeySupported()); void loadPasskeys(); }, [auth, loadPasskeys]);
   useEffect(() => { if (win === "name" && me) { setName(me.name); setNickname(me.nickname ?? ""); } }, [win]);   // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = useNewContact(win === "addresses");   // the new phone or address being typed (shared with the order: contact.logic.ts)
@@ -167,8 +187,8 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     // an account made with Face ID and no email types the Delete button's word instead (delete-confirm.ts: confirmWord)
     deleteEmail, setDeleteEmail, deleteSure, setDeleteSure, canDelete: canDelete(deleteEmail, confirmWord(me, t("delete")), deleteSure),
     deleteEmailWrong: !deleteTyping && deleteEmail.trim() !== "" && !emailMatches(deleteEmail, confirmWord(me, t("delete"))), setDeleteTyping,
-    passkeys, canPasskey, emailStep, newEmail, setNewEmail, emailCode,
-    setEmailCode: (typed: string) => setEmailCode(typed.replace(/\D/g, "").slice(0, 6)),
+    passkeys, passkeysError, retryPasskeys: () => void loadPasskeys(), canPasskey, emailStep, newEmail, setNewEmail, emailCode,
+    setEmailCode: (typed: string) => setEmailCode(latinDigits(typed).replace(/\D/g, "").slice(0, 6)),
     emailAgain: () => { setError(null); setEmailStep("email"); setEmailCode(""); },
 
     saveProfile: () => run(async () => {

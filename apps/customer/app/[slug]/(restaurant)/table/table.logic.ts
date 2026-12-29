@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
-import { DbError, errorCode } from "@fasolya/services/errors";
+import { DbError, errorCode, NO_ANSWER } from "@fasolya/services/errors";
 import { joinChatPage, type Chat, type ChatPages, type MyBill, type MyOrders, type PayChoice, type PayMethod, type Person, type Seat,
   type Wish } from "@fasolya/services/customer";
 import { newRequestKey } from "@fasolya/services/request-key";
@@ -144,7 +144,7 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   }, [chatId, id, table]);
   useEffect(() => {   // live: a message or a chat change at this place; loadMessages held in a ref so switching chats does not churn the channel
     if (!here || id === null) return;
-    return table.watch(id, () => { void loadMessagesRef.current(); void table.chats(id).then(setChats, () => {}); });
+    return table.watch(id, () => { void loadMessagesRef.current(); void table.chats(id).then(setChats, () => {}); void table.people(id).then(setPeople, () => {}); });
   }, [here, id, table]);
   useOnReturn(() => { void load(); void loadMessagesRef.current(); });
 
@@ -210,14 +210,20 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   // Back from the provider's page without paying: the phone shows this page as it was left, still busy from the tap that
   // left it (shown-again.ts). It works again, and the bill is read again: the payment just started shows as pending (0339)
   useShownAgain(useCallback(() => { sending.current = false; setBusy(false); void load(); }, [load]));
-  // back from the provider's page (?paid=<try>): asked once, never trusting the way back; the address is cleaned at once
+  // back from the provider's page (?paid=<try>): asked once, never trusting the way back; clean the address only once
+  // confirmation settles (keep ?paid= on offline/timeout/gateway unreachable so a reload retries it)
   const paidId = Number(params.get("paid") ?? NaN);
   const confirmed = useRef<number | null>(null);
   useEffect(() => {
     if (id === null || !Number.isSafeInteger(paidId) || paidId <= 0 || confirmed.current === paidId) return;
     confirmed.current = paidId;
-    const u = new URL(window.location.href); u.searchParams.delete("paid"); window.history.replaceState(null, "", u.pathname + u.search);
+    const clearPaid = () => {
+      const u = new URL(window.location.href);
+      u.searchParams.delete("paid");
+      window.history.replaceState(null, "", u.pathname + u.search);
+    };
     void table.confirmOnline(id, paidId).then((r) => {
+      clearPaid();
       toast(
         t(r.status === "paid" ? (r.overpaid ? "pay.overpaid" : "pay.done") : r.status === "failed" ? "pay.failed" : "pay.waiting"),
         r.status === "failed" || (r.status === "paid" && r.overpaid) ? "danger" : undefined,
@@ -226,6 +232,7 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     }, (e) => {
       // the provider did not answer the check: the payment may well be done, and the sweep records it within minutes (0302)
       const code = errorCode(e);
+      if (!NO_ANSWER.includes(code) && code !== "GATEWAY_UNREACHABLE") clearPaid();
       toast(t(code === "GATEWAY_UNREACHABLE" ? "pay.waiting" : tableErrorKey(code)), code === "GATEWAY_UNREACHABLE" ? undefined : "danger");
     });
   }, [id, paidId, table, toast, t, load]);

@@ -60,8 +60,8 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
     if (!signedIn) { setAlerts([]); return; }
     try {
       const [asks, debts, seat, mine] = await Promise.all([account.debtRequests(), account.debts(), place.seat(), orders.mine()]);
-      // the phones they may share, read only when a place asks (the card offers them)
-      const phones = asks.length ? await account.contacts().catch(() => [] as Contact[]) : [];
+      // the phones they may share, read only when a place asks (the card offers them); propagate failure so offline never falsely prompts "Add a phone"
+      const phones = asks.length ? await account.contacts() : [];
       const chats = seat && typeOf(seat.type)?.table ? await table.chats(seat.idBusiness).catch(() => [] as Chat[]) : [];
       if (n !== asked.current) return;
       const done = seen();

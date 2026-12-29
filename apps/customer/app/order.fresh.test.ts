@@ -16,6 +16,8 @@ test("nothing changed: the order goes as it is", () => {
 test("a dish no longer on the menu is named, and so is one whose price is another", () => {
   assert.deepEqual(menuChanges([{ id: 1, price: 5000 }, { id: 2, price: 1500 }, { id: 3, price: 900 }], [{ id: 1, price: 6000 }, { id: 3, price: 900 }]),
     { gone: [2], repriced: [1] });
+  assert.deepEqual(menuChanges([{ id: 1, price: 5000 }, { id: 2, price: 1500 }], [{ id: 1, price: 5000, available: true }, { id: 2, price: 1500, available: false }]),
+    { gone: [2], repriced: [] }, "a dish marked unavailable is treated as gone");
   assert.deepEqual(menuChanges([{ id: 1, price: 5000 }], []), { gone: [1], repriced: [] }, "the whole menu was taken off");
 });
 

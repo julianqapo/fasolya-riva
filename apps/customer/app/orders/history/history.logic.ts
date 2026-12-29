@@ -31,6 +31,7 @@ export function useHistory() {
   const [moreBusy, setMoreBusy] = useState(false);   // More shows it is loading
   const shown = useRef<Visit[]>([]);   // the visits shown, read by More without waiting for the next render
   const asked = useRef(0);   // only the newest list may answer: a slow Paid never fills Unpaid's list
+  const moreSeq = useRef(0);   // loud reloads invalidate an in-flight More; quiet refreshes do not wedge moreBusy
   const [chosen, setChosen] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   // the windows: the bill's QR code, and the days (typed there before Show)
@@ -40,6 +41,7 @@ export function useHistory() {
 
   const first = useCallback(async () => {
     const n = ++asked.current;
+    moreSeq.current++;
     shown.current = []; setVisits(null); setError(null); setMoreError(null); setMoreBusy(false); setHasMore(false);   // a new filter: its placeholders, never the old rows
     try {
       const r = await orders.visits(0, filter);
@@ -51,12 +53,20 @@ export function useHistory() {
   const refresh = useCallback(async () => {
     if (visits === null) { if (error) void first(); return; }
     const n = ++asked.current;
+    const want = Math.max(shown.current.length, 20);
     try {
-      const r = await orders.visits(0, filter);
+      let r = await orders.visits(0, filter);
+      let merged = r.visits;
+      let moreLeft = r.hasMore;
+      while (merged.length < want && moreLeft && r.visits.length > 0) {
+        r = await orders.visits(merged.length, filter);
+        const next = addPage(merged, r.visits);
+        if (next.length === merged.length) { moreLeft = false; break; }
+        merged = next;
+        moreLeft = r.hasMore;
+      }
       if (n !== asked.current) return;
-      // prepend newly closed visits while preserving already-loaded older pages
-      const merged = addPage(r.visits, shown.current);
-      shown.current = merged; setVisits(merged); setHasMore((was) => was || r.hasMore);
+      shown.current = merged; setVisits(merged); setHasMore(moreLeft);
     } catch { /* keep visits on screen */ }
   }, [visits, error, first, orders, filter]);
   useWhenOnline(!!error, () => void first());
@@ -65,13 +75,14 @@ export function useHistory() {
   // the next 20, one load at a time: a second tap while it runs does nothing
   const more = useMemo(() => oneAtATime(async () => {
     const n = asked.current;
+    const m = ++moreSeq.current;
     setMoreBusy(true); setMoreError(null);
     try {
       const r = await orders.visits(shown.current.length, filter);
       if (n !== asked.current) return;   // the filter changed meanwhile: these 20 belong to the old list
       shown.current = addPage(shown.current, r.visits); setVisits(shown.current); setHasMore(r.hasMore);
     } catch (e) { if (n === asked.current) setMoreError(historyErrorKey(errorCode(e))); }
-    finally { if (n === asked.current) setMoreBusy(false); }
+    finally { if (m === moreSeq.current) setMoreBusy(false); }
   }), [orders, filter]);
 
   const list = useMemo(() => visits ?? [], [visits]);

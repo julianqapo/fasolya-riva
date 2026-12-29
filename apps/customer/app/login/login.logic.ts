@@ -10,7 +10,9 @@ import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { profileComplete } from "@fasolya/services/customer";
 import { DbError, errorCode } from "@fasolya/services/errors";
+import { latinDigits } from "@fasolya/ui/i18n";
 import { useLanguage } from "@fasolya/ui/language";
+import { useWhenOnline } from "../online.ts";
 import { useSession } from "../session.tsx";
 import { nextPage, nicknameOk } from "./login.next.ts";
 
@@ -35,6 +37,8 @@ export function useLogin() {
   const [doing, setDoing] = useState<"in" | "email" | null>(null);   // which button shows it is working
   const [passkey, setPasskey] = useState<boolean | null>(null);   // this browser can use Face ID; known after the first draw
   const [error, setError] = useState<string | null>(null);
+  const [passkeyCheckFailed, setPasskeyCheckFailed] = useState(false);
+  const [passkeyTry, setPasskeyTry] = useState(0);
   const [resendIn, setResendIn] = useState(0);
   const sending = useRef(false);   // one tap = one request, even before the button shows it is busy
   const go = useCallback(() => router.replace(nextPage(window.location.search)), [router]);
@@ -45,10 +49,11 @@ export function useLogin() {
   // closed before the finger) is removed and signed out here, so nothing is kept without the finger.
   const asked = useRef<string | null>(null);   // filled in once per account, never over what the person is typing
   useEffect(() => {
-    if (!ready || !session) return;
+    if (!ready || !session) { setPasskeyCheckFailed(false); return; }
     const p = session.profile;   // checked through session.profile, so p keeps its type for an incomplete account
-    if (profileComplete(session.profile)) { go(); return; }
+    if (profileComplete(session.profile)) { setPasskeyCheckFailed(false); go(); return; }
     const toName = () => {
+      setPasskeyCheckFailed(false);
       setEmail(session.email);
       if (p && asked.current !== p.id) { asked.current = p.id; setName(p.name ?? ""); setNickname(p.nickname ?? ""); }
       setStep("name");
@@ -56,11 +61,12 @@ export function useLogin() {
     if (session.email || p) { toName(); return; }
     let live = true;
     void auth.hasPasskey().then(
-      (kept) => { if (!live) return; if (kept) toName(); else void auth.dropPasskeySignUp(); },
-      (err) => { if (live) setError(loginErrorKey(err instanceof DbError ? err.code : errorCode(err))); },
+      (kept) => { if (!live) return; setPasskeyCheckFailed(false); if (kept) toName(); else void auth.dropPasskeySignUp(); },
+      (err) => { if (live) setError(loginErrorKey(err instanceof DbError ? err.code : errorCode(err))); if (live) setPasskeyCheckFailed(true); },
     );
     return () => { live = false; };
-  }, [ready, session, go, auth]);
+  }, [ready, session, go, auth, passkeyTry]);
+  useWhenOnline(passkeyCheckFailed, () => { setError(null); setPasskeyTry((n) => n + 1); });
   useEffect(() => { setPasskey(auth.passkeySupported()); }, [auth]);
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -95,7 +101,7 @@ export function useLogin() {
 
   // digits only, six at most; the sixth digit sends it, so nobody has to find the button
   const setCode = useCallback((typed: string) => {
-    const digits = typed.replace(/\D/g, "").slice(0, 6);
+    const digits = latinDigits(typed).replace(/\D/g, "").slice(0, 6);
     setCodeValue(digits);
     if (digits.length === 6) verify(digits);
   }, [verify]);
@@ -116,7 +122,11 @@ export function useLogin() {
     submitCode: (e?: FormEvent) => { e?.preventDefault(); verify(code); },
     resend: () => { if (resendIn <= 0) sendCode(); },
     // back to the first screen; on the name step this login ends here (an account on another phone is reached with its email)
-    changeEmail: () => { if (step === "name") void auth.signOut(); setStep("email"); setCodeValue(""); setError(null); },
+    changeEmail: () => {
+      if (sending.current) return;
+      if (step === "name") void auth.signOut().catch(() => undefined);
+      setPasskeyCheckFailed(false); setStep("email"); setCodeValue(""); setError(null);
+    },
   };
 }
 export type LoginState = ReturnType<typeof useLogin>;

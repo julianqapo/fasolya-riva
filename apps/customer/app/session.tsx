@@ -54,16 +54,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useWhenOnline(!!failed, retry);
   const path = session?.profile?.photoChoice === "own" ? session.profile.photoPath : null;
   useEffect(() => {
-    if (!path) { setPhotoUrl(null); return; }
+    setPhotoUrl(null);
+    if (!path) return;
     let live = true;
-    account.photoUrl(path).then((u) => { if (live) setPhotoUrl(u); }, () => {});
+    account.photoUrl(path).then((u) => { if (live) setPhotoUrl(u); }, () => { if (live) setPhotoUrl(null); });
     return () => { live = false; };
   }, [account, path]);
   const setProfile = useCallback((p: Profile) => setSession((s) => (s ? { ...s, profile: p } : s)), []);
   // signing out: the cloud forgets this device first, and per-account baskets/notes/order keys are wiped so the next
   // person on this phone never gets the last one's notifications or half-built order
   const value = useMemo<Value>(() => ({ session, photoUrl, ready, failed, retry,
-    signOut: async () => { clearOrderStorage(); await push.forget(); await auth.signOut(); }, setProfile }),
+    signOut: async () => { clearOrderStorage(); await push.forget().catch(() => undefined); await auth.signOut(); }, setProfile }),
     [session, photoUrl, ready, failed, retry, auth, push, setProfile]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

@@ -7,7 +7,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useCustomerServices } from "@fasolya/services/customer-services";
-import { DbError } from "@fasolya/services/errors";
+import { DbError, errorCode } from "@fasolya/services/errors";
 import type { Address, City, Contact } from "@fasolya/services/customer";
 
 /** `addressOpen`: an address form is on screen, so the city list is looked up while the customer types. */
@@ -16,25 +16,30 @@ export function useNewContact(addressOpen: boolean) {
   const [phone, setPhone] = useState("");
   const [cityText, setCityText] = useState("");
   const [cities, setCities] = useState<City[]>([]);
+  const [cityError, setCityError] = useState<string | null>(null);
   const [city, setCity] = useState<City | null>(null);
   const [street, setStreet] = useState("");
   const [unit, setUnit] = useState("");
 
   useEffect(() => {   // the city list, 250ms after the last key; cancelled if typing continues or the window closes
-    if (!addressOpen) return;
+    if (!addressOpen || city) { setCityError(null); return; }
     let live = true;
+    setCityError(null);
     const h = setTimeout(() => {
-      account.cities(cityText).then((list) => { if (live) setCities(list); }, () => { if (live) setCities([]); });
+      account.cities(cityText).then(
+        (list) => { if (live) { setCities(list); setCityError(null); } },
+        (e) => { if (live) { setCities([]); const c = errorCode(e); setCityError(c === "OFFLINE" || c === "TIMEOUT" ? `error.${c}` : "error.UNKNOWN"); } },
+      );
     }, 250);
     return () => { live = false; clearTimeout(h); };
-  }, [account, cityText, addressOpen]);
+  }, [account, cityText, addressOpen, city]);
 
   const reset = useCallback(() => {
-    setPhone(""); setCityText(""); setCities([]); setCity(null); setStreet(""); setUnit("");
+    setPhone(""); setCityText(""); setCities([]); setCityError(null); setCity(null); setStreet(""); setUnit("");
   }, []);
 
   return {
-    phone, setPhone, cityText, setCityText, cities, city, setCity, street, setStreet, unit, setUnit, reset,
+    phone, setPhone, cityText, setCityText, cities, cityError, city, setCity, street, setStreet, unit, setUnit, reset,
     /** Saves the typed phone; answers the phones now saved (or null if reloading the list failed after saving). */
     savePhone: async (): Promise<Contact[] | null> => {
       if (!phone.trim()) throw new DbError("PHONE_REQUIRED");

@@ -3,7 +3,7 @@
 // switch's state, turning it on or off, and keeping the device with whoever is signed in: while push is on, each sign-in
 // (and each language change) saves the device again for that customer, in their language. Signing out forgets it
 // (session.tsx). Data only through useCustomerServices(). No JSX.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { errorCode } from "@fasolya/services/errors";
 import type { PushSwitchProps } from "@fasolya/ui/components/PushSwitch";
@@ -35,6 +35,7 @@ export function useCustomerPush(): PushSwitchProps {
   const { language } = useLanguage();
   const [state, setState] = useState<PushSwitchProps["state"]>("loading");
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
   const look = useCallback(() => push.state().then(setState, () => setState("unsupported")), [push]);
   useEffect(() => {
@@ -44,14 +45,15 @@ export function useCustomerPush(): PushSwitchProps {
     window.addEventListener("focus", again); document.addEventListener("visibilitychange", again);
     return () => { window.removeEventListener("focus", again); document.removeEventListener("visibilitychange", again); };
   }, [look]);
-  // the device follows whoever is signed in, in their language (a family phone changes hands)
+  // switching accounts clears any stale toggle error from the previous login (root refresh lives in useSyncCustomerPush)
   const who = session?.profile?.id ?? null;
-  useEffect(() => { if (who && state === "on") void push.refresh(language).catch(() => undefined); }, [who, state, language, push]);
+  useEffect(() => { setProblem(null); }, [who]);
   const onToggle = useCallback(async (on: boolean) => {
-    setBusy(true); setProblem(null);
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setProblem(null);
     try { await (on ? push.turnOn(language) : push.turnOff()); }
     catch (e) { const c = errorCode(e); setProblem(KNOWN.includes(c) ? c : "UNKNOWN"); }
-    finally { await look(); setBusy(false); }
+    finally { await look(); busyRef.current = false; setBusy(false); }
   }, [push, language, look]);
   return { state, busy, problem, words: APP_WORDS, onToggle: (on) => void onToggle(on) };
 }

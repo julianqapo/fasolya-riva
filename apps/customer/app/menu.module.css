@@ -130,6 +130,17 @@ div.ctxt { cursor: default; }
 .pbar > button { margin-inline-start: auto; }
 .pcount { min-width: 26px; height: 22px; border-radius: 6px; background: var(--accent-primary); color: var(--on-accent-primary); display: grid; place-items: center; font-size: 12px; font-weight: 500; }
 @media (max-width: 360px) { .pbar { padding: 8px 12px; gap: 8px; } }
+@media (max-height: 640px) {
+  .card { flex: 1 0 auto; overflow: visible; }
+}
+@media (max-height: 500px) {
+  .split { flex: none; }
+  .rail { overflow: visible; }
+  .cover { padding: 8px 0 4px; }
+  .cover .logo { width: 40px; height: 40px; font-size: 15px; border-radius: 12px; }
+  .sheetKind { padding: 4px 16px; }
+  .pbar { padding: 8px 12px; margin-bottom: 4px; }
+}
 /* an upright tablet: beside the order card the page is narrow, so the sections become a row of pills over the dishes
    (as the phone's chips) and how you order goes under the place's name; before, the name broke in two and each dish's
    price broke into four lines */
@@ -145,17 +156,6 @@ div.ctxt { cursor: default; }
   .coverName { font-size: 24px; }
   .how { flex-basis: 100%; align-items: flex-start; }
   @media (max-height: 500px) { .rail { max-height: 112px; overflow-y: auto; } }
-}
-@media (max-height: 640px) {
-  .card { flex: 1 0 auto; overflow: visible; }
-}
-@media (max-height: 500px) {
-  .split { flex: none; }
-  .rail { overflow: visible; }
-  .cover { padding: 8px 0 4px; }
-  .cover .logo { width: 40px; height: 40px; font-size: 15px; border-radius: 12px; }
-  .sheetKind { padding: 4px 16px; }
-  .pbar { padding: 8px 12px; margin-bottom: 4px; }
 }
 /* a tablet: the section list's entries are 48px tall under a finger (they measured 33); a taller entry, not an invisible
    area, since they sit 2px apart and the areas would cover each other */

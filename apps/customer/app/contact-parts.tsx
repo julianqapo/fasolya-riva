@@ -32,6 +32,7 @@ export function AddressFields({ t, lang, c }: P & { lang: Language }) {
           ))}
         </div>
       </Reveal>
+      <Reveal show={!c.city && !!c.cityError}><p className={ui.err} role="alert">{c.cityError ? t(c.cityError) : ""}</p></Reveal>
       <Input touch label={t("street")} value={c.street} maxLength={200} onChange={(e) => c.setStreet(e.target.value)} />
       <Input touch label={t("unit")} value={c.unit} maxLength={60} onChange={(e) => c.setUnit(e.target.value)} />
     </>

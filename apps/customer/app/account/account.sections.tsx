@@ -105,7 +105,7 @@ export function AccountBody({ t, rtl, lang, photoUrl, s }: ViewProps) {
         <section className={`${styles.group} ${styles.signin}`}>
           <h2 className={ui.area}>{t("sign_in")}</h2>
           <div className={`${ui.inset} ${styles.rows}`}>
-            <Reveal show={s.passkeys !== null || s.canPasskey}>
+            <Reveal show={s.passkeys !== null || s.passkeysError !== null || s.canPasskey}>
               <button type="button" className={ui.row} data-help="passkeys" onClick={() => s.open("passkeys")}>
                 <RowBody icon={ScanFace} label={t("passkeys")} value={s.passkeys ? String(s.passkeys.length) : ""} rtl={rtl} /></button>
             </Reveal>
@@ -265,7 +265,7 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
               <div key={b.id} className={ui.row}><span className={ui.grow}>{b.nickname}</span>
                 <Button data-help="obvious" onClick={() => s.unblock(b.id)}>{t("unblock")}</Button></div>
             ))}
-          </div> : <p className={`${ui.sub} ${ui.flush}`}>{t("no_blocks")}</p>}
+          </div> : s.listsError ? <Failure text={t(s.listsError)} code={s.listsError} onRetry={s.retryLists} t={t} /> : <p className={`${ui.sub} ${ui.flush}`}>{t("no_blocks")}</p>}
           {err}
         </div>
       </Modal>
@@ -273,7 +273,8 @@ export function AccountWindows({ t, rtl, lang, photoUrl, s }: ViewProps) {
       <Modal open={s.win === "passkeys"} onClose={s.close} title={t("passkeys")} icon={ScanFace} context={t("title")} closeLabel={close} help={null}
         footer={s.canPasskey && s.passkeys !== null ? <Button touch variant="primary" data-help="add-passkey" loading={s.busy} onClick={() => void s.addPasskey()}>{t("add_passkey")}</Button> : undefined}>
         <div className={ui.form}>
-          {s.passkeys === null ? <p className={`${ui.sub} ${ui.flush}`}>{t("error.PASSKEY_UNAVAILABLE")}</p>
+          {s.passkeysError && s.passkeys === null ? <Failure text={t(s.passkeysError)} code={s.passkeysError} onRetry={s.retryPasskeys} t={t} />
+            : s.passkeys === null ? <p className={`${ui.sub} ${ui.flush}`}>{t("error.PASSKEY_UNAVAILABLE")}</p>
             : s.passkeys.length ? <div className={ui.inset}>
               {s.passkeys.map((k) => (
                 <div key={k.id} className={ui.row}><Icon icon={ScanFace} size={18} />
