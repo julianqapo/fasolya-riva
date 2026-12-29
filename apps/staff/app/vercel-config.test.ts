@@ -35,4 +35,8 @@ test("no other address is taken for a type", () => {
 });
 test("the rule serves exactly the files the page and the service worker ask for", () => {
   for (const f of ["manifest.webmanifest", "icon.svg", "apple-touch-icon.png", "badge.png", "favicon.ico"]) assert.ok(rule.source.includes(f), f);
+  const rewrites = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")).rewrites as { source: string; destination: string }[];
+  const fallback = rewrites.find((r) => r.destination === "/brand/:file");
+  assert.ok(fallback, "non-type hosts (e.g. Vercel previews) fall back to public/brand/");
+  assert.equal(fallback.source, rule.source);
 });

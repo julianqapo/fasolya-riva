@@ -21,7 +21,7 @@ export default function config(phase: string): NextConfig {
   const version = dev ? "" : process.env.APP_VERSION || commit();
   if (!dev) writeFileSync(new URL("./public/version.json", import.meta.url), JSON.stringify({ version }) + "\n");
   return {
-    output: "export",
+    ...(dev ? {} : { output: "export" }),
     transpilePackages: ["@fasolya/ui", "@fasolya/services"],
     images: { unoptimized: true },   // no Next.js image server: product photos are resized by Supabase Storage
     trailingSlash: true,             // every page is its own folder with an index.html, served as plain files
@@ -30,8 +30,13 @@ export default function config(phase: string): NextConfig {
     allowedDevOrigins: ["*.localhost"],
     env: { NEXT_PUBLIC_APP_VERSION: version },
     // while developing, <type>.localhost:3100 gets public/types/<type>/ the way <type>.fasolya.com does
-    // (vercel.json); the built files have no rewrites, Vercel and the shop's server choose there
-    ...(dev ? { rewrites: async () => [{ source: "/:file(manifest.webmanifest|apple-touch-icon.png|icon.svg|badge.png|favicon.ico)",
-      has: [{ type: "host" as const, value: "(?<type>[a-z]+)\\.localhost" }], destination: "/types/:type/:file" }] } : {}),
+    // (vercel.json), and plain localhost:3100 falls back to public/brand/ (like shop-pc/server/src/tablets/static.ts);
+    // the built files have no rewrites, Vercel and the shop's server choose there
+    ...(dev ? { rewrites: async () => [
+      { source: "/:file(manifest.webmanifest|apple-touch-icon.png|icon.svg|badge.png|favicon.ico)",
+        has: [{ type: "host" as const, value: "(?<type>[a-z]+)\\.localhost" }], destination: "/types/:type/:file" },
+      { source: "/:file(manifest.webmanifest|apple-touch-icon.png|icon.svg|badge.png|favicon.ico)",
+        destination: "/brand/:file" },
+    ] } : {}),
   };
 }

@@ -5,6 +5,10 @@
       "source": "/:file(manifest.webmanifest|apple-touch-icon.png|icon.svg|badge.png|favicon.ico)",
       "has": [{ "type": "host", "value": "(?<type>[a-z]+)\\.(dev\\.)?fasolya\\.com" }],
       "destination": "/types/:type/:file"
+    },
+    {
+      "source": "/:file(manifest.webmanifest|apple-touch-icon.png|icon.svg|badge.png|favicon.ico)",
+      "destination": "/brand/:file"
     }
   ],
   "headers": [
