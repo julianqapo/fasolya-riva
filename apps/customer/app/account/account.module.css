@@ -30,9 +30,9 @@
   .group h2 { padding: 16px 16px 12px; border-bottom: 0.5px solid var(--border-hairline); font-size: 15px; }
   .group .rows { border: 0; border-radius: 0; }
 }
-/* a wide sideways tablet or computer (1080px+): three columns keep Choices wide enough for its theme switch in every language */
-@container (min-width: 1080px) {
-  .page { max-width: 1280px; width: 100%; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "profile choices orders" "data choices orders";
+/* a wide sideways tablet or computer (1040px+): three columns keep Choices wide enough for its theme switch in every language */
+@container (min-width: 1040px) {
+  .page { max-width: 1312px; width: auto; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "profile choices orders" "data choices orders";
     grid-template-rows: max-content minmax(max-content, 1fr); gap: var(--space-group); }
   .profile .me { justify-content: center; padding: 28px 20px 20px; }
   .profile .meTop { flex-direction: column; text-align: center; gap: 8px; }

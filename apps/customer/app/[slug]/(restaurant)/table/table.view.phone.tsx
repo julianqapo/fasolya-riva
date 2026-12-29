@@ -21,9 +21,9 @@ export function TablePhone({ t, rtl, lang, s }: ViewProps) {
   return (
     <CustomerShell t={t} rtl={rtl} layout="phone" help={tableHelp} title={title} subtitle={subtitle} buttons={<Frame t={t} />} back={back}
       contentKey={s.tab} detail={detail} phoneDetail={phoneDetail}
-      phoneTools={<><Tabs t={t} s={s} />{s.tab === "menu" && <NotTaking t={t} o={s.o} />}{s.tab === "menu" && <ChipRow t={t} lang={lang} o={s.o} />}</>}
+      phoneTools={<Tabs t={t} s={s} />}
       phoneBar={s.tab === "menu" ? <OrderBar t={t} lang={lang} o={s.o} onOpen={s.openOrder} /> : undefined}>
-      {s.tab === "menu" && <><Waiting {...P} /><MenuList t={t} lang={lang} o={s.o} /></>}
+      {s.tab === "menu" && <><NotTaking t={t} o={s.o} /><ChipRow t={t} lang={lang} o={s.o} /><Waiting {...P} /><MenuList t={t} lang={lang} o={s.o} /></>}
       {s.tab === "bill" && <><Waiting {...P} /><BillLines {...P} withRows /><LeaveRow t={t} s={s} /></>}
       {s.tab === "gifts" && <><h2 className={ui.area}>{t("gifts_at", { name: s.o.place?.name ?? "" })}</h2><GiftCard {...P} /><Wishes {...P} /></>}
       {s.tab === "chat" && <People t={t} s={s} large={false} />}

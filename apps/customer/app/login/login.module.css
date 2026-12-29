@@ -8,7 +8,7 @@
 .center { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: center;
   padding-block: max(clamp(12px, 3dvh, 40px), env(safe-area-inset-top)) max(clamp(12px, 3dvh, 40px), env(safe-area-inset-bottom));
   padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); overflow: hidden; }
-.shell:has(> :first-child:not([aria-hidden="true"])) > .center { padding-top: clamp(12px, 3dvh, 40px); }
+.shell > :not(.center) + .center { padding-top: clamp(12px, 3dvh, 40px); }
 /* the column never grows past the screen: when its content is longer (the sign-up step with the currency explanation),
    the login card scrolls inside itself while Fasolya and the appearance card stay put (SCROLLS INSIDE) */
 /* a flex column, not a grid: a grid with only max-height still sizes its rows to their whole content, so the long steps
@@ -53,8 +53,10 @@
 .sent strong { color: var(--text-primary); overflow-wrap: anywhere; }
 .sentIcon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
   background: var(--accent-secondary-tint); color: var(--accent-secondary-text); box-shadow: var(--elev-1); }
-.link { justify-self: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
+.link { position: relative; justify-self: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent;
   color: var(--accent-primary-text); font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+:global([data-layout="phone"]) .link::after, :global([data-layout="tablet"]) .link::after { content: ""; position: absolute; inset: -8px 0; }
+:global([data-layout="phone"]) .form, :global([data-layout="tablet"]) .form { row-gap: 16px; }
 @media (hover: hover) { .link:hover:not(:disabled) { background: var(--accent-primary-tint); } }
 .link:disabled { color: var(--text-muted); cursor: default; }
 .link:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
@@ -88,7 +90,9 @@
 @media (max-height: 620px) { .subtitle { display: none; } }
 /* landscape phones (e.g. 667×375): scroll the whole column inside .center so the form is never squeezed into a narrow slit */
 @media (max-height: 500px) {
-  .center { display: flex; justify-content: center; align-items: flex-start; overflow-y: auto; overscroll-behavior: contain; padding-block: 12px; }
+  .center { display: flex; justify-content: center; align-items: flex-start; overflow-y: auto; overscroll-behavior: contain;
+    padding-block: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom)); }
+  .shell > :not(.center) + .center { padding-top: 12px; }
   .column { max-height: none; }
   .column > .card { flex: none; overflow-y: visible; }
   .mark { width: 34px; height: 34px; border-radius: 10px; }

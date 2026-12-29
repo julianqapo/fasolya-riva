@@ -7,7 +7,7 @@
 .pshell { display: flex; flex-direction: column; height: 100dvh; background: var(--bg-surface); overflow: hidden; }
 .ptop { flex: none; padding-block: max(env(safe-area-inset-top), 12px) 0; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
 /* when OfflineStrap is visible above .ptop, it already absorbs the top notch inset */
-.pshell:has(> :first-child:not([aria-hidden="true"])) > .ptop { padding-top: 12px; }
+.pshell > :not(.ptop) + .ptop { padding-top: 12px; }
 .nb { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 34px; color: var(--accent-primary-text); font-size: 17px; min-width: 0; }
 .bk { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; text-align: start; overflow-wrap: break-word; cursor: pointer; border: 0; background: none; color: inherit; font-size: 17px; font-weight: 400; padding: 0; }
 .bkText { min-width: 0; overflow-wrap: anywhere; }
@@ -43,6 +43,9 @@
   .ptop { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
   .nb > .lt { font-size: clamp(20px, 6vw, 24px); }
 }
+@media (max-width: 359px) {
+  .nb > .lt { font-size: 18px; }
+}
 @media (max-width: 360px) {
   .tabs { margin-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)); padding-inline: 4px; }
   .tab { flex: 1 1 auto; font-size: 11px; padding: 4px 2px; }
@@ -61,8 +64,8 @@
   border-bottom: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent); }   /* the hairline token is lost in dark, as in the sidebar */
 .cbrand { justify-self: start; }
 .cshell[data-layout="tablet"] .ctop { min-height: calc(70px + env(safe-area-inset-top)); height: auto; }
-.cshell:has(> :first-child:not([aria-hidden="true"])) > .ctop { padding-top: 0; min-height: 64px; }
-.cshell[data-layout="tablet"]:has(> :first-child:not([aria-hidden="true"])) > .ctop { min-height: 70px; }
+.cshell > :not(.ctop) + .ctop { padding-top: 0; min-height: 64px; }
+.cshell[data-layout="tablet"] > :not(.ctop) + .ctop { min-height: 70px; }
 .cbrand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); text-decoration: none; }
 .cbrand i { width: 34px; height: 34px; border-radius: 9px; overflow: hidden; flex: none; box-shadow: var(--elev-1); }   /* the shared AppLogo fills it */
 .ctabs { display: flex; gap: 4px; background: var(--bg-canvas); border-radius: 99px; padding: 4px; }
@@ -83,9 +86,6 @@
 @media (max-width: 1024px) {
   .cshell[data-layout="tablet"] .ctop { grid-template-columns: auto minmax(0, 1fr) auto; }
   .cshell[data-layout="tablet"] .ctabs { justify-self: center; }
-}
-@media (max-width: 900px) {
-  .cshell[data-layout="tablet"] .ctools { gap: 8px; }
 }
 @media (max-width: 840px) {
   .cshell[data-layout="tablet"] .ctabs a { padding: 8px 12px; font-size: 14px; }
@@ -118,6 +118,7 @@
 .mshell { display: flex; height: 100dvh; background: var(--bg-surface); overflow: hidden; }
 .side { flex: none; width: 232px; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 12px; background: var(--bg-canvas);
   border-inline-end: 0.5px solid var(--border-hairline); overflow-x: hidden; overflow-y: auto; }
+.side > * { flex-shrink: 0; }
 .side.rail { width: 68px; align-items: center; padding-inline: 12px; }
 .sbrand { display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 8px; margin-bottom: 4px; color: var(--text-primary);
   width: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; border-radius: 10px;
@@ -201,6 +202,7 @@
    covered each other's) */
 .nbt { gap: 16px; }
 @media (max-width: 374px) { .nbt { gap: 12px; } }
+@media (max-width: 359px) { .nbt { gap: 8px; } }
 .cshell .ctools { gap: 16px; }
 /* the phone's tools under the title (the table's tabs over the section chips) leave room so their touch areas never meet */
 .ptools { row-gap: 20px; }
@@ -212,7 +214,8 @@
 .vshell[data-layout="phone"] .vtop { height: auto; min-height: 56px; flex-wrap: wrap; row-gap: 8px;
   padding-block: max(env(safe-area-inset-top), 8px) 8px;
   padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
-.vshell:has(> :first-child:not([aria-hidden="true"])) > .vtop { padding-top: 8px; }
+.vshell[data-layout="phone"] > :not(.vtop) + .vtop { padding-top: 8px; }
+.vshell:not([data-layout="phone"]) > :not(.vtop) + .vtop { padding-top: 0; }
 .vshell[data-layout="phone"] .cbrand { font-size: 17px; }
 .vshell[data-layout="phone"] .cbrand i { width: 28px; height: 28px; border-radius: 8px; }
 .vshell[data-layout="phone"] .cmain { padding-block: 0; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
@@ -221,17 +224,14 @@
 .vshell[data-layout="phone"] .ctools { gap: 12px; }
 /* short landscape viewports: compact chrome and allow detail/inspector cards to scroll so actions are never clipped */
 @media (max-height: 640px) {
-  .cdetail, .insp { overflow-y: auto; overscroll-behavior: contain; }
-}
-@media (max-height: 560px) {
-  .pshell .detailIn { overflow-y: auto; overscroll-behavior: contain; }
+  .cdetail, .insp, .pshell .detailIn { overflow-y: auto; overscroll-behavior: contain; }
 }
 @media (max-height: 500px) {
-  .ptop { padding-top: max(env(safe-area-inset-top), 4px); }
-  .pshell:has(> :first-child:not([aria-hidden="true"])) > .ptop { padding-top: 4px; }
+  .ptop { padding-top: max(env(safe-area-inset-top), 4px); max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .pshell > :not(.ptop) + .ptop { padding-top: 4px; }
   .lt { font-size: 20px; }
   .lt.ltAfter { margin-bottom: 8px; }
-  .psub, .chead p { display: none; }
+  .psub, .chead p, .mhead p { display: none; }
   .ptools { padding-bottom: 4px; row-gap: 16px; }
   .tabs { min-height: 48px; margin-bottom: max(env(safe-area-inset-bottom), 4px); }
   .tab { gap: 2px; }
@@ -240,4 +240,6 @@
   .vtop, .vshell[data-layout="phone"] .vtop { min-height: 44px; padding-block: 4px; }
   .chead { padding: 8px 0 4px; }
   .cdetail { margin-top: 8px; }
+  .mbar { padding: 8px 16px 4px; padding-inline-start: 20px; }
+  .mhead h1 { font-size: 20px; line-height: 28px; }
 }

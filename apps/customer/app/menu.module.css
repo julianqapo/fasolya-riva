@@ -135,7 +135,7 @@ div.ctxt { cursor: default; }
    price broke into four lines */
 @container (max-width: 620px) {
   .split { flex-direction: column; gap: 4px; }
-  .rail { width: auto; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; overflow: visible; }   /* wraps, never cut (owner, 2026-11-30) */
+  .rail { width: auto; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; max-height: min(140px, 28dvh); overflow-y: auto; overscroll-behavior: contain; }   /* wraps, never cut (owner, 2026-11-30) */
   .rail > [role="radiogroup"] { margin-block-end: 0; align-self: center; }
   .rail > button { flex: none; max-width: 100%; padding: 8px 12px; border-radius: 99px; background: var(--bg-canvas); overflow-wrap: break-word; }
   .rail > button.on { background: transparent; color: var(--on-accent-primary); }
@@ -150,6 +150,8 @@ div.ctxt { cursor: default; }
   .card { overflow-y: auto; overscroll-behavior: contain; }
 }
 @media (max-height: 500px) {
+  .split { flex: none; }
+  .rail { overflow: visible; }
   .cover { padding: 8px 0 4px; }
   .cover .logo { width: 40px; height: 40px; font-size: 15px; border-radius: 12px; }
   .pbar { padding: 8px 12px; margin-bottom: 4px; }

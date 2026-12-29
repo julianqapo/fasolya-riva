@@ -122,3 +122,17 @@ test("the chosen section slides; the note's Save sits inside its field", () => {
   assert.match(readFileSync("shared/ui/components/Input.module.css", "utf8"), /\.withEnd \{ display: flex;/, "text area and button side by side");
   assert.doesNotMatch(readFileSync("shared/ui/components/Input.tsx", "utf8"), /paddingInlineEnd/, "no room kept on one side only");
 });
+
+test("safe-area inset overrides only match when OfflineStrap precedes the header, height breakpoints align at 640px, and OrderBar raises toasts", () => {
+  for (const cssFile of ["apps/customer/app/customer-shell.module.css", "apps/customer/app/login/login.module.css"]) {
+    const css = readFileSync(cssFile, "utf8");
+    assert.doesNotMatch(css, /:has\(> :first-child:not\(\[aria-hidden="true"\]\)\)/,
+      `${cssFile} must use adjacent-sibling selectors instead of :has(> :first-child:not([aria-hidden="true"]))`);
+  }
+  for (const cssFile of ["apps/customer/app/customer-shell.module.css", "apps/customer/app/ui.module.css"]) {
+    assert.doesNotMatch(readFileSync(cssFile, "utf8"), /@media \(max-height: 560px\)/,
+      `${cssFile} must align short-viewport outer/inner scroll relaxation at 640px`);
+  }
+  const menuParts = readFileSync("apps/customer/app/menu-parts.tsx", "utf8");
+  assert.match(menuParts, /--toast-bottom/, "OrderBar must set --toast-bottom so toasts never cover View order on phones");
+});

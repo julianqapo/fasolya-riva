@@ -41,6 +41,7 @@
 /* phone and tablet layouts automatically get 48px touch areas on Choice radios (without globally hijacking ViewSwitch or PhotoEditor) */
 :global([data-layout="phone"]) .row:not(.seg), :global([data-layout="tablet"]) .row:not(.seg) { row-gap: 16px; }
 :global([data-layout="phone"]) .seg, :global([data-layout="tablet"]) .seg { row-gap: 20px; }
+:global([data-layout="phone"]) .seg .pill, :global([data-layout="tablet"]) .seg .pill { min-height: 36px; }
 :global([data-layout="phone"]) .pill, :global([data-layout="tablet"]) .pill { position: relative; isolation: isolate; min-width: 48px; }
 :global([data-layout="phone"]) .pill::after, :global([data-layout="tablet"]) .pill::after { content: ""; position: absolute; inset: -8px 0; z-index: -1; }
 /* a count after an option's words (Chat 1): a small accent pill */

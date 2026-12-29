@@ -387,6 +387,11 @@ function NoteWindow({ t, lang, o, from }: P & { from: "menu" | "order" }) {
 export function OrderBar({ t, lang, o, onOpen }: P & { onOpen: () => void }) {
   const show = !!o.count && !!o.place;
   const shown = useLast(show ? { count: o.count, total: o.total, currency: o.place!.currency, kind: o.kind } : null);
+  useEffect(() => {
+    if (!show) return;
+    document.documentElement.style.setProperty("--toast-bottom", "156px");
+    return () => { document.documentElement.style.removeProperty("--toast-bottom"); };
+  }, [show]);
   return (
     <Reveal show={show}>
       {shown && (

@@ -11,4 +11,5 @@
   -webkit-appearance: none; -moz-appearance: none; appearance: none; cursor: pointer; }
 .language::picker-icon { display: none; }
 .language:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+:global([data-layout="phone"]) .language, :global([data-layout="tablet"]) .language { min-height: 48px; }
 .languageChevron { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); pointer-events: none; display: grid; }

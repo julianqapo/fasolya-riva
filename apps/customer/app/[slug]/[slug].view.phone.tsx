@@ -20,15 +20,17 @@ export function PlacePhone({ t, rtl, lang, s, seat }: ViewProps) {
     <CustomerShell visitor={!o.signedIn} t={t} rtl={rtl} layout="phone" help={placeHelp} title={p?.name ?? ""} buttons={<><SignInButton t={t} s={s} /><Frame t={t} /></>} noInstallBanner
       subtitle={p ? [t(`kind_of.${p.type}`), p.city ? word(p.city, lang) : null].filter(Boolean).join(" · ") : ""}
       back={{ label: t("back_places"), onBack: s.back }} titleAfter={ready ? <span className={styles.star}><Star t={t} s={s} /></span> : undefined}
-      top={ready ? <div className={styles.tools}><Cover t={t} lang={lang} o={o} /><ChipRow t={t} lang={lang} o={o} /></div> : undefined}
-      phoneTools={ready ? <div className={styles.tools}>
-        <NotTaking t={t} o={o} />
-        <ChipRow t={t} lang={lang} o={o} />
-      </div> : undefined}
       detail={ready ? <OrderCard t={t} lang={lang} o={o} withKind onPlace={() => void s.placeOrder()} /> : undefined}
       phoneDetail={s.orderOpen ? { title: t("your_order"), onBack: s.closeOrder } : null}
       phoneBar={ready ? <OrderBar t={t} lang={lang} o={o} onOpen={s.openOrder} /> : undefined}>
-      {ready ? <>{seat && <SeatCard t={t} seat={seat} rtl={rtl} />}<MenuList t={t} lang={lang} o={o} /></> : status}
+      {ready ? <>
+        <div className={styles.tools}>
+          {!o.signedIn ? <Cover t={t} lang={lang} o={o} /> : <NotTaking t={t} o={o} />}
+          <ChipRow t={t} lang={lang} o={o} />
+        </div>
+        {seat && <SeatCard t={t} seat={seat} rtl={rtl} />}
+        <MenuList t={t} lang={lang} o={o} />
+      </> : status}
       <SignInWindow t={t} s={s} />
     </CustomerShell>
   );

@@ -152,7 +152,7 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 [data-layout="phone"] .aboutLink, [data-layout="tablet"] .aboutLink { position: relative; }
 [data-layout="phone"] .aboutLink::after, [data-layout="tablet"] .aboutLink::after { content: ""; position: absolute; inset: -8px 0; }
 /* short landscape viewports: let outer detail/body scroll smoothly instead of collapsing inner lists/lines to 0px */
-@media (max-height: 560px) {
+@media (max-height: 640px) {
   .lines { flex: 1 0 auto; overflow: visible; }
 }
 @media (max-height: 500px) {

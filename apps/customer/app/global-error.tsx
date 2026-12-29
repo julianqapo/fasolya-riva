@@ -25,8 +25,11 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
   }, [error]);
   return (
     <html lang="ar" dir="rtl" data-theme={themes.defaultLight.id} suppressHydrationWarning>
-      <head><style dangerouslySetInnerHTML={{ __html: css }} /></head>
-      <body style={{ height: "100dvh", margin: 0, background: "var(--bg-surface)" }}>
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <style dangerouslySetInnerHTML={{ __html: css }} />
+      </head>
+      <body style={{ height: "100dvh", margin: 0, overflow: "auto", background: "var(--bg-surface)" }}>
         <LanguageProvider><Crashed /></LanguageProvider>
       </body>
     </html>

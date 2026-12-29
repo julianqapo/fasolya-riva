@@ -331,7 +331,7 @@ test("Round 4 UX polish guards: dark modal footer, global focus-visible, Reveal 
   assert.match(settingsCss, /\.cards\s*\{[^}]*max-width:\s*1120px/, "Settings cards must cap ultrawide line length");
 
   const accountCss = readFileSync("apps/customer/app/account/account.module.css", "utf8");
-  assert.match(accountCss, /@container \(min-width: 1080px\)\s*\{[^}]*max-width:\s*1280px/,
+  assert.match(accountCss, /@container \(min-width: 1040px\)\s*\{[^}]*max-width:\s*1312px/,
     "Customer Account 3-column grid must cap ultrawide stretch");
 
   const customerShell = readFileSync("apps/customer/app/customer-shell.tsx", "utf8");

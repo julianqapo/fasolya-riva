@@ -4,7 +4,7 @@
 .tabs { padding: 8px 0 4px; max-width: 420px; width: 100%; }
 .billFilter { margin-bottom: 16px; }
 .wait { margin-bottom: var(--space-item); }
-.billLines { border-bottom: 0.5px solid var(--border-hairline); }   /* the line between the last dish and the total */
+.billLines { max-height: 45dvh; border-bottom: 0.5px solid var(--border-hairline); }   /* the line between the last dish and the total */
 /* an order the place refused or never answered: grey, with what to do now */
 .refused .whead { color: var(--text-secondary); }
 .why { margin: 0; padding: 8px 16px; font-size: 13px; color: var(--text-secondary); border-bottom: 1px solid var(--border-hairline); }
@@ -38,7 +38,7 @@
   background: var(--accent-primary); color: var(--on-accent-primary); }   /* as designed: initials on the orange of a person's picture, as Account's */
 /* dark: the design keeps a picture's deep orange with white letters (never the bright orange with dark ones) */
 :global(html[data-theme="dark"]) .av { background: color-mix(in srgb, var(--accent-primary) 75%, var(--shadow)); color: var(--text-primary); }
-.billCard { min-height: 0; }
+.billCard { flex: none; min-height: 0; }
 .onlineList { max-height: max(120px, 28dvh); }
 .person { flex-wrap: wrap; row-gap: 16px; padding-block: 8px; }
 .person > :nth-child(2) { flex: 1 1 120px; }
@@ -108,8 +108,10 @@
   .billCols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 24px; align-items: start; }
   .billCols > * { max-height: 100%; }
   .billCols .waitGrid { grid-template-columns: 1fr; max-height: none; flex: 0 1 auto; }
+  .billCard { flex: 0 1 auto; min-height: 160px; }
+  .billLines { max-height: none; }
 }
 @media (max-height: 500px) {
-  .waitGrid, .onlineList { max-height: none; }
-  .billCard { min-height: 0; }
+  .waitGrid, .onlineList, .billLines { max-height: none; }
+  .billCard { flex: none; min-height: 0; }
 }
