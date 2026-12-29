@@ -5,7 +5,7 @@
 // (order.logic.ts). Here: the pin star (search_businesses tells whether it is pinned), the phone's order screen, and
 // after an order, Orders. Data only through useCustomerServices().
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import { errorCode } from "@fasolya/services/errors";
@@ -29,9 +29,11 @@ export function usePlacePage(slug: string, t: (k: string, v?: Record<string, str
   useEffect(() => { if (o.place) setOpened("1"); }, [o.place]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!o.place || !o.signedIn) return;
+    if (!o.place || !o.signedIn) { setPinned(false); return; }
+    let live = true;
     void places.search({ text: slug, type: "", near: null, offset: 0 })
-      .then((r) => setPinned(!!r.results.find((p) => p.slug === slug)?.pinned), () => {});
+      .then((r) => { if (live) setPinned(!!r.results.find((p) => p.slug === slug)?.pinned); }, () => {});
+    return () => { live = false; };
   }, [places, slug, o.place, o.signedIn]);
 
   const { ready, failed, retry } = useSession();
@@ -58,12 +60,15 @@ export function usePlacePage(slug: string, t: (k: string, v?: Record<string, str
   }, [o, ready, signedIn]);
   const goSignIn = useCallback(() => { setAskSignIn(false); signedIn(); }, [signedIn]);
 
+  const pinning = useRef(false);
   const pin = useCallback(async () => {
-    if (!o.place || !signedIn()) return;
+    if (!o.place || !signedIn() || pinning.current) return;
+    pinning.current = true;
     const on = !pinned;
     setPinned(on);
     try { await places.pin(o.place.id, on); toast(t(on ? "pinned" : "unpinned", { name: o.place.name })); }
     catch (e) { setPinned(!on); toast(t(orderErrorKey(errorCode(e))), "danger"); }   // the same refusals a place answers to an order
+    finally { pinning.current = false; }
   }, [o.place, signedIn, pinned, places, toast, t]);
 
   const placeOrder = useCallback(async () => {

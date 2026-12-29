@@ -28,6 +28,9 @@ import { useSession } from "../session.tsx";
 import { useCustomerPush } from "../customer-push.ts";
 import { useNewContact } from "../contact.logic.ts";
 import { useShownAgain } from "../shown-again.ts";
+import { useOnReturn } from "../on-return.ts";
+import { alertsChanged } from "../alerts.logic.ts";
+import { clearOrderStorage } from "../order.storage.ts";
 import { canDelete, confirmWord, emailMatches } from "./delete-confirm.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NOT_FOUND", "NO_PERMISSION", "CUSTOMER_INACTIVE", "PHOTO_NOT_UPLOADED", "UPLOAD_FAILED",
@@ -56,9 +59,9 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [debts, setDebts] = useState<Debt[]>([]);
-  // Pay a debt online: the debt, all of it or a part (the amount typed), the way, and the tap's key (a "Try again" sends the
-  // same one: REQUEST KEY RULE)
-  const [paying, setPaying] = useState<Debt | null>(null);
+  // Pay a debt online: keep the debt's id (never a stale Debt snapshot) so stillOwed and payMethods stay current after reloads
+  const [payingId, setPayingId] = useState<number | null>(null);
+  const paying = payingId !== null ? debts.find((d) => d.id === payingId) ?? null : null;
   const [payForm, setPayForm] = useState({ all: true, amount: "", method: "zaincash" as PayMethod });
   const payKey = useRef<string | null>(null);
   const [blocks, setBlocks] = useState<{ id: number; nickname: string }[]>([]);
@@ -87,13 +90,24 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
   // a notification's link opens its window: "Confirm this debt" → /account?window=debts (push-sender/message.ts)
   useEffect(() => { if (new URLSearchParams(window.location.search).get("window") === "debts") setWin("debts"); }, []);
 
-  const loadLists = useCallback(async () => {
+  const listsAsked = useRef(0);
+  const hasLists = useRef(false);
+  const [listsError, setListsError] = useState<string | null>(null);
+  const loadLists = useCallback(async (quiet = false) => {
+    const n = ++listsAsked.current;
+    if (!quiet) setListsError(null);
     try {
       const [c, a, d, b] = await Promise.all([account.contacts(), account.addresses(), account.debts(), account.blocks()]);
-      setContacts(c); setAddresses(a); setDebts(d); setBlocks(b);
-    } catch (e) { toast(t(accountErrorKey(errorCode(e))), "danger"); }
+      if (n !== listsAsked.current) return;
+      hasLists.current = true; setContacts(c); setAddresses(a); setDebts(d); setBlocks(b); setListsError(null);
+    } catch (e) {
+      if (n !== listsAsked.current) return;
+      const k = accountErrorKey(errorCode(e));
+      if (!quiet || !hasLists.current) { setListsError(k); toast(t(k), "danger"); }
+    }
   }, [account, toast, t]);
   useEffect(() => { void loadLists(); }, [loadLists]);
+  useOnReturn(() => { void loadLists(true); });
   // back from the provider's page (?place=<business>&paid=<try>): asked once, never trusting the way back; the address is
   // cleaned at once, so a refresh never asks again
   const confirmed = useRef(false);
@@ -135,11 +149,15 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
 
   return {
     me, win, theme: appearance.choice, setTheme: (c: string) => appearance.choose(c), themes: appearance.list.themes, language,
-    setLanguage: (l: Language) => { setLanguage(l); setWin(null); }, close: () => setWin(null), busy, error,
+    setLanguage: (l: Language) => { setLanguage(l); setWin(null); },
+    close: () => { if (!sending.current) { fresh.reset(); setWin(null); } }, busy, error, listsError, retryLists: () => void loadLists(false),
     open: (w: Window) => {
+      if (sending.current) return;
       setError(null);
       if (w === "delete") { setDeleteEmail(""); setDeleteSure(false); setDeleteTyping(false); }
-      if (w === "email") { setEmailStep("email"); setEmailCode(""); }
+      if (w === "email") { setEmailStep("email"); setNewEmail(""); setEmailCode(""); }
+      if (w === "phones" || w === "addresses") fresh.reset();
+      if (w === "phones" || w === "addresses" || w === "debts" || w === "blocks") void loadLists(true);
       if (w === "passkeys") void loadPasskeys();
       setWin(w);
     },
@@ -188,17 +206,17 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
       setProfile({ ...me, ...r });
     }, choice === "none" ? "photo_removed" : "photo_default"),
 
-    addPhone: () => run(async () => { setContacts(await fresh.savePhone()); }, "phone_added"),
+    addPhone: () => run(async () => { const list = await fresh.savePhone(); if (list) setContacts(list); else void loadLists(true); }, "phone_added"),
     removePhone: (id: number) => run(async () => { await account.removeContact(id); setContacts(await account.contacts()); }),
-    addAddress: () => run(async () => { setAddresses(await fresh.saveAddress()); }, "address_added"),
+    addAddress: () => run(async () => { const list = await fresh.saveAddress(); if (list) setAddresses(list); else void loadLists(true); }, "address_added"),
     removeAddress: (id: number) => run(async () => { await account.removeAddress(id); setAddresses(await account.addresses()); }),
-    answerDebt: (d: Debt, confirm: boolean) => run(async () => { await account.answerDebt(d, confirm); setDebts(await account.debts()); },
+    answerDebt: (d: Debt, confirm: boolean) => run(async () => { await account.answerDebt(d, confirm); setDebts(await account.debts()); alertsChanged(); },
       confirm ? "debt_confirmed" : "debt_denied"),
     paying, payForm, payMethod: paying?.payMethods.includes(payForm.method) ? payForm.method : paying?.payMethods[0] ?? null,
     setPayForm: (p: Partial<typeof payForm>) => { setPayForm((x) => ({ ...x, ...p })); setError(null); },
     /** Pay on a confirmed debt: its own window, from Debts, on all that is still owed. */
     // the tap's key is kept until a payment starts: a "Try again" on another debt or amount is REQUEST_KEY_REUSED, then a new tap
-    openPayDebt: (d: Debt) => { setError(null); setPaying(d); setPayForm((x) => ({ ...x, all: true, amount: "" })); setWin("payDebt"); },
+    openPayDebt: (d: Debt) => { if (sending.current) return; setError(null); setPayingId(d.id); setPayForm((x) => ({ ...x, all: true, amount: "" })); setWin("payDebt"); },
     /** Pay with …: the cloud function starts the payment (the database works out what is owed), then the provider's page. */
     payDebt: async () => {
       if (!paying || sending.current) return;
@@ -213,7 +231,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
         window.location.assign(r.redirectUrl);   // the provider's own page; it sends the customer back to ?paid=<try>
       } catch (e) {
         const code = e instanceof DbError ? e.code : errorCode(e);
-        if (code === "REQUEST_KEY_REUSED" || NEW_TAP.includes(code)) { payKey.current = null; void loadLists(); }
+        if (code === "REQUEST_KEY_REUSED" || NEW_TAP.includes(code)) { payKey.current = null; void loadLists(true); }
         setError(accountErrorKey(code)); sending.current = false; setBusy(false);
       }
     },
@@ -236,7 +254,7 @@ export function useAccount(t: (k: string, v?: Record<string, string | number>) =
     }, "email_added"),
     deleteAccount: () => run(async () => {
       if (!canDelete(deleteEmail, confirmWord(me, t("delete")), deleteSure)) return;   // the button is off until then; a stray call does nothing
-      await account.deleteAccount(); router.replace("/login");
+      await account.deleteAccount(); clearOrderStorage(); router.replace("/login");
     }),
     logOut: async () => { await signOut(); router.replace("/login"); },
   };

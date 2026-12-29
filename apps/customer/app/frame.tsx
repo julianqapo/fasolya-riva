@@ -62,6 +62,7 @@ function Scan({ t }: { t: T }) {
       const look = async () => {
         if (!live || !video.current) return;
         const found = await detector.detect(video.current).catch(() => []);
+        if (!live) return;
         const path = found.map((f) => joinPath(f.rawValue)).find(Boolean);
         if (path) { setOpen(false); router.push(path); return; }
         if (found.length) setProblem("scan.not_table");

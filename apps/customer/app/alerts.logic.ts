@@ -23,6 +23,11 @@ import { useToast } from "@fasolya/ui/components/Toast";
 import { useSession } from "./session.tsx";
 import { typeOf } from "../business-types/index.ts";
 import { keep, kept, openOnce } from "./alerts.keep.ts";
+import { useOnReturn } from "./on-return.ts";
+
+const ALERTS_CHANGED = "fasolya:customer-alerts";
+/** Account confirmed or denied a debt: tell the bell to read again right away. */
+export const alertsChanged = () => { if (typeof window !== "undefined") window.dispatchEvent(new Event(ALERTS_CHANGED)); };
 
 export type Alert =
   | { kind: "ask"; key: string; ask: DebtAsk; phones: Contact[] }
@@ -47,15 +52,18 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
   useEffect(() => keep(me, alerts), [me, alerts]);
   const [open, setOpen] = useState(false);
   const busy = useRef(false);
+  const asked = useRef(0);
   const signedIn = me !== null;
 
   const load = useCallback(async () => {
+    const n = ++asked.current;
     if (!signedIn) { setAlerts([]); return; }
     try {
       const [asks, debts, seat, mine] = await Promise.all([account.debtRequests(), account.debts(), place.seat(), orders.mine()]);
       // the phones they may share, read only when a place asks (the card offers them)
       const phones = asks.length ? await account.contacts().catch(() => [] as Contact[]) : [];
       const chats = seat && typeOf(seat.type)?.table ? await table.chats(seat.idBusiness).catch(() => [] as Chat[]) : [];
+      if (n !== asked.current) return;
       const done = seen();
       const slugOf = (id: number) => mine.places.find((p) => p.id === id)?.slug ?? seat?.slug ?? "";
       setAlerts([
@@ -72,6 +80,12 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
   }, [signedIn, account, place, orders, table]);
 
   useEffect(() => { void load(); const h = setInterval(() => void load(), 30_000); return () => clearInterval(h); }, [load]);
+  useEffect(() => {
+    const again = () => { void load(); };
+    window.addEventListener(ALERTS_CHANGED, again);
+    return () => window.removeEventListener(ALERTS_CHANGED, again);
+  }, [load]);
+  useOnReturn(() => { void load(); });
   // live while seated: a chat request shows the moment it is sent
   useEffect(() => {
     if (!signedIn) return;
@@ -79,7 +93,7 @@ export function useAlerts(t: (k: string, v?: Record<string, string | number>) =>
   }, [signedIn, place, table, load]);
 
   const markSeen = (key: string) => { try { localStorage.setItem(SEEN, JSON.stringify([...seen(), key].slice(-200))); } catch { /* private mode */ } };
-  const drop = (key: string) => setAlerts((a) => a.filter((x) => x.key !== key));
+  const drop = (key: string) => { asked.current++; setAlerts((a) => a.filter((x) => x.key !== key)); };
 
   /** The card's main answer (Confirm, Accept, Open chat, See your table) or its second (Deny, Decline); a debt asked is
    *  confirmed with the phone chosen on its card, or, with no name or no phone yet, Account opens to add it. */

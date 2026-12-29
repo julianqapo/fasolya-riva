@@ -19,6 +19,7 @@ import { menuChanges } from "./order.fresh.ts";
 import { orderKey, nextOrderKey } from "./order.key.ts";
 import { useNewContact } from "./contact.logic.ts";
 import { useWhenOnline } from "./online.ts";
+import { useOnReturn } from "./on-return.ts";
 import { typeOf } from "../business-types/index.ts";
 import { profileComplete } from "@fasolya/services/customer";
 
@@ -69,6 +70,7 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const [deliverWin, setDeliverWin] = useState<DeliverWindow>(null);
   const [deliverError, setDeliverError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
   const fresh = useNewContact(deliverWin === "address");
   const [kind, setKindValue] = useState<OrderType>(opts.atTable ? "on_site" : "takeaway");
   const [section, setSection] = useState(0);   // 0 = All
@@ -84,26 +86,40 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const [sending, setSending] = useState(false);
   const key = useRef<string>("");   // this order's request key, kept on the device with the basket (order.key.ts), read below
   const busy = useRef(false);
+  const asked = useRef(0);
+  const menuAsked = useRef(0);
   const signedIn = profileComplete(session?.profile);   // the name step done (0291): before it, ordering goes to the login page
 
+  // navigating to another place starts fresh (never showing the previous place's menu); signing out clears personal lists
+  useEffect(() => {
+    setPlace(undefined); setDishes([]); setMenuRead(false); setPhotos({}); setSection(0); setChanged(null); setError(null); chose.current = false;
+  }, [slug]);
+  useEffect(() => {
+    if (!signedIn) { setSeat(null); setContacts([]); setAddresses([]); setContactId(null); setAddressId(null); }
+  }, [signedIn]);
+
   const load = useCallback(async () => {
+    const n = ++asked.current;
     setLoadError(null);
     try {
       const p = await svc.get(slug);
+      if (n !== asked.current) return;
       setPlace(p);
       if (!p || p.isClosed) return;
       const ds = await svc.menu(p.id);
+      if (n !== asked.current) return;
       setDishes(ds); setMenuRead(true);
       // every photo of every dish (a card slides through them, the big view shows them all), also for a visitor who is not
       // signed in: each at its public address (0224)
-      const shots = svc.photos(ds.flatMap((d) => d.photos)).then(setPhotos, () => {});   // no photo: the dish's letter tile
+      const shots = svc.photos(ds.flatMap((d) => d.photos)).then((m) => { if (n === asked.current) setPhotos(m); }, () => {});   // no photo: the dish's letter tile
       if (signedIn) {
         const [s, c, a] = await Promise.all([svc.seat(), account.contacts(), account.addresses()]);
+        if (n !== asked.current) return;
         setSeat(s); setContacts(c); setAddresses(a);
         if (s?.idBusiness === p.id && !opts.atTable && !chose.current) setKindValue("on_site");
       }
       await shots;
-    } catch (e) { setLoadError(orderErrorKey(errorCode(e))); }   // a place not read stays undefined: null means nobody has this link
+    } catch (e) { if (n === asked.current) setLoadError(orderErrorKey(errorCode(e))); }   // a place not read stays undefined: null means nobody has this link
   }, [svc, account, slug, signedIn, opts.atTable]);
   useEffect(() => { void load(); }, [load]);
   useWhenOnline(!!loadError, load);
@@ -112,19 +128,24 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
   const idPlace = place && !place.isClosed ? place.id : null;
   const menuAgain = useCallback(async (): Promise<Dish[] | null> => {
     if (idPlace === null) return null;
+    const n = ++menuAsked.current, loadAt = asked.current;
     try {
       const ds = await svc.menu(idPlace);
+      if (n !== menuAsked.current || loadAt !== asked.current) return null;
       setDishes(ds); setMenuRead(true);
-      void svc.photos(ds.flatMap((d) => d.photos)).then(setPhotos, () => {});
+      void svc.photos(ds.flatMap((d) => d.photos)).then((m) => { if (n === menuAsked.current && loadAt === asked.current) setPhotos(m); }, () => {});
       return ds;
     } catch { return null; }
   }, [svc, idPlace]);
-  // the page looked at again (the phone unlocked, back from another app): the menu as it is now
-  useEffect(() => {
-    const seen = () => { if (document.visibilityState === "visible" && !busy.current) void menuAgain(); };
-    document.addEventListener("visibilitychange", seen);
-    return () => document.removeEventListener("visibilitychange", seen);
-  }, [menuAgain]);
+  // the page looked at again (the phone unlocked, back from another app): refresh place status, seat and menu quietly
+  useOnReturn(() => {
+    if (busy.current) return;
+    if (loadError) { void load(); return; }
+    const loadAt = asked.current;
+    void svc.get(slug).then((p) => { if (loadAt === asked.current && p) setPlace(p); }, () => undefined);
+    if (signedIn) void svc.seat().then((s) => { if (loadAt === asked.current) setSeat(s); }, () => undefined);
+    void menuAgain();
+  });
 
   // the basket is kept on this device for this place, so a refresh or a look at another page keeps it
   useEffect(() => {
@@ -156,6 +177,8 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
     for (const d of dishes) if (!seen.has(d.idSection)) seen.set(d.idSection, d.section);
     return [...seen.entries()].map(([id, name]) => ({ id, name, count: dishes.filter((d) => d.idSection === id).length }));
   }, [dishes]);
+  // if the chosen section was removed or turned off during a quiet reload, fall back to All so the menu never looks blank
+  useEffect(() => { if (section !== 0 && !sections.some((s) => s.id === section)) setSection(0); }, [section, sections]);
   const contact = contacts.find((c) => c.id === contactId) ?? null, address = addresses.find((a) => a.id === addressId) ?? null;
   // a visitor's Add asks them to sign in first ([slug].visitor.ts), so only a basket kept from before signing out reaches
   // Place order without an account: it sends them to sign in, and back here to choose (they have none yet)
@@ -216,27 +239,29 @@ export function useOrder(slug: string, opts: { atTable?: boolean } = {}) {
     /** The windows that choose this delivery's phone and address: tap a saved one, or add a new one, which this order then
      *  uses (the customer typed it here for it). A failed add shows in the window and keeps what was typed. */
     deliverWin, deliverError, adding, fresh,
-    openDeliver: (w: DeliverWindow) => { setDeliverError(null); setDeliverWin(w); },
-    closeDeliver: () => setDeliverWin(null),
+    openDeliver: (w: DeliverWindow) => { setDeliverError(null); fresh.reset(); setDeliverWin(w); },
+    closeDeliver: () => { if (!addingRef.current) { fresh.reset(); setDeliverWin(null); } },
     choosePhone: (id: number) => { setContactId(id); setDeliverWin(null); setError(null); },
     chooseAddress: (id: number) => { setAddressId(id); setDeliverWin(null); setError(null); },
     addPhone: async () => {
-      if (adding) return;
-      setAdding(true); setDeliverError(null);
+      if (addingRef.current) return;
+      addingRef.current = true; setAdding(true); setDeliverError(null);
       try {
         const before = new Set(contacts.map((c) => c.id)), list = await fresh.savePhone();
-        setContacts(list); setContactId(list.find((c) => !before.has(c.id))?.id ?? null); setDeliverWin(null); setError(null);
+        if (list) { setContacts(list); setContactId(list.find((c) => !before.has(c.id))?.id ?? null); }
+        setDeliverWin(null); setError(null);
       } catch (e) { setDeliverError(orderErrorKey(e instanceof DbError ? e.code : errorCode(e))); }
-      finally { setAdding(false); }
+      finally { addingRef.current = false; setAdding(false); }
     },
     addAddress: async () => {
-      if (adding) return;
-      setAdding(true); setDeliverError(null);
+      if (addingRef.current) return;
+      addingRef.current = true; setAdding(true); setDeliverError(null);
       try {
         const before = new Set(addresses.map((a) => a.id)), list = await fresh.saveAddress();
-        setAddresses(list); setAddressId(list.find((a) => !before.has(a.id))?.id ?? null); setDeliverWin(null); setError(null);
+        if (list) { setAddresses(list); setAddressId(list.find((a) => !before.has(a.id))?.id ?? null); }
+        setDeliverWin(null); setError(null);
       } catch (e) { setDeliverError(orderErrorKey(e instanceof DbError ? e.code : errorCode(e))); }
-      finally { setAdding(false); }
+      finally { addingRef.current = false; setAdding(false); }
     },
     add: (id: number) => { setChanged(null); save({ ...basket, [id]: (basket[id] ?? 0) + 1 }); },
     remove: (id: number) => { setChanged(null); save({ ...basket, [id]: Math.max(0, (basket[id] ?? 0) - 1) }); },

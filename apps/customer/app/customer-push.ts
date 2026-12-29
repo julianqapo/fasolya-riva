@@ -13,6 +13,21 @@ import { useSession } from "./session.tsx";
 /** The codes the switch has its own words for (shared error.<code>); anything else is UNKNOWN. */
 const KNOWN = ["PUSH_BLOCKED", "PUSH_UNSUPPORTED", "NEEDS_INSTALL", "TIMEOUT", "OFFLINE", "NO_PERMISSION"];   // the shared words the switch has (shared/ui/i18n)
 
+/** Root sync (providers.tsx): while push is already enabled on this device, signing in as another customer or switching
+ *  languages re-registers the subscription right away without needing to visit /account first. */
+export function useSyncCustomerPush() {
+  const { push } = useCustomerServices();
+  const { session } = useSession();
+  const { language } = useLanguage();
+  const who = session?.profile?.id ?? null;
+  useEffect(() => {
+    if (!who) return;
+    let live = true;
+    void push.state().then((st) => { if (live && st === "on") return push.refresh(language); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [who, language, push]);
+}
+
 export function useCustomerPush(): PushSwitchProps {
   const { push } = useCustomerServices();
   const { session } = useSession();

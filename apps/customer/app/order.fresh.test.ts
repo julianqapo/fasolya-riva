@@ -25,6 +25,7 @@ test("the menu is read again before an order is sent, after a dish is refused, a
   const send = src.slice(src.indexOf("const send = useCallback"), src.indexOf("return {", src.indexOf("const send = useCallback")));
   assert.ok(send.indexOf("await menuMoved()") > 0 && send.indexOf("await menuMoved()") < send.indexOf("svc.checkout("), "checked before checkout");
   assert.match(send, /GONE_CODES\.includes\(code\) && await menuMoved\(\)/, "a refused dish: the menu is read again and the dish named");
-  assert.match(src, /document\.addEventListener\("visibilitychange", seen\)/, "back on the page: the menu is read again");
+  assert.match(src, /useOnReturn\([\s\S]*?void menuAgain\(\);/, "back on the page: the menu is read again");
+  assert.match(readFileSync(join(import.meta.dirname, "on-return.ts"), "utf8"), /document\.addEventListener\("visibilitychange",/);
   assert.match(src, /const GONE_CODES = \["PRODUCT_UNAVAILABLE", "COST_MISSING", "PRICE_MISSING"\];/);
 });

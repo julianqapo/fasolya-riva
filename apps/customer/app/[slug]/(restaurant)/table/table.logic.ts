@@ -26,6 +26,7 @@ import { billShown } from "./table.bill.ts";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { useOrder } from "../../../order.logic.ts";
 import { useWhenOnline } from "../../../online.ts";
+import { useOnReturn } from "../../../on-return.ts";
 import { useShownAgain } from "../../../shown-again.ts";
 import { useSession } from "../../../session.tsx";
 import { addressOf, putBack, readAddress, type Tab } from "./table.address.ts";
@@ -92,15 +93,19 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
 
   const id = o.place?.id ?? null;
   const here = !!seat && id !== null && seat.idBusiness === id;
+  const asked = useRef(0);
 
   const load = useCallback(async () => {
+    const n = ++asked.current;
     try {
       const s = await placeSvc.seat();
+      if (n !== asked.current) return;
       setSeat(s);
       if (!s || id === null || s.idBusiness !== id) { setError(null); return; }
       const [b, m, w, p, c] = await Promise.all([table.bill(id), orders.mine(), table.wishes(id), table.people(id), table.chats(id)]);
+      if (n !== asked.current) return;
       setBill(b); setMine(m); setWishes(w); setPeople(p); setChats(c); setError(null);
-    } catch (e) { setError(tableErrorKey(errorCode(e))); }
+    } catch (e) { if (n === asked.current) setError(tableErrorKey(errorCode(e))); }
   }, [placeSvc, table, orders, id]);
   useEffect(() => { void load(); const h = setInterval(() => void load(), 20_000); return () => clearInterval(h); }, [load]);
   useWhenOnline(!!error, load);
@@ -124,6 +129,8 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     try { await readPage(chatId, "newer"); }
     catch (e) { setChatError({ chat: chatId, key: tableErrorKey(errorCode(e)) }); }   // shown only while nothing was read yet
   }, [readPage, chatId, id]);
+  const loadMessagesRef = useRef(loadMessages);
+  loadMessagesRef.current = loadMessages;
   /** Scrolled to the top: the 50 messages before the first one shown. A failure says why; the next scroll up asks again. */
   const showOlder = useCallback(() => {
     if (!chatId || olderAsked.current.has(chatId) || !held.current[chatId]?.older) return;
@@ -135,10 +142,11 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
   useEffect(() => {   // a chat just accepted in the bell is not in the list read before it: without this it opened up to 20 seconds later
     if (chatId && id !== null) void table.chats(id).then(setChats, () => {});
   }, [chatId, id, table]);
-  useEffect(() => {   // live: a message or a chat change at this place
+  useEffect(() => {   // live: a message or a chat change at this place; loadMessages held in a ref so switching chats does not churn the channel
     if (!here || id === null) return;
-    return table.watch(id, () => { void loadMessages(); void table.chats(id).then(setChats, () => {}); });
-  }, [here, id, table, loadMessages]);
+    return table.watch(id, () => { void loadMessagesRef.current(); void table.chats(id).then(setChats, () => {}); });
+  }, [here, id, table]);
+  useOnReturn(() => { void load(); void loadMessagesRef.current(); });
 
   /** One request at a time; the message shows in a toast, or in the open window. */
   const run = useCallback(async (work: () => Promise<void>, done?: string, inWindow = false) => {
@@ -193,7 +201,7 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
       void load();   // the bill read again: a payment that started or ended meanwhile shows in the window's numbers (0339)
       setWinError(tableErrorKey(code)); sending.current = false; setBusy(false);
     }
-  }, [id, pay, table, language, load]);
+  }, [id, bill, pay, table, language, load]);
   // Back from the provider's page without paying: the phone shows this page as it was left, still busy from the tap that
   // left it (shown-again.ts). It works again, and the bill is read again: the payment just started shows as pending (0339)
   useShownAgain(useCallback(() => { sending.current = false; setBusy(false); void load(); }, [load]));
@@ -234,7 +242,8 @@ export function useTable(slug: string, t: (k: string, v?: Record<string, string 
     // the pay window starts on Pay mine, or on Pay full when nothing was ordered from this phone
     openWin: (w: Win) => { setWinError(null); setWishPick(null); if (w === "pay") setPay((x) => ({ ...x, choice: payAmounts.mine > 0 ? "mine" : "full", amount: "" })); setWin(w); },
     payMethods: bill?.payMethods ?? [], payMethod: bill?.payMethods.includes(pay.method) ? pay.method : bill?.payMethods[0] ?? null,
-    pay, setPay: (p: Partial<typeof pay>) => { setPay((x) => ({ ...x, ...p })); setWinError(null); }, payAmounts, startPay, closeWin: () => { setWin(null); setWinError(null); },
+    pay, setPay: (p: Partial<typeof pay>) => { setPay((x) => ({ ...x, ...p })); setWinError(null); }, payAmounts, startPay,
+    closeWin: () => { if (!sending.current) { setWin(null); setWinError(null); } },
     copyInvite: async () => {
       if (!inviteLink) return;
       try { await navigator.clipboard.writeText(inviteLink); toast(t("link_copied")); } catch { toast(t("copy_failed"), "danger"); }

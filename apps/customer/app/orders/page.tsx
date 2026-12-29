@@ -1,5 +1,6 @@
 "use client";
 // apps/customer/app/orders/page.tsx — go.fasolya.com/orders: the customer's orders and where each one is now. Signed out, it shows its own "Sign in to see …" page (gate.tsx). Entry only: picks the view for the screen and wires the logic to it.
+import { Suspense } from "react";
 import { useLayoutClass } from "@fasolya/ui/useLayoutClass";
 import { useLanguage, useT } from "@fasolya/ui/language";
 import { LANGUAGES } from "@fasolya/ui/i18n";
@@ -16,7 +17,7 @@ import ku from "./i18n/ku.json";
 
 const WORDS = withFrame({ en, ar, syr, ku });
 
-export default function OrdersPage() { return <SignedIn tab="orders"><Orders /></SignedIn>; }
+export default function OrdersPage() { return <SignedIn tab="orders"><Suspense><Orders /></Suspense></SignedIn>; }
 
 function Orders() {
   const layout = useLayoutClass();

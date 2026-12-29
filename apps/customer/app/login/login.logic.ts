@@ -55,7 +55,10 @@ export function useLogin() {
     };
     if (session.email || p) { toName(); return; }
     let live = true;
-    void auth.hasPasskey().then((kept) => { if (!live) return; if (kept) toName(); else void auth.dropPasskeySignUp(); });
+    void auth.hasPasskey().then(
+      (kept) => { if (!live) return; if (kept) toName(); else void auth.dropPasskeySignUp(); },
+      (err) => { if (live) setError(loginErrorKey(err instanceof DbError ? err.code : errorCode(err))); },
+    );
     return () => { live = false; };
   }, [ready, session, go, auth]);
   useEffect(() => { setPasskey(auth.passkeySupported()); }, [auth]);

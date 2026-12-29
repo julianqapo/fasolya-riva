@@ -13,6 +13,7 @@ import { choiceFor, savedMode, useAppearance, type AppearanceChoice } from "@fas
 import { useLanguage } from "@fasolya/ui/language";
 import themes from "../themes/index.ts";
 import { useWhenOnline } from "./online.ts";
+import { clearOrderStorage } from "./order.storage.ts";
 
 type Value = {
   session: CustomerSession | null;
@@ -59,8 +60,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => { live = false; };
   }, [account, path]);
   const setProfile = useCallback((p: Profile) => setSession((s) => (s ? { ...s, profile: p } : s)), []);
-  // signing out: the cloud forgets this device first, so the next person on this phone never gets the last one's notifications
-  const value = useMemo<Value>(() => ({ session, photoUrl, ready, failed, retry, signOut: async () => { await push.forget(); await auth.signOut(); }, setProfile }),
+  // signing out: the cloud forgets this device first, and per-account baskets/notes/order keys are wiped so the next
+  // person on this phone never gets the last one's notifications or half-built order
+  const value = useMemo<Value>(() => ({ session, photoUrl, ready, failed, retry,
+    signOut: async () => { clearOrderStorage(); await push.forget(); await auth.signOut(); }, setProfile }),
     [session, photoUrl, ready, failed, retry, auth, push, setProfile]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
@@ -103,7 +106,8 @@ export function AccountTheme() {
   const lang = useLanguage();
   useEffect(() => {
     const p = session?.profile;
-    if (!p || seen.current === p.id) return;
+    if (!p) { seen.current = null; return; }
+    if (seen.current === p.id) return;
     seen.current = p.id;
     const choice = choiceFor(themes, p.colorMode);
     if (choice !== appearance.choice) appearance.choose(choice);

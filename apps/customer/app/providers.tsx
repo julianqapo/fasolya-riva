@@ -16,6 +16,7 @@ import { CustomerServicesProvider } from "@fasolya/services/customer-services";
 import themes from "../themes/index.ts";
 import { createServices } from "../services.container.ts";
 import { AccountTheme, SessionProvider, useSaveChoices } from "./session.tsx";
+import { useSyncCustomerPush } from "./customer-push.ts";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [services] = useState(createServices);   // once per app start
@@ -36,12 +37,17 @@ export function Providers({ children }: { children: ReactNode }) {
   );
 }
 
+function CustomerPushSync() {
+  useSyncCustomerPush();
+  return null;
+}
+
 /** Theme and language: remembered on the device, and on the account once signed in (CHOICES EVERYWHERE, REMEMBERED). */
 function Choices({ children }: { children: ReactNode }) {
   const save = useSaveChoices();
   return (
     <AppearanceProvider list={themes} onChoose={save.theme}>
-      <LanguageProvider onChoose={save.language}><AccountTheme />{children}</LanguageProvider>
+      <LanguageProvider onChoose={save.language}><AccountTheme /><CustomerPushSync />{children}</LanguageProvider>
     </AppearanceProvider>
   );
 }

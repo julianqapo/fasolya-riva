@@ -3,13 +3,14 @@
 // places of their finished orders and table visits (Order again, list_my_visits). Read when the page opens and every 30 seconds after. A visitor who is
 // not signed in has none of these. Data only through useCustomerServices().
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomerServices } from "@fasolya/services/customer-services";
 import type { MyOrders, PlaceRef, Seat, Visit } from "@fasolya/services/customer";
 import { itemsOf } from "./orders/orders.items.ts";
 import { againOf } from "./orders/history/history.places.ts";
 import { useSession } from "./session.tsx";
 import { profileComplete } from "@fasolya/services/customer";
+import { useOnReturn } from "./on-return.ts";
 
 export function useNow() {
   const { place, orders } = useCustomerServices();
@@ -18,13 +19,24 @@ export function useNow() {
   const [seat, setSeat] = useState<Seat | null>(null);
   const [mine, setMine] = useState<MyOrders | null>(null);
   const [visits, setVisits] = useState<Visit[]>([]);   // the newest 20 table visits and bills, for Order again
+  const asked = useRef(0);
 
   const load = useCallback(async () => {
+    const n = ++asked.current;
     if (!signedIn) { setSeat(null); setMine(null); setVisits([]); return; }
-    const [s, m, v] = await Promise.all([place.seat().catch(() => null), orders.mine().catch(() => null), orders.visits(0).catch(() => null)]);
-    setSeat(s); if (m) setMine(m); if (v) setVisits(v.visits);   // a failed read keeps what was shown; the next try comes in 30 seconds
+    // undefined = read failed (keep what was shown); null = server answered "not seated"
+    const [s, m, v] = await Promise.all([
+      place.seat().catch(() => undefined),
+      orders.mine().catch(() => null),
+      orders.visits(0).catch(() => null),
+    ]);
+    if (n !== asked.current) return;
+    if (s !== undefined) setSeat(s);
+    if (m) setMine(m);
+    if (v) setVisits(v.visits);   // a failed read keeps what was shown; the next try comes in 30 seconds
   }, [signedIn, place, orders]);
   useEffect(() => { void load(); const h = setInterval(() => void load(), 30_000); return () => clearInterval(h); }, [load]);
+  useOnReturn(() => { void load(); });
 
   // Right now shows only what is still on its way (as designed); a cancelled or refused one stays on Orders for a day
   const items = useMemo(() => (mine ? itemsOf(mine).filter((i) => !i.ended) : []), [mine]);

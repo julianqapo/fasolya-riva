@@ -148,7 +148,7 @@ export function supabaseCustomerServices(url: string, publishableKey: string, pu
       return accountOf();
     },
     async dropPasskeySignUp() { await dropPasskeySignUp(client, `${url}/functions/v1`, publishableKey); tell(null); },
-    async hasPasskey() { return (await listPasskeys(client).catch(() => [])).length > 0; },
+    async hasPasskey() { return (await listPasskeys(client)).length > 0; },
     async signOut() { await leaveDevice(client); tell(null); },   // this device only, also with no internet
     onChange(listener) {
       listeners.add(listener);

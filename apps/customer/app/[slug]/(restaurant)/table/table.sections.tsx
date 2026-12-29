@@ -187,8 +187,8 @@ export function LeaveRow({ t, s }: { t: T; s: TableState }) {
 
 export function GiftCard({ t, lang, s }: P) {
   const g = s.giftThisMonth, w = s.myWish;
-  // still loading my orders: "Loading…" in the card, never a state that may be wrong ("unused" + Make a wish)
-  if (!s.giftReady) return (
+  // still loading my orders, or failed before loading: never a state that may be wrong ("unused" + Make a wish) nor an eternal skeleton
+  if (!s.giftReady) return s.error ? <Failure text={t(s.error)} onRetry={() => void s.retry()} t={t} /> : (
     <div className={`${ui.inset} ${styles.gift}`} aria-busy="true">
       <div className={styles.gtop}><span className={styles.gic}><Icon icon={Gift} size={18} /></span>
         <div className={`${ui.grow} ${ui.skelLines}`}><Skeleton width={120} height={14} radius={4} /><Skeleton width={180} height={12} radius={4} /></div></div>
@@ -223,6 +223,7 @@ export function GiftCard({ t, lang, s }: P) {
 }
 
 export function Wishes({ t, lang, s }: P) {
+  if (!s.giftReady) return <><h2 className={ui.area}>{t("wishes_here")}</h2>{s.error ? <Failure text={t(s.error)} onRetry={() => void s.retry()} t={t} /> : <Loading t={t} count={2} />}</>;
   return (
     <>
       <h2 className={ui.area}>{t("wishes_here")}</h2>
@@ -267,6 +268,7 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
         </div>
       </div>}
       <h2 className={ui.area}>{t("people_here")}</h2>
+      {!s.giftReady ? (s.error ? <Failure text={t(s.error)} onRetry={() => void s.retry()} t={t} /> : <Loading t={t} count={2} />) : (
       <div className={`${ui.inset} ${ui.list} ${styles.cards}`}>
         {s.people.length ? s.people.map((p) => {
           const st = state(s, p), c = s.chatOf(p.idJoin);
@@ -287,7 +289,7 @@ export function People({ t, s, large }: { t: T; s: TableState; large: boolean })
             </div>
           );
         }) : <div className={`${ui.row} ${styles.emptyCard}`}><span className={ui.sub}>{t("no_people")}</span></div>}
-      </div>
+      </div>)}
       <p className={ui.note}>{t("chat_note")}</p>
     </>
   );

@@ -44,6 +44,7 @@ const marks: HelpMark[] = [
   { id: "passkey-about" },
   { id: "send-email-code" },
   { id: "confirm-email" },
+  { id: "retry" },
 ];
 
 const q = (name: string, steps: number, warning = false) => ({ q: `help.q.${name}`,

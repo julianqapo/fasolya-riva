@@ -10,6 +10,8 @@ import { useCustomerServices } from "@fasolya/services/customer-services";
 import { errorCode } from "@fasolya/services/errors";
 import type { Visit, VisitFilter } from "@fasolya/services/customer";
 import { addPage, oneAtATime } from "./history.places.ts";
+import { useWhenOnline } from "../../online.ts";
+import { useOnReturn } from "../../on-return.ts";
 
 const KNOWN = ["OFFLINE", "TIMEOUT", "INVALID_VALUE", "NO_PERMISSION", "CUSTOMER_INACTIVE", "DAYS_ORDER"];
 export const historyErrorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -38,7 +40,7 @@ export function useHistory() {
 
   const first = useCallback(async () => {
     const n = ++asked.current;
-    shown.current = []; setVisits(null); setError(null); setMoreError(null); setHasMore(false);   // a new filter: its placeholders, never the old rows
+    shown.current = []; setVisits(null); setError(null); setMoreError(null); setMoreBusy(false); setHasMore(false);   // a new filter: its placeholders, never the old rows
     try {
       const r = await orders.visits(0, filter);
       if (n !== asked.current) return;
@@ -46,6 +48,19 @@ export function useHistory() {
     } catch (e) { if (n === asked.current) setError(historyErrorKey(errorCode(e))); }
   }, [orders, filter]);
   useEffect(() => { void first(); }, [first]);
+  const refresh = useCallback(async () => {
+    if (visits === null) { if (error) void first(); return; }
+    const n = ++asked.current;
+    try {
+      const r = await orders.visits(0, filter);
+      if (n !== asked.current) return;
+      // prepend newly closed visits while preserving already-loaded older pages
+      const merged = addPage(r.visits, shown.current);
+      shown.current = merged; setVisits(merged); setHasMore((was) => was || r.hasMore);
+    } catch { /* keep visits on screen */ }
+  }, [visits, error, first, orders, filter]);
+  useWhenOnline(!!error, () => void first());
+  useOnReturn(() => { void refresh(); });
 
   // the next 20, one load at a time: a second tap while it runs does nothing
   const more = useMemo(() => oneAtATime(async () => {
@@ -56,7 +71,7 @@ export function useHistory() {
       if (n !== asked.current) return;   // the filter changed meanwhile: these 20 belong to the old list
       shown.current = addPage(shown.current, r.visits); setVisits(shown.current); setHasMore(r.hasMore);
     } catch (e) { if (n === asked.current) setMoreError(historyErrorKey(errorCode(e))); }
-    finally { setMoreBusy(false); }
+    finally { if (n === asked.current) setMoreBusy(false); }
   }), [orders, filter]);
 
   const list = useMemo(() => visits ?? [], [visits]);
