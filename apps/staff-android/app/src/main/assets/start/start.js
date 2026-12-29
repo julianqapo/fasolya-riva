@@ -16,7 +16,7 @@ document.documentElement.dir = LANGUAGE === "en" ? "ltr" : "rtl";
 const t = (key) => WORDS[LANGUAGE][key];
 
 const RETRY_MS = 5000, ANSWER_MS = 25000;
-let shop = null, timer = 0, now = null;
+let shop = null, timer = 0, fadeTimer = 0, now = null;
 function go(what, name) { location.href = `fasolya-app://${what}${name ? `?name=${encodeURIComponent(name)}` : ""}`; }
 
 function draw(state) {
@@ -47,16 +47,17 @@ function draw(state) {
 /** Called by MainActivity too. The same state again (asked again, still nothing) redraws nothing. */
 function show(state, name) {
   clearTimeout(timer);
+  clearTimeout(fadeTimer);
   if (name) shop = name;
   if (name && document.activeElement !== $("name")) $("name").value = name;
   if (state === "unreachable" || state === "refused") timer = setTimeout(again, RETRY_MS);
   if (state === now) return;
   const first = now === null;
   now = state;
-  if (first) { draw(state); return; }
+  if (first) { $("part").classList.remove("away"); draw(state); return; }
   // out, then in: nothing jumps
   $("part").classList.add("away");
-  setTimeout(() => { draw(now); $("part").classList.remove("away"); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180);
+  fadeTimer = setTimeout(() => { draw(now); $("part").classList.remove("away"); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180);
 }
 /** Looks again; if the app never says how it went, once more later. */
 function again() { timer = setTimeout(again, ANSWER_MS); go("retry", shop); }
@@ -70,7 +71,7 @@ $("form").addEventListener("submit", (e) => {
   show("looking", null);
   go("open", name);
 });
-$("other").addEventListener("click", () => { clearTimeout(timer); show("ask", null); });
+$("other").addEventListener("click", () => { clearTimeout(timer); show("ask", null); go("cancel"); });
 $("update").addEventListener("click", () => go("update"));
 
 const query = new URLSearchParams(location.search);

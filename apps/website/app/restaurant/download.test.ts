@@ -3,7 +3,7 @@
 // written here as the workflow writes releases.json (scripts/release/publish.ts); no database is involved.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bucketFile, newestInstallers } from "./download.ts";
+import { bucketFile, newestInstallers, readReleasesResponse } from "./download.ts";
 
 const CLOUD = "https://p.supabase.co";
 const file = (name: string) => ({ name, size: 95_000_000, sha256: "a".repeat(64) });
@@ -37,4 +37,17 @@ test("nothing released, or a list that is not one: no link", () => {
 
 test("the file's address in the public releases bucket", () => {
   assert.equal(bucketFile("https://p.supabase.co/", "Fasolya-Setup-1.0.0.exe"), "https://p.supabase.co/storage/v1/object/public/releases/Fasolya-Setup-1.0.0.exe");
+});
+
+test("readReleasesResponse treats 400/404 as none, and rejects 5xx/429 as offline", async () => {
+  const ok = await readReleasesResponse({
+    ok: true, status: 200,
+    json: async () => ({ releases: [{ version: "1.0.0", installers: { "win32-x64": file("Fasolya-Setup-1.0.0.exe") } }] }),
+  }, CLOUD);
+  assert.equal(ok?.version, "1.0.0");
+  assert.equal(await readReleasesResponse({ ok: false, status: 404, json: async () => null }, CLOUD), null);
+  assert.equal(await readReleasesResponse({ ok: false, status: 400, json: async () => null }, CLOUD), null);
+  for (const status of [429, 500, 502, 503]) {
+    await assert.rejects(() => readReleasesResponse({ ok: false, status, json: async () => null }, CLOUD), /HTTP/);
+  }
 });

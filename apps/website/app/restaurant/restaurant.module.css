@@ -86,6 +86,7 @@
 .downloadText { flex: 1 1 140px; min-width: 0; display: grid; gap: 1px; overflow-wrap: anywhere; }
 .downloadText b { font-size: 15px; font-weight: 650; }
 .downloadText small { font-size: 13px; color: var(--text-secondary); }
+.problemBox { display: grid; gap: 12px; justify-items: start; }
 .problem { margin: 0; display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--text-secondary); }
 .problem svg { flex: none; margin-top: 2px; color: var(--accent-highlight-text); }
 /* the arrow points out of the page in the reading direction */

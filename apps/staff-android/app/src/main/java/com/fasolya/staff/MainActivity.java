@@ -192,6 +192,7 @@ public final class MainActivity extends Activity {
                 if (mine != look || isDestroyed()) return;   // another name was written meanwhile
                 if (said != null) { start(said, name); return; }
                 kept.edit().putString("name", name).apply();
+                if (atStart()) start("looking", name);   // clears start.js's 25 s retry timer before navigating away
                 open(name);
             });
         }, "find-shop");
@@ -227,6 +228,7 @@ public final class MainActivity extends Activity {
                 if (name != null) find(name, true);
                 break;
             }
+            case "cancel": look++; break;
             case "update": outside(Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview")); break;
             default: break;
         }

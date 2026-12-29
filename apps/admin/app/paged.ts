@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { Paging } from "@fasolya/ui/components/Table";
-import { joinPage, readKeeping } from "@fasolya/ui/table-pages";
+import { joinPage, keepJoined, readKeeping } from "@fasolya/ui/table-pages";
 
 type Page<R> = { rows: R[]; total: number };
 
@@ -23,30 +23,55 @@ export function usePaged<P extends Page<{ id: unknown }>>(query: unknown, read: 
   const keyNow = useRef(key);
   keyNow.current = key;
   const held = useRef<R[]>([]);
+  const pageRef = useRef<{ key: string; data: P } | null>(null);
+  const moreBusy = useRef(false);
 
-  const load = useCallback((k: string, keep: number) => {
+  const load = useCallback((k: string, quiet: boolean, keep: number) => {
     const n = ++asked.current;
-    if (!keep) { setPage(null); setFailed(null); }
+    moreBusy.current = false;
+    const hasMine = pageRef.current?.key === k;
+    if (!quiet) { pageRef.current = null; held.current = []; setPage(null); setFailed(null); }
     setMore({ loading: false, error: null });
-    readKeeping<R, P>((offset) => withTimeout(readNow.current(offset)), keep)
-      .then((data) => { if (n === asked.current) { held.current = data.rows; setPage({ key: k, data }); setFailed(null); } },
-        (e) => { if (n === asked.current && !keep) setFailed({ key: k, error: errorKey(errorCode(e)) }); });
+    const want = quiet && hasMine ? keep : 0;
+    readKeeping<R, P>((offset) => withTimeout(readNow.current(offset)), want)
+      .then((data) => {
+        if (n !== asked.current) return;
+        const next = quiet && pageRef.current?.key === k ? keepJoined(data, held.current, want) : data;
+        held.current = next.rows;
+        pageRef.current = { key: k, data: next };
+        setPage({ key: k, data: next });
+        setFailed(null);
+      }, (e) => {
+        if (n === asked.current && (!quiet || pageRef.current?.key !== k)) {
+          setFailed({ key: k, error: errorKey(errorCode(e)) });
+        }
+      });
   }, [errorKey]);
-  useEffect(() => { load(key, 0); }, [key, load]);
+  useEffect(() => { load(key, false, 0); }, [key, load]);
 
-  const retry = useCallback(() => load(keyNow.current, 0), [load]);
-  const reload = useCallback(() => load(keyNow.current, held.current.length), [load]);
+  const retry = useCallback(() => load(keyNow.current, false, 0), [load]);
+  const reload = useCallback(() => load(keyNow.current, true, held.current.length), [load]);
   const mine = page?.key === key ? page.data : null;
   const onMore = useCallback(() => {
-    if (!mine || more.loading || mine.rows.length >= mine.total) return;
+    if (!mine || moreBusy.current || mine.rows.length >= mine.total) return;
     const k = keyNow.current, n = asked.current;
+    moreBusy.current = true;
     setMore({ loading: true, error: null });
     withTimeout(readNow.current(mine.rows.length)).then((next) => {
       if (n !== asked.current || k !== keyNow.current) return;
       const data = joinPage(held.current, next);
-      held.current = data.rows; setPage({ key: k, data }); setMore({ loading: false, error: null });
-    }, (e) => { if (n === asked.current) setMore({ loading: false, error: errorKey(errorCode(e)) }); });
-  }, [mine, more.loading, errorKey]);
+      held.current = data.rows;
+      pageRef.current = { key: k, data };
+      setPage({ key: k, data });
+      moreBusy.current = false;
+      setMore({ loading: false, error: null });
+    }, (e) => {
+      if (n === asked.current) {
+        moreBusy.current = false;
+        setMore({ loading: false, error: errorKey(errorCode(e)) });
+      }
+    });
+  }, [mine, errorKey]);
 
   return {
     data: mine,

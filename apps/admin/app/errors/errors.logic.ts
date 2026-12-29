@@ -10,6 +10,7 @@ import { errorCode, withTimeout } from "@fasolya/services/errors";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { useRecord } from "@fasolya/ui/record";
 import { usePaged } from "../paged.ts";
+import { useOnReturn } from "../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -32,6 +33,7 @@ export function useErrors(t: T) {
   // the rows of the group picked, over the period it was picked in
   const rows = useRecord(picked ? `${picked.id}|${period}` : null, () =>
     withTimeout(db.errorRows({ code: picked!.error_code, idBusiness: picked!.id_business, period })));
+  useOnReturn(() => { list.reload(); if (picked) void rows.reload(); });
   return {
     period, setPeriod, severity, setSeverity, search, setSearch, sort, setSort,
     groups: list.rows as Group[], critical: list.data?.critical ?? null, loading: list.loading, loadError: list.error, retry: list.retry, paging: list.paging(t),

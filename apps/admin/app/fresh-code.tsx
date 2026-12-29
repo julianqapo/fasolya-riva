@@ -17,6 +17,7 @@ import { Icon } from "@fasolya/ui/components/Icon";
 import { Reveal } from "@fasolya/ui/components/Reveal";
 import { APP_WORDS } from "./words.ts";
 import { freshWindows } from "./fresh-code-help.ts";
+import { useSession } from "./session.tsx";
 import styles from "./fresh-code.module.css";
 
 type Guard = <R>(work: () => Promise<R>) => Promise<R>;
@@ -29,12 +30,15 @@ export const CANCELLED = "CANCELLED";
 
 export function FreshCodeProvider({ children }: { children: ReactNode }) {
   const { auth } = useAdminServices();
+  const { session } = useSession();
   const { language } = useLanguage();
   const t = useT(APP_WORDS);
   const touch = useLayoutClass() !== "desktop";
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const sendAsked = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
   const waiting = useRef<{ done: () => void; cancel: () => void } | null>(null);
@@ -44,10 +48,26 @@ export function FreshCodeProvider({ children }: { children: ReactNode }) {
     const h = setTimeout(() => setResendIn((n) => n - 1), 1000);
     return () => clearTimeout(h);
   }, [resendIn]);
+  // session ended (logged out or disabled) while this window was open: close and cancel any waiting write
+  useEffect(() => {
+    if (session) return;
+    sendAsked.current++;
+    busyRef.current = false;
+    setOpen(false);
+    setBusy(false);
+    setError(null);
+    const w = waiting.current;
+    waiting.current = null;
+    w?.cancel();
+  }, [session]);
   const fail = (e: unknown) => { const c = errorCode(e); setError(KNOWN.includes(c) ? `error.${c}` : "error.UNKNOWN"); };
   const send = useCallback(() => {
+    const n = ++sendAsked.current;
     setError(null);
-    auth.sendFreshCode(language).then(() => setResendIn(RESEND_AFTER), fail);
+    auth.sendFreshCode(language).then(
+      () => { if (n === sendAsked.current) setResendIn(RESEND_AFTER); },
+      (e) => { if (n === sendAsked.current) fail(e); },
+    );
   }, [auth, language]);
 
   const guard = useCallback<Guard>(async (work) => {
@@ -66,13 +86,18 @@ export function FreshCodeProvider({ children }: { children: ReactNode }) {
 
   const confirm = (e?: FormEvent) => {
     e?.preventDefault();
-    if (busy) return;
+    if (busyRef.current) return;
     if (!/^\d{6}$/.test(code)) { setError("error.CODE_REQUIRED"); return; }
-    setBusy(true); setError(null);
+    busyRef.current = true; setBusy(true); setError(null);
     auth.verifyFreshCode(code).then(() => { setOpen(false); const w = waiting.current; waiting.current = null; w?.done(); }, fail)
-      .finally(() => setBusy(false));
+      .finally(() => { busyRef.current = false; setBusy(false); });
   };
-  const close = () => { setOpen(false); const w = waiting.current; waiting.current = null; w?.cancel(); };
+  const close = () => {
+    if (busyRef.current) return;
+    sendAsked.current++;
+    setOpen(false);
+    const w = waiting.current; waiting.current = null; w?.cancel();
+  };
 
   const value = useMemo(() => guard, [guard]);
   return (

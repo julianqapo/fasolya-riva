@@ -8,6 +8,7 @@ import { useAdminServices } from "@fasolya/services/admin-services";
 import type { ShopPcShow, ShopPcSort } from "@fasolya/services/admin";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { usePaged } from "../paged.ts";
+import { useOnReturn } from "../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -23,6 +24,7 @@ export function useShopPcs(t: T) {
   const list = usePaged(query, (offset) => db.shopPcs({ ...query, offset }), errorKey);
   const { reload } = list;
   useEffect(() => { const h = setInterval(reload, 60_000); return () => clearInterval(h); }, [reload]);
+  useOnReturn(reload);
   return {
     show, setShow, search, setSearch, sort, setSort,
     rows: list.rows, problems: list.data?.problems ?? null, waiting: list.data?.waiting ?? null,

@@ -15,6 +15,7 @@ import { useRecord } from "@fasolya/ui/record";
 import { useToast } from "@fasolya/ui/components/Toast";
 import { usePaged } from "../paged.ts";
 import { CANCELLED, useFreshCode } from "../fresh-code.tsx";
+import { useOnReturn } from "../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -40,7 +41,6 @@ export function useBusinesses(t: T) {
   const [picked, setPicked] = useState<number | null>(null);
   const [win, setWin] = useState<"detail" | "add" | "reverse" | null>(null);
   const detail = useRecord(picked, (id) => withTimeout(db.business(id)));
-  const open = (id: number) => { setPicked(id); setWin("detail"); setProblem(null); };
 
   // the two changes, each with its reason; the add with its request key (FREEZE RULE: a save that got no answer freezes)
   const keys = useRef(new RequestKeys<string>()).current;
@@ -48,22 +48,29 @@ export function useBusinesses(t: T) {
   const [reason, setReason] = useState("");
   const [month, setMonth] = useState<Month | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
   const addKey = picked === null ? "" : `add:${picked}`;
+
+  const open = (id: number) => {
+    if (busyRef.current) return;
+    if (picked === id) void (detail.error ? detail.retry() : detail.reload());
+    setPicked(id); setWin("detail"); setProblem(null);
+  };
 
   const after = useCallback((text: string) => {
     toast(text); setWin("detail"); setReason(""); setPlan(""); setMonth(null);
     void detail.reload(); list.reload();
   }, [toast, detail, list]);
 
-  const startAdd = () => { setPlan(""); setReason(""); setProblem(null); setWin("add"); };
-  const startReverse = (m: Month) => { setMonth(m); setReason(""); setProblem(null); setWin("reverse"); };
-  const backToDetail = () => { keys.cancel((w) => w === addKey); setProblem(null); setWin("detail"); };
-  const close = () => { keys.cancel(); keys.leave(); setProblem(null); setWin(null); };
+  const startAdd = () => { if (busyRef.current) return; setPlan(""); setReason(""); setProblem(null); setWin("add"); };
+  const startReverse = (m: Month) => { if (busyRef.current) return; setMonth(m); setReason(""); setProblem(null); setWin("reverse"); };
+  const backToDetail = () => { if (busyRef.current) return; keys.cancel((w) => w === addKey); setProblem(null); setWin("detail"); };
+  const close = () => { if (busyRef.current) return; keys.cancel(); keys.leave(); setProblem(null); setWin(null); };
 
   const run = async (work: () => Promise<void>, what?: string) => {
-    if (busy) return;
-    setBusy(true); setProblem(null);
+    if (busyRef.current) return;
+    busyRef.current = true; setBusy(true); setProblem(null);
     try { await guard(work); }
     catch (e) {
       const code = errorCode(e);
@@ -71,9 +78,14 @@ export function useBusinesses(t: T) {
       // key on the next tap would add the month twice (REQUEST KEY RULE)
       if (code === CANCELLED) return;
       if (what) keys.failed(what, code);
+      if (code === "ADMIN_NOT_LATEST_MONTH" || code === "BUSINESS_CLOSED" || code === "REQUEST_KEY_REUSED") {
+        void detail.reload(); list.reload();
+      }
       setProblem(errorKey(code));
-    } finally { setBusy(false); }
+    } finally { busyRef.current = false; setBusy(false); }
   };
+
+  useOnReturn(() => { list.reload(); if (picked !== null && win !== null) void detail.reload(); });
 
   const addMonth = () => {
     if (picked === null) return;

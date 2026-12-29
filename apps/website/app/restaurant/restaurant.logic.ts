@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { FEATURE_GROUPS, GROUPS, type Feature, type Group } from "./restaurant.content.ts";
 import { askAndroidApp } from "@fasolya/ui/android-app";
 import type { AndroidApp } from "@fasolya/ui/install-state";
-import { bucketFile, newestInstallers, type DownloadProblem, type Installers } from "./download.ts";
+import { bucketFile, readReleasesResponse, type DownloadProblem, type Installers } from "./download.ts";
 
 export { FEATURE_GROUPS, FEATURES, GROUPS, MONTHLY_USD, type Feature, type Group } from "./restaurant.content.ts";
 
@@ -51,6 +51,7 @@ export function useRestaurantPage() {
   // reaches nobody but the website (the privacy window says so); a newer release is seen without reloading the page
   const [installers, setInstallers] = useState<Installers | null>(null);
   const [downloadProblem, setDownloadProblem] = useState<DownloadProblem | null>(null);
+  const [downloadTry, setDownloadTry] = useState(0);
   useEffect(() => {
     if (!downloadOpen) return;
     const cloud = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -60,20 +61,24 @@ export function useRestaurantPage() {
     const stop = new AbortController();
     const late = setTimeout(() => stop.abort(), 15_000);   // no endless loading (CLAUDE.md section 9)
     fetch(bucketFile(cloud, "releases.json"), { cache: "no-store", signal: stop.signal })
-      // 400/404: the bucket has no list yet (nothing released); anything else that is not the list counts the same
-      .then(async (r) => (r.ok ? newestInstallers(await r.json().catch(() => null), cloud) : null))
+      // 400/404: the bucket has no list yet (nothing released); 5xx/429 throws so the visitor sees a temporary error with Retry
+      .then((r) => readReleasesResponse(r, cloud))
       .then((found) => { if (!closed) { if (found) setInstallers(found); else setDownloadProblem("none"); } })
       .catch(() => { if (!closed) setDownloadProblem("offline"); })
       .finally(() => clearTimeout(late));
     return () => { closed = true; clearTimeout(late); stop.abort(); };
-  }, [downloadOpen]);
+  }, [downloadOpen, downloadTry]);
   // the Android app for the shop's tablets, in the same window once one is published (owner, 2026-12-22); without it the window is as before
   const [android, setAndroid] = useState<AndroidApp | null>(null);
-  useEffect(() => (downloadOpen ? askAndroidApp(process.env.NEXT_PUBLIC_SUPABASE_URL, null, setAndroid) : undefined), [downloadOpen]);
+  useEffect(() => {
+    setAndroid(null);
+    return downloadOpen ? askAndroidApp(process.env.NEXT_PUBLIC_SUPABASE_URL, null, setAndroid) : undefined;
+  }, [downloadOpen, downloadTry]);
   // the address follows the window, so a copied link opens it and a reload after closing does not
   const clearAddress = () => history.replaceState(null, "", location.pathname + location.search);
   return {
     section, group, feature, featureOpen, choicesOpen, privacyOpen, downloadOpen, installers, downloadProblem, android,
+    retryDownload: () => setDownloadTry((n) => n + 1),
     show: (s: Section) => setSection(s),
     showGroup: (g: Group) => { setGroup(g); setFeature(FEATURE_GROUPS[g][0]); },   // a new group opens its first feature
     pick: (f: Feature) => { setFeature(f); setFeatureOpen(true); },

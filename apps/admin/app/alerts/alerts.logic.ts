@@ -8,7 +8,8 @@ import { useAdminServices } from "@fasolya/services/admin-services";
 import type { Alert } from "@fasolya/services/admin";
 import type { Sort } from "@fasolya/ui/components/Table";
 import { usePaged } from "../paged.ts";
-import { refreshUnseen } from "../admin-shell.tsx";
+import { refreshUnseen, useUnseen } from "../admin-shell.tsx";
+import { useOnReturn } from "../on-return.ts";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -21,6 +22,10 @@ export function useAlerts(t: T) {
   const { db } = useAdminServices();
   const [show, setShow] = useState<"all" | "unseen">("all");
   const list = usePaged({ show }, (offset) => db.alerts({ show, offset }), errorKey);
+  const { reload } = list;
+  const liveUnseen = useUnseen();
+  useEffect(() => { const h = setInterval(reload, 60_000); return () => clearInterval(h); }, [reload]);
+  useOnReturn(reload);
   // the unseen ones shown are marked seen once (a failure is left: they stay unseen and are marked the next time)
   const marked = useRef(new Set<number>());
   const rows = list.rows as Alert[];
@@ -30,7 +35,7 @@ export function useAlerts(t: T) {
     ids.forEach((id) => marked.current.add(id));
     db.markSeen(ids).then(refreshUnseen, () => ids.forEach((id) => marked.current.delete(id)));
   }, [rows, db]);
-  return { show, setShow, rows, unseen: list.data?.unseen ?? null, loading: list.loading, loadError: list.error, retry: list.retry,
+  return { show, setShow, rows, unseen: liveUnseen ?? list.data?.unseen ?? null, loading: list.loading, loadError: list.error, retry: list.retry,
     paging: list.paging(t), isNew: (a: Alert) => !a.seen_at };
 }
 export type AlertsState = ReturnType<typeof useAlerts>;

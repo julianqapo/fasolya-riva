@@ -16,6 +16,7 @@ import { AdminServicesProvider } from "@fasolya/services/admin-services";
 import themes from "../themes/index.ts";
 import { createServices } from "../services.container.ts";
 import { SessionProvider } from "./session.tsx";
+import { AdminPushProvider } from "./admin-push.ts";
 import { FreshCodeProvider } from "./fresh-code.tsx";
 import { Gate } from "./gate.tsx";
 
@@ -28,7 +29,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <ReduceMotionProvider>
         <AppearanceProvider list={themes}>
           <LanguageProvider><ToastProvider><AdminServicesProvider services={services}>
-            <InstallProvider appName="Fasolya Admin"><SessionProvider><FreshCodeProvider><Gate>{children}</Gate></FreshCodeProvider></SessionProvider></InstallProvider>
+            <InstallProvider appName="Fasolya Admin"><SessionProvider><AdminPushProvider><FreshCodeProvider><Gate>{children}</Gate></FreshCodeProvider></AdminPushProvider></SessionProvider></InstallProvider>
             <OfflineScreen /></AdminServicesProvider></ToastProvider></LanguageProvider>
         </AppearanceProvider>
       </ReduceMotionProvider>

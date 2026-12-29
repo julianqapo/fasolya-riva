@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAdminServices } from "@fasolya/services/admin-services";
 import type { AlertPage, Backups, Counts } from "@fasolya/services/admin";
 import { errorCode, withTimeout } from "@fasolya/services/errors";
+import { useOnReturn } from "../on-return.ts";
 
 const KNOWN = ["NO_PERMISSION", "EMAIL_LOGIN_NEEDED", "TIMEOUT", "OFFLINE"];
 export const errorKey = (code: string) => (KNOWN.includes(code) ? `error.${code}` : "error.UNKNOWN");
@@ -17,19 +18,23 @@ function usePart<A>(read: () => Promise<A>) {
   const [data, setData] = useState<A | null>(null);
   const [error, setError] = useState<string | null>(null);
   const asked = useRef(0);
+  const hasData = useRef(false);
   const readNow = useRef(read);
   readNow.current = read;
   const load = useCallback((quiet: boolean) => {
     const n = ++asked.current;
-    if (!quiet) { setData(null); setError(null); }
-    withTimeout(readNow.current()).then((d) => { if (n === asked.current) { setData(d); setError(null); } },
-      (e) => { if (n === asked.current && !quiet) setError(errorKey(errorCode(e))); });
+    if (!quiet) { hasData.current = false; setData(null); setError(null); }
+    withTimeout(readNow.current()).then(
+      (d) => { if (n === asked.current) { hasData.current = true; setData(d); setError(null); } },
+      (e) => { if (n === asked.current && (!quiet || !hasData.current)) setError(errorKey(errorCode(e))); },
+    );
   }, []);
   useEffect(() => {
     load(false);
     const h = setInterval(() => load(true), 60_000);
     return () => clearInterval(h);
   }, [load]);
+  useOnReturn(() => load(true));
   return { data, error, retry: () => load(false) };
 }
 

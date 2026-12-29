@@ -11,6 +11,7 @@ import {
   Sparkles, Store, Tablet, Tag, TrendingUp, Truck, Users, WifiOff, type LucideIcon,
 } from "lucide-react";
 import { AppLogo } from "@fasolya/ui/components/AppLogo";
+import { Button } from "@fasolya/ui/components/Button";
 import { HelpButton } from "@fasolya/ui/components/HelpButton";
 import { Icon } from "@fasolya/ui/components/Icon";
 import { Modal } from "@fasolya/ui/components/Modal";
@@ -224,7 +225,10 @@ function DownloadDetail({ t, lang, s, touch }: { t: T; lang: Language; s: PageSt
       <section>
         <h3>{s.installers ? t("download.version", { version: s.installers.version }) : t("download")}</h3>
         {s.downloadProblem
-          ? <p className={styles.problem}><Icon icon={TriangleAlert} size={16} />{t(`download.problem.${s.downloadProblem}`)}</p>
+          ? <div className={styles.problemBox}>
+              <p className={styles.problem} role="alert"><Icon icon={TriangleAlert} size={16} />{t(`download.problem.${s.downloadProblem}`)}</p>
+              {s.downloadProblem === "offline" && <Button touch={touch} data-help="obvious" onClick={s.retryDownload}>{t("try_again")}</Button>}
+            </div>
           : <Loading loading={!s.installers} label={t("download.loading")} placeholder={placeholder}>
               <ul className={styles.downloads}>
                 {s.installers?.files.map((f) => (

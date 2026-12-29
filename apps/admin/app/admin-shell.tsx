@@ -10,6 +10,7 @@ import { AppLogo } from "@fasolya/ui/components/AppLogo";
 import { useAdminServices } from "@fasolya/services/admin-services";
 import { useSession } from "./session.tsx";
 import { useAdminPush } from "./admin-push.ts";
+import { useOnReturn } from "./on-return.ts";
 import styles from "./admin-shell.module.css";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -27,29 +28,52 @@ export function adminNav(t: T, active: string, unseen = 0): NavItem[] {
   ].map((n) => ({ ...n, active: n.href === active }));
 }
 
-// the unseen alerts count, shared by every page's menu and read again every minute and whenever the Alerts page marks some seen
-let unseen = 0;
+// the unseen alerts count, shared by every page's menu and the Alerts page, read again every minute, on return, and whenever
+// Alerts marks some seen; an ask while one is already in flight queues one follow-up read so post-markSeen refreshes never drop
+let unseen: number | null = null;
 const listeners = new Set<() => void>();
-let asking: Promise<void> | null = null;
+let asking = false;
+let queued = false;
+let seq = 0;
 let read: (() => Promise<number>) | null = null;
+const notify = () => listeners.forEach((l) => l());
 /** Reads the count again now (the Alerts page, after marking alerts seen). */
 export function refreshUnseen(): void {
-  if (!read || asking) return;
-  asking = read().then((n) => { unseen = n; listeners.forEach((l) => l()); }, () => undefined).finally(() => { asking = null; });
+  if (!read) return;
+  if (asking) { queued = true; return; }
+  asking = true;
+  queued = false;
+  const mine = ++seq;
+  read().then((n) => { if (mine === seq) { unseen = n; notify(); } }, () => undefined).finally(() => {
+    asking = false;
+    if (queued && read) refreshUnseen();
+  });
+}
+function resetUnseen(): void {
+  seq++;
+  queued = false;
+  if (unseen !== null) { unseen = null; notify(); }
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+/** The live unseen alerts count, shared with the Alerts page's filter badge. */
+export function useUnseen(): number | null {
+  return useSyncExternalStore(subscribe, () => unseen, () => null);
+}
 
 export function AdminShell({ active, ...props }: Omit<AppShellProps, "businessName" | "account" | "nav" | "badge" | "notifications"> & { active: string }) {
   const { session, signOut } = useSession();
   const { db } = useAdminServices();
   const notifications = useAdminPush();
   useEffect(() => {
-    read = () => db.alerts({ show: "unseen", offset: 0 }).then((p) => p.unseen);
+    if (!session) { resetUnseen(); return; }
+    const reader = () => db.alerts({ show: "unseen", offset: 0 }).then((p) => p.unseen);
+    read = reader;
     refreshUnseen();
     const h = setInterval(refreshUnseen, 60_000);
-    return () => clearInterval(h);
-  }, [db]);
-  const count = useSyncExternalStore(subscribe, () => unseen, () => 0);
+    return () => { clearInterval(h); if (read === reader) read = null; };
+  }, [db, session]);
+  useOnReturn(() => { if (session) refreshUnseen(); });
+  const count = useUnseen() ?? 0;
   const t = props.t;
   return (
     <AppShell {...props} nav={adminNav(t, active, count)} businessName={t("app.name")} businessDetail={t("app.detail")}
