@@ -76,7 +76,8 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
   const [size, setSize] = useState(() => ({ w: saved.current.w, h: saved.current.h }));
   const [sheet, setSheet] = useState(() => {
     const n = Number(localStorage.getItem(SHEET_KEY));
-    return clamp(Number.isFinite(n) && n > 0 ? n : window.innerHeight * 0.42, 120, window.innerHeight * 0.85);
+    const fallback = window.innerHeight * (window.innerHeight < 500 ? 0.68 : 0.42);
+    return clamp(Number.isFinite(n) && n > 0 ? n : fallback, 120, window.innerHeight * 0.85);
   });
   const [shown, setShown] = useState<number | null>(null);
   const keep = () => localStorage.setItem(KEY, JSON.stringify(saved.current));
@@ -94,7 +95,8 @@ function Panel({ onClose, help: h, t, rtl }: Props) {
   // own sheet ends under it: one above the other, the phone's side by side; always clamped to the live height
   const phoneDocked = phone && !!full;
   const maxSheet = Math.max(96, Math.round(vh * 0.85));
-  const sheetH = phoneDocked ? Math.min(sheet, Math.max(112, Math.round(vh * (vh < 420 ? 0.36 : 0.45)))) : clamp(sheet, Math.min(120, maxSheet), maxSheet);
+  const minSheet = Math.min(vh < 500 ? Math.round(vh * 0.62) : 120, maxSheet);
+  const sheetH = phoneDocked ? Math.min(sheet, Math.max(112, Math.round(vh * (vh < 420 ? 0.36 : 0.45)))) : clamp(sheet, minSheet, maxSheet);
 
   useLayoutEffect(() => { panel.current?.focus(); }, []);
 

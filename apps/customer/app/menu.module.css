@@ -102,7 +102,7 @@ div.ctxt { cursor: default; }
 .bigFoot { align-items: center; }
 .bigFoot .amount .step { flex: none; width: 28px; min-width: 28px; min-height: 0; height: 28px; font-size: 17px; }
 /* the list / cards switch: the shared ViewSwitch (shared/ui/components/ViewSwitch.module.css) */
-.chipRow { width: 100%; flex: 1 0 100%; display: flex; gap: 12px; align-items: flex-start; }
+.chipRow { width: 100%; flex: none; display: flex; gap: 12px; align-items: flex-start; padding-bottom: 12px; }
 .chipRow > :first-child { flex: 1; min-width: 0; }
 .rail > [role="radiogroup"] { margin-block-end: 8px; }
 /* the order card (beside the menu on large screens, full screen on the phone) */
@@ -147,13 +147,14 @@ div.ctxt { cursor: default; }
   @media (max-height: 500px) { .rail { max-height: 112px; overflow-y: auto; } }
 }
 @media (max-height: 640px) {
-  .card { overflow-y: auto; overscroll-behavior: contain; }
+  .card { flex: 1 0 auto; overflow: visible; }
 }
 @media (max-height: 500px) {
   .split { flex: none; }
   .rail { overflow: visible; }
   .cover { padding: 8px 0 4px; }
   .cover .logo { width: 40px; height: 40px; font-size: 15px; border-radius: 12px; }
+  .sheetKind { padding: 4px 16px; }
   .pbar { padding: 8px 12px; margin-bottom: 4px; }
 }
 /* a tablet: the section list's entries are 48px tall under a finger (they measured 33); a taller entry, not an invisible

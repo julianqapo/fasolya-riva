@@ -158,4 +158,10 @@ button.row.sel, a.row.sel { background: var(--accent-primary-tint); }   /* the c
 @media (max-height: 500px) {
   .list, .stack { flex: none; overflow: visible; }
   .empty { min-height: 120px; padding: 12px 16px; }
+  .head { padding: 8px 16px; }
+  [data-layout="phone"] .head { padding: 4px 16px 8px; }
+  .row { min-height: 44px; padding: 4px 16px; }
+  .tot { padding: 8px 16px 4px; gap: 4px; }
+  .big { font-size: 18px; }
+  .acts { padding: 8px 16px 8px; }
 }

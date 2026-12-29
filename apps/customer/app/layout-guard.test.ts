@@ -135,4 +135,7 @@ test("safe-area inset overrides only match when OfflineStrap precedes the header
   }
   const menuParts = readFileSync("apps/customer/app/menu-parts.tsx", "utf8");
   assert.match(menuParts, /--toast-bottom/, "OrderBar must set --toast-bottom so toasts never cover View order on phones");
+  const menuCss = readFileSync("apps/customer/app/menu.module.css", "utf8");
+  assert.match(menuCss, /\.chipRow \{[^}]*flex: none;[^}]*padding-bottom: 12px;/, "ChipRow must not flex-grow vertically in .body and must leave breathing room above the first menu section");
+  assert.match(menuCss, /@media \(max-height: 640px\) \{[^}]*\.card \{ flex: 1 0 auto; overflow: visible; \}/, "OrderCard must delegate short-viewport scroll to its outer container without nested clipping");
 });

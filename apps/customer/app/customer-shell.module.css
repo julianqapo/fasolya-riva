@@ -233,10 +233,11 @@
   .lt.ltAfter { margin-bottom: 8px; }
   .psub, .chead p, .mhead p { display: none; }
   .ptools { padding-bottom: 4px; row-gap: 16px; }
-  .tabs { min-height: 48px; margin-bottom: max(env(safe-area-inset-bottom), 4px); }
+  .tabs { min-height: 44px; padding: 4px 8px; margin-bottom: max(env(safe-area-inset-bottom), 4px); }
   .tab { gap: 2px; }
   .tab svg { width: 20px; height: 20px; }
   .cshell[data-layout="tablet"] .ctop { min-height: 52px; height: auto; }
+  .cmain { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
   .vtop, .vshell[data-layout="phone"] .vtop { min-height: 44px; padding-block: 4px; }
   .chead { padding: 8px 0 4px; }
   .cdetail { margin-top: 8px; }

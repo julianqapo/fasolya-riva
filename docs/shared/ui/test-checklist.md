@@ -102,6 +102,23 @@ On a low-end tablet (2–3 GB of memory), or in Chrome DevTools > Performance wi
 - [ ] Double tap on every sending button: one request only.
 
 ## Last run
+2026-12-28 (Round 5 — full-app audit fixes & live multi-viewport sweep across Website, Customer, Staff, Admin, and Android):
+audited and fixed screen-size compatibility, stale/stalled UI state, and misleading/missing error messages across `shared/ui/`,
+`shared/services/`, all 4 Next.js apps, `apps/staff-android/`, `cloud/functions/`, and `shop-pc/server/`. Ran Android Gradle
+`./gradlew --no-daemon testDebugUnitTest assembleDebug` (`BUILD SUCCESSFUL`), all 4 Next.js production builds (`website`,
+`admin`, `staff`, `customer`), and live Playwright bounding-box & visual sweeps across `320×568`, `568×320`, `360×600`,
+`390×844`, `768×1024`, `844×390`, `1024×768`, `1200×600`, `1280×800`, `1366×600`, `1920×1080`, and `2560×1440` in Light & Dark,
+English (LTR), Arabic (RTL), and Kurdish (RTL): Website (`/` Home/Features/Apps/Price + Download/Privacy modals + `HelpPanel`),
+Customer (signed in: `/`, `/riva-test` rows/cards + `OrderBar`/`OrderCard` + `HelpPanel`, `/orders`, `/orders/history`, `/account`,
+`/riva-test/table`), Staff (signed out: `/login/` Owner & Staff tabs, `/setup/`), and Admin (signed out: `/login/`). Found and
+fixed live: Customer `OrderCard` `Place order` bottom clipping at `844×390` and double-scroller compaction at `568×320`
+(`customer-shell.module.css`, `ui.module.css`, `menu.module.css`), `ChipRow` vertical `flex-basis` & `12px` spacing above the
+first menu section on `320×568` phones, and short-landscape (`568×320`) undocked `HelpPanel` bottom-sheet height (`68%` / `218px`
+with compact padding so intro + FAQ rows show above the fold); re-verified all 4 fixes live (`4/4 PASS`). Not checked live in this
+round: signed-in Staff & Admin routes (browser profile was signed out of Staff and Admin), `scripts/ui-sweep.js` directly inside
+the built-in browser tool (it blocks `page.evaluate`), conditional offline/shop-PC overlays visually, and physical iOS/Android
+hardware (notched Safari/PWA safe areas and Android WebView Large Font Scale).
+
 2026-12-28 (Round 4 — deep visual, proportion, localization, and UX polish run across `shared/ui/`, Staff, and Customer):
 audited every shared component, all 23 Staff screens, and all Customer screens for visual craft, hierarchy, RTL mirroring,
 Light/Dark parity, modal exit transitions, focus/hover polish, and empty/loading/error states. Key fixes: added `Icon` `flip`

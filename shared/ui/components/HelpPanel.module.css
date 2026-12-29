@@ -54,3 +54,7 @@
 .asked { margin: 0 0 12px; font-size: 17px; color: var(--text-primary); }
 .steps { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; color: var(--text-primary); }
 .steps + [role="note"] { margin-top: 12px; }
+@media (max-height: 500px) {
+  .sheet .body { padding: 8px 16px; }
+  .grabber { height: 16px; }
+}
