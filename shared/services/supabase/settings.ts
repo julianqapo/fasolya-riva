@@ -18,7 +18,8 @@ const gateway = (g: GatewayRow): PaymentGateway => ({ provider: g.provider, sett
   testMode: g.is_test_mode, enabled: g.is_enabled, checkedAt: g.tested_at ? new Date(g.tested_at) : null, checkPassed: g.test_passed });
 
 /** `functions`: the cloud functions' address, the project's public key and the login this device holds, for the
- *  payment-gateway cloud function; none on the shop PC's address (the payment account lives only on the cloud). */
+ *  payment-gateway cloud function; none on the shop PC's address (where cloud-only tables such as business_location,
+ *  business_search_listing and payment gateways do not exist). */
 export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: string) => void,
   functions?: { url: string; key: string; token: () => Promise<string | null> }): SettingsDb {
   const { call, rows } = caller(client, onLoginGone);
@@ -60,23 +61,24 @@ export function supabaseSettings(client: SupabaseClient, onLoginGone: (code: str
     async deleteCurrency(c) { await call("delete_currency", { p_id_currency: c.id }); },
     async setRate(idCurrency, rate, direction) { await call("set_exchange_rate", { p_id_currency: idCurrency, p_rate: rate, p_direction: direction }); },
     async business() {
-      // Only expected permission / cloud-only-table refusals degrade to null; network, timeout, database-away and auth
+      // Only expected permission / cloud-only refusals degrade to null; network, timeout, database-away and auth
       // failures always propagate so the page shows Retry instead of falsely displaying "Not set yet" or "cloud only".
-      const optional = <T>(p: Promise<T>, allowMissingOnShopPc = false): Promise<T | null> =>
+      const optional = <T>(p: Promise<T>): Promise<T | null> =>
         p.catch((e) => {
           const c = errorCode(e);
-          if (c === "NO_PERMISSION" || c === "CLOUD_ONLY" || (allowMissingOnShopPc && !functions && c === "UNKNOWN")) return null;
+          if (c === "NO_PERMISSION" || c === "CLOUD_ONLY") return null;
           throw e;
         });
       const [loc, owner, saved, listing, payments_, email] = await Promise.all([
-        optional(rows<{ id_city: number; street: string; unit_number: string | null; directions: string | null; latitude: number | null;
+        // cloud only: business_location does not exist on a shop PC (skip when !functions to avoid 404 + [CLEAR ERRORS])
+        functions ? optional(rows<{ id_city: number; street: string; unit_number: string | null; directions: string | null; latitude: number | null;
           longitude: number | null; city: CityRow | CityRow[] | null } | null>(client.from("business_location")
-          .select(`id_city, street, unit_number, directions, latitude, longitude, city:city!business_location_city_fkey(${CITY})`).maybeSingle()), true),
+          .select(`id_city, street, unit_number, directions, latitude, longitude, city:city!business_location_city_fkey(${CITY})`).maybeSingle())) : Promise.resolve(null),
         rows<{ username: string | null }[]>(client.from("staff").select("username").eq("is_admin", true).limit(1)),
         notes(),
         // cloud only: no row = never chosen = listed (0294); the shop PC of a hybrid business has no such table (null)
-        optional(rows<{ is_listed: boolean } | null>(client.from("business_search_listing").select("is_listed").maybeSingle())
-          .then((r) => r?.is_listed ?? true), true),
+        functions ? optional(rows<{ is_listed: boolean } | null>(client.from("business_search_listing").select("is_listed").maybeSingle())
+          .then((r) => r?.is_listed ?? true)) : Promise.resolve(null),
         // cloud only and the owner's only (get_payment_gateways): anywhere else it is not shown (null)
         functions ? optional(call<GatewayRow[]>("get_payment_gateways", {}).then((g) => g.map(gateway))) : Promise.resolve(null),
         // the owner's login email: this login's own business row (business_staff_read); the page shows it to the owner only

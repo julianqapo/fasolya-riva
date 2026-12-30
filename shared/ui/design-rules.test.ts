@@ -270,13 +270,26 @@ test("SearchField .wide keeps a visible hairline border", () => {
     "SearchField.module.css .wide must declare a 1px solid var(--border-hairline) border");
 });
 
-// 3. TileStrip and Choice segmented indicators must reset layoutId when <html dir> flips or the strip resizes,
-//    so the orange active pill never sticks on a stale LTR/RTL or single-row offset.
-test("TileStrip and Choice reset segmented layoutId on direction flip and resize", () => {
-  for (const file of ["shared/ui/components/TileStrip.tsx", "shared/ui/components/Choice.tsx"]) {
-    const src = readFileSync(file, "utf8");
-    assert.match(src, /ResizeObserver/, `${file} must observe strip width changes so wrapped layoutId indicators re-anchor`);
-    assert.match(src, /attributeFilter:\s*\["dir"\]/, `${file} must observe <html dir> flips so layoutId indicators re-anchor on LTR/RTL switch`);
+// 3. TileStrip uses strip-local coordinates (no global viewport layoutId) and Choice guards layoutId with layoutDependency,
+//    both observing ResizeObserver and <html dir> flips so the orange active pill never detaches or sticks on a stale offset.
+test("TileStrip anchors locally and Choice guards segmented layoutId on direction flip and resize", () => {
+  const tileStrip = readFileSync("shared/ui/components/TileStrip.tsx", "utf8");
+  assert.doesNotMatch(tileStrip, /\blayoutId=/, "TileStrip.tsx must position its active pill locally inside .strip (never viewport layoutId)");
+  assert.match(tileStrip, /offsetLeft/, "TileStrip.tsx must measure active tab offsetLeft relative to .strip");
+  const choice = readFileSync("shared/ui/components/Choice.tsx", "utf8");
+  assert.match(choice, /layoutDependency=\{value\}/, "Choice.tsx must pass layoutDependency={value} so unrelated re-renders do not detach the pill");
+  for (const [file, src] of [["shared/ui/components/TileStrip.tsx", tileStrip], ["shared/ui/components/Choice.tsx", choice]]) {
+    assert.match(src, /ResizeObserver/, `${file} must observe strip width changes so wrapped indicators re-anchor`);
+    assert.match(src, /attributeFilter:\s*\["dir"\]/, `${file} must observe <html dir> flips so indicators re-anchor on LTR/RTL switch`);
+  }
+});
+
+test("Floor filter empty states exist in all four languages", () => {
+  for (const lang of ["en", "ar", "ku", "syr"]) {
+    const words = JSON.parse(readFileSync(`apps/staff/app/(restaurant)/floor/i18n/${lang}.json`, "utf8")) as Record<string, string>;
+    for (const filter of ["all", "busy", "free", "bill"]) {
+      assert.ok(words[`empty.${filter}`]?.trim(), `floor/i18n/${lang}.json is missing empty.${filter}`);
+    }
   }
 });
 

@@ -28,6 +28,7 @@
   "empty.all_plain": "No tables yet.",
   "empty.busy": "No table is busy.",
   "empty.free": "No free table right now.",
+  "empty.bill": "No table is asking for the bill.",
   "toast.added": "Table {n} added",
   "toast.saved": "Table {n} saved",
   "toast.removed": "Table {n} removed",

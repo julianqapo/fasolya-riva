@@ -55,7 +55,7 @@ export function Choice<V extends string | number>({ label, value, options, onPic
         {options.map((o) => (
           <button key={o.id} type="button" role="radio" aria-checked={o.id === value} data-help={help}
             className={[styles.pill, o.id === value && styles.on, touch && styles.touch].filter(Boolean).join(" ")} onClick={() => onPick(o.id)}>
-            {segmented && o.id === value && <m.span key={gen} layoutId={thumb} className={styles.thumb} transition={slide} aria-hidden />}
+            {segmented && o.id === value && <m.span key={gen} layoutId={thumb} layoutDependency={value} className={styles.thumb} transition={slide} aria-hidden />}
             {o.icon && <Icon icon={o.icon} size={18} />}{o.label}{!!o.count && <em className={styles.count}>{o.count}</em>}</button>
         ))}
       </div>

@@ -28,6 +28,7 @@
   "empty.all_plain": "ܠܝܬ ܦܬܘ̈ܪܐ ܥܕܟܝܠ.",
   "empty.busy": "ܠܝܬ ܦܬܘܪܐ ܡܠܝܐ.",
   "empty.free": "ܠܝܬ ܦܬܘܪܐ ܣܦܝܩܐ ܗܫܐ.",
+  "empty.bill": "ܠܝܬ ܦܬܘܪܐ ܕܒܥܐ ܚܘܫܒܢܐ.",
   "toast.added": "ܦܬܘܪܐ {n} ܐܬܬܘܣܦ",
   "toast.saved": "ܦܬܘܪܐ {n} ܐܬܢܛܪ",
   "toast.removed": "ܦܬܘܪܐ {n} ܐܫܬܩܠ",

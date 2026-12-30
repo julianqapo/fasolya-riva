@@ -185,7 +185,7 @@ builds its own button, modal or shell (CLAUDE.md section 1; ui-instructions.txt 
   screen readers; `touch` makes the row 48px. The help check treats it as a button (it needs a `data-help`). Why shared:
   a page never builds its own input.
 - `TileStrip` / `TileAdd` — a page's sections or filters in its top bar, as Apple's segmented switch: a grey strip, each
-  option a name and its count, the chosen one solid orange (`--accent-primary` with `--on-accent-primary` text) that glides from option to option (and resets its `layoutId` when `<html dir>` flips or the strip resizes/wraps, so the active pill never sticks on a stale offset); with more options than room it
+  option a name and its count, the chosen one solid orange (`--accent-primary` with `--on-accent-primary` text) that glides from option to option using strip-local coordinates (`offsetLeft` / `offsetTop` / `offsetWidth` / `offsetHeight`, snapping on resize, wrap, dynamic count loads, and `<html dir>` flips so sibling layout shifts never detach the active pill outside the strip); with more options than room it
   wraps onto another line, never sliding with an option cut at its edge (owner, 2026-11-30, STRICT SCREEN RULES 14;
   replaced: it slid sideways inside itself), and takes the whole width on a phone. `TileAdd` is the "+" at its end. Both need a `data-help` (the help check treats them as buttons). The Menu's sections use it.
 - `StatusPill` — a status: dot and word on the accent's tint, never color alone; a change cross-fades its colors and

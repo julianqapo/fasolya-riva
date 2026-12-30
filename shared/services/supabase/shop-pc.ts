@@ -69,6 +69,8 @@ export function supabaseShopPc(client: SupabaseClient, base: string, onLoginGone
   }
   return {
     async status() {
+      // get_local_server_status exists only on the cloud; refuse locally on a shop PC without sending a 409 request
+      if (shopPc) throw new DbError("CLOUD_ONLY");
       const s = await call<{ sync_type: "cloud" | "hybrid"; switch_requested_to: "cloud" | "hybrid" | null; has_server: boolean; approved_at: string | null;
         owner_pos_login: boolean; pending: { id: string; requested_by: string | null; requested_at: string } | null;
         copy?: { rows: number; to_copy: number } | null; move?: { sent: number; to_send: number } | null; pos_reset_at?: string | null; unsent?: number | null; last_synced_at?: string | null; pc_seen_at?: string | null;

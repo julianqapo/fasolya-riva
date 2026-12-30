@@ -83,4 +83,10 @@ test("specific Staff race fixes remain intact", () => {
   assert.match(read("providers.tsx"), /<SessionProvider>[\s\S]*<MoveScreen \/>[\s\S]*<\/SessionProvider>/);
   // Shop PC unsent uses usePathname and resets on session change
   assert.match(read("shop-pc-unsent.tsx"), /usePathname\(\)/);
+  // Shop PC settings skips cloud-only tables (business_location, business_search_listing) and status() fails locally with CLOUD_ONLY
+  const settingsSvc = readFileSync(join(import.meta.dirname, "../../../shared/services/supabase/settings.ts"), "utf8");
+  assert.match(settingsSvc, /functions \? optional\(rows<[^>]+>\(client\.from\("business_location"\)/);
+  assert.match(settingsSvc, /functions \? optional\(rows<[^>]+>\(client\.from\("business_search_listing"\)/);
+  const shopPcSvc = readFileSync(join(import.meta.dirname, "../../../shared/services/supabase/shop-pc.ts"), "utf8");
+  assert.match(shopPcSvc, /async status\(\)\s*\{[\s\S]*?if \(shopPc\) throw new DbError\("CLOUD_ONLY"\);/);
 });
