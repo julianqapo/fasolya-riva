@@ -43,9 +43,9 @@ UPDATE public.business_sync SET dns_calls_since = now() - interval '61 minutes' 
 SELECT atk.allowed(:'pc', 'SELECT public.server_dns_name()', 'N05 an hour later it works again');
 SELECT is((SELECT dns_calls FROM public.business_sync WHERE id_business = 901), 1, 'N05 and the count starts from 1');
 -- N06 the table holds it too: no count over 60, none without its hour (written straight, past the function)
-SELECT is(atk.run('{"role":"postgres"}', 'UPDATE public.business_sync SET dns_calls = 61 WHERE id_business = 901'), '23514', 'N06 a count of 61');
-SELECT is(atk.run('{"role":"postgres"}', 'UPDATE public.business_sync SET dns_calls = -1 WHERE id_business = 901'), '23514', 'N06 a count below 0');
-SELECT is(atk.run('{"role":"postgres"}', 'UPDATE public.business_sync SET dns_calls = 5, dns_calls_since = NULL WHERE id_business = 901'), '23514', 'N06 a count without its hour');
+SELECT is(atk.run(jsonb_build_object('role', current_user), 'UPDATE public.business_sync SET dns_calls = 61 WHERE id_business = 901'), '23514', 'N06 a count of 61');
+SELECT is(atk.run(jsonb_build_object('role', current_user), 'UPDATE public.business_sync SET dns_calls = -1 WHERE id_business = 901'), '23514', 'N06 a count below 0');
+SELECT is(atk.run(jsonb_build_object('role', current_user), 'UPDATE public.business_sync SET dns_calls = 5, dns_calls_since = NULL WHERE id_business = 901'), '23514', 'N06 a count without its hour');
 -- N06 and no login resets its own count
 SELECT is(atk.run(r, 'UPDATE public.business_sync SET dns_calls = 0 WHERE id_business = 901'), '42501', 'N06 no reset by ' || d)
   FROM (VALUES (:'pc'::jsonb, 'the PC'), (atk.owner(901), 'the owner'), (atk.staff(901, 5003), 'staff'), (atk.cust(atk.c(1)), 'a customer')) v(r, d);

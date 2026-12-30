@@ -88,10 +88,10 @@ SELECT is(to_regprocedure(f), NULL, 'D08 not on the cloud: ' || f)
 SELECT atk.allowed(:'pc', $$SELECT public.download_rows('reservation', 0)$$, 'D07 a read');
 
 -- D09 business_sync.log_download_until (0410): never negative, and no login may read or change it on the cloud
-SELECT is(atk.run('{"role":"postgres"}', 'UPDATE public.business_sync SET log_download_until = -1 WHERE id_business = 901'), '23514', 'D09 negative log_download_until refused');
-SELECT is(atk.run('{"role":"postgres"}', 'UPDATE public.business_sync SET log_download_until = 0 WHERE id_business = 901'), 'ok', 'D09 0 allowed');
-SELECT is(atk.run('{"role":"postgres"}', 'UPDATE public.business_sync SET log_download_until = 50000 WHERE id_business = 901'), 'ok', 'D09 positive cutoff allowed');
-SELECT is(atk.run('{"role":"postgres"}', 'UPDATE public.business_sync SET log_download_until = NULL WHERE id_business = 901'), 'ok', 'D09 NULL allowed');
+SELECT is(atk.run(jsonb_build_object('role', current_user), 'UPDATE public.business_sync SET log_download_until = -1 WHERE id_business = 901'), '23514', 'D09 negative log_download_until refused');
+SELECT is(atk.run(jsonb_build_object('role', current_user), 'UPDATE public.business_sync SET log_download_until = 0 WHERE id_business = 901'), 'ok', 'D09 0 allowed');
+SELECT is(atk.run(jsonb_build_object('role', current_user), 'UPDATE public.business_sync SET log_download_until = 50000 WHERE id_business = 901'), 'ok', 'D09 positive cutoff allowed');
+SELECT is(atk.run(jsonb_build_object('role', current_user), 'UPDATE public.business_sync SET log_download_until = NULL WHERE id_business = 901'), 'ok', 'D09 NULL allowed');
 SELECT is(atk.run(r, 'SELECT log_download_until FROM public.business_sync WHERE id_business = 901'), '42501', 'D09 unreadable by ' || d)
   FROM (VALUES (:'pc'::jsonb, 'the PC'), (atk.owner(901), 'the owner'), (atk.staff(901, 5003), 'staff'), (atk.cust(atk.c(1)), 'a customer'), (atk.anon(), 'anon')) v(r, d);
 SELECT is(atk.run(r, 'UPDATE public.business_sync SET log_download_until = 0 WHERE id_business = 901'), '42501', 'D09 unwritable by ' || d)

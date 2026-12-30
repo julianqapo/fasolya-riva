@@ -47,7 +47,7 @@ SELECT atk.refused(:'sup', format($$SELECT public.admin_add_month('11111111-0000
 -- S02 a second payment is a second tap with its own key: a second month, after the first
 SELECT atk.allowed(:'sup', format($$SELECT public.admin_add_month('11111111-0000-4000-8000-000000000002', 901, %s, 'bank transfer 7781')$$, :plan),
   'S02 a second month for 901');
-SELECT is((SELECT subscribed_until FROM public.business WHERE id = 901), :'until_901'::timestamptz + interval '2 months', 'S02 two months added');
+SELECT is((SELECT subscribed_until FROM public.business WHERE id = 901), :'until_901'::timestamptz + interval '1 month' + interval '1 month', 'S02 two months added');
 
 -- F01 bad values: refused, nothing saved
 SELECT atk.refused(:'sup', q, c, 'F01 ' || l) FROM (VALUES

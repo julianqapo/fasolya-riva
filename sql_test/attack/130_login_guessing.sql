@@ -116,8 +116,8 @@ DELETE FROM public.login_attempt;
 SELECT is(pg_temp.login('atk-rest', 'waiter', 'Waiter#2026', '192.168.1.30', d) ->> 'ok', 'true', 'W12 allowed: a login with ' || what)
   FROM (VALUES ('short', 'a name too short'), (repeat('x', 65), 'a name too long'), ('a name with spaces!!', 'odd characters'), ('', 'an empty name')) v(d, what);
 SELECT is((SELECT count(*) FROM public.login_attempt WHERE device IS NOT NULL)::int, 0, 'W12 none of them is kept');
-SELECT is(atk.run('{"role":"postgres"}', $$INSERT INTO public.login_attempt (ip, organization_slug, username, succeeded, device) VALUES ('10.0.0.1', 'atk-rest', 'waiter', true, 'waiters-tablet-0123456789')$$), '23514', 'W12 the table refuses a name that is no fingerprint');
-SELECT is(atk.run('{"role":"postgres"}', format($$INSERT INTO public.login_attempt (ip, organization_slug, username, device) VALUES ('10.0.0.1', 'atk-rest', 'waiter', %L)$$, repeat('a', 64))), '23514', 'W12 and one on a wrong try');
+SELECT is(atk.run(jsonb_build_object('role', current_user), $$INSERT INTO public.login_attempt (ip, organization_slug, username, succeeded, device) VALUES ('10.0.0.1', 'atk-rest', 'waiter', true, 'waiters-tablet-0123456789')$$), '23514', 'W12 the table refuses a name that is no fingerprint');
+SELECT is(atk.run(jsonb_build_object('role', current_user), format($$INSERT INTO public.login_attempt (ip, organization_slug, username, device) VALUES ('10.0.0.1', 'atk-rest', 'waiter', %L)$$, repeat('a', 64))), '23514', 'W12 and one on a wrong try');
 SELECT is(atk.run(r, $$SELECT public.check_staff_password('atk-rest', 'waiter', 'Waiter#2026', '192.168.1.30', 'waiters-tablet-0123456789')$$), '42501', 'W12 no login may call the check itself: ' || d)
   FROM (VALUES (atk.owner(901), 'the owner'), (atk.staff(901, 5003), 'staff'), (atk.cust(atk.c(1)), 'a customer'), (atk.anon(), 'anon')) v(r, d);
 
